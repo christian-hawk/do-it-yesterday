@@ -79,7 +79,10 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy the built app from the previous stage
 COPY --from=build /app/frontend/dist/frontend/browser/. /usr/share/nginx/html/
 
-# Copy nginx configuration (create basic config if not exists)
+# Rename .mjs to .js so nginx serves it as text/javascript
+RUN mv /usr/share/nginx/html/assets/pdfjs/pdf.worker.min.mjs /usr/share/nginx/html/assets/pdfjs/pdf.worker.min.js
+
+# Copy nginx configuration
 COPY frontend/nginx.staging.conf /etc/nginx/nginx.conf
 
 # Set permissions

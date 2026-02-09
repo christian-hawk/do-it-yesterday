@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -8,7 +8,8 @@ import { firstValueFrom } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
-import { MultiSelectModule } from 'primeng/multiselect';
+import { AutoCompleteModule } from 'primeng/autocomplete';
+import { AutoComplete } from 'primeng/autocomplete';
 import { InputTextModule } from 'primeng/inputtext';
 import { CalendarModule } from 'primeng/calendar';
 import { Textarea } from 'primeng/inputtextarea';
@@ -76,7 +77,7 @@ export interface ClientContact {
         DialogModule,
         ButtonModule,
         DropdownModule,
-        MultiSelectModule,
+        AutoCompleteModule,
         InputTextModule,
         CalendarModule,
         Textarea,
@@ -106,23 +107,28 @@ export interface ClientContact {
                     <div class="mt-3">
                         <div class="mb-3">
                             <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
-                            <p-multiSelect
-                                [options]="recipientOptions"
-                                [(ngModel)]="selectedRecipientEmails"
-                                optionLabel="label"
-                                optionValue="value"
-                                [filter]="true"
-                                [showClear]="true"
-                                [loading]="loadingRecipientContacts"
-                                [disabled]="loadingRecipientContacts || sendingEmail"
-                                display="chip"
-                                placeholder="Select recipients"
+                            <p-autoComplete
+                                #recipientsAuto
                                 styleClass="w-full"
+                                inputStyleClass="w-full"
+                                [suggestions]="filteredRecipientEmails"
+                                (completeMethod)="filterRecipientEmails($event)"
+                                [(ngModel)]="selectedRecipientEmails"
+                                (ngModelChange)="onRecipientsModelChange($event)"
+                                (keydown)="onRecipientsKeyDown($event)"
+                                (onBlur)="onRecipientsBlur()"
+                                (onSelect)="onRecipientSelect()"
+                                [multiple]="true"
+                                [forceSelection]="false"
+                                [dropdown]="true"
+                                placeholder="Select one or more emails, or type to add"
+                                [disabled]="loadingRecipientContacts || sendingEmail"
                                 appendTo="body"
-                            ></p-multiSelect>
+                            ></p-autoComplete>
                             <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipientContacts">
-                                No contacts with email found for the selected testing laboratory. Please add contacts to the organization before sending email.
+                                No suggested contacts with email found for the selected testing laboratory. You can still type one or more email addresses.
                             </small>
+                            <small class="text-red-500" *ngIf="recipientError">{{ recipientError }}</small>
                         </div>
 
                         <div>
@@ -137,8 +143,12 @@ export interface ClientContact {
                         </div>
                     </div>
 
+                    <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p class="text-sm text-red-600">{{ error }}</p>
+                    </div>
+
                     <div class="flex justify-end gap-2 mt-2">
-                        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
+                        <p-button label="Back" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="goBackToEdit()" />
                         <p-button
                             label="Send Email"
                             icon="pi pi-envelope"
@@ -348,7 +358,13 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     showEmailComposer = false;
     loadingRecipientContacts = false;
     recipientOptions: Array<{ label: string; value: string }> = [];
+    recipientEmailOptions: string[] = [];
+    filteredRecipientEmails: string[] = [];
     selectedRecipientEmails: string[] = [];
+    recipientError: string | null = null;
+    private recipientQuery: string = '';
+
+    @ViewChild('recipientsAuto') recipientsAuto?: AutoComplete;
 
     pdfBlob: Blob | null = null;
     pdfPreviewUrl: string | null = null;
@@ -480,7 +496,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing test request PDF for download:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to finalize PDF for download. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
         } finally {
             this.finalizingDownload = false;
         }
@@ -488,6 +504,14 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
 
     async sendEmail(): Promise<void> {
         this.error = null;
+
+        this.commitRecipientEmailsFromInput();
+
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+        if (this.recipientError) {
+            this.error = this.recipientError;
+            return;
+        }
 
         if (!Array.isArray(this.selectedRecipientEmails) || this.selectedRecipientEmails.length === 0) {
             this.error = 'Please select at least one recipient.';
@@ -516,7 +540,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing test request PDF for email:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to send PDF via email. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
         } finally {
             this.sendingEmail = false;
         }
@@ -550,18 +574,115 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     this.loadDynamicData();
                     this.loadingConfig = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading template config:', err);
-                    this.error = err.error?.message || 'Failed to load template configuration';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load template configuration. Please try again.');
                     this.loadingConfig = false;
                 },
             });
+    }
+
+    filterRecipientEmails(event: any): void {
+        const rawQuery = String(event?.query || '');
+        this.recipientQuery = rawQuery;
+        const query = rawQuery.toLowerCase();
+        const source = Array.isArray(this.recipientEmailOptions) ? this.recipientEmailOptions : [];
+
+        this.filteredRecipientEmails = !query
+            ? [...source]
+            : source.filter((email) => email.toLowerCase().includes(query));
+    }
+
+    onRecipientsModelChange(value: any): void {
+        if (!Array.isArray(value)) {
+            return;
+        }
+        const normalized = this.normalizeRecipientEmails(value);
+        const invalid = normalized.filter((e) => !this.isValidEmail(e));
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        this.selectedRecipientEmails = normalized.filter((e) => this.isValidEmail(e));
+    }
+
+    onRecipientSelect(): void {
+        this.commitRecipientEmailsFromText(this.recipientQuery);
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsBlur(): void {
+        this.commitRecipientEmailsFromInput();
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsKeyDown(event: KeyboardEvent): void {
+        const key = event.key;
+        const isSeparator = key === 'Enter' || key === ',' || key === ' ' || key === 'Spacebar';
+        if (!isSeparator && key !== 'Tab') {
+            return;
+        }
+
+        this.commitRecipientEmailsFromInput();
+        if (isSeparator) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    private commitRecipientEmailsFromInput(): void {
+        const inputEl = this.recipientsAuto?.inputEL?.nativeElement as HTMLInputElement | undefined;
+        const raw = (inputEl?.value || '').trim();
+        if (!raw) {
+            return;
+        }
+
+        const didCommitAll = this.commitRecipientEmailsFromText(raw);
+        if (didCommitAll && inputEl) {
+            inputEl.value = '';
+        }
+    }
+
+    private commitRecipientEmailsFromText(rawText: string): boolean {
+        const tokens = String(rawText || '')
+            .split(/[\s,]+/g)
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+        if (tokens.length === 0) {
+            return true;
+        }
+
+        const valid = tokens.filter((t) => this.isValidEmail(t));
+        const invalid = tokens.filter((t) => !this.isValidEmail(t));
+
+        if (valid.length > 0) {
+            this.selectedRecipientEmails = [...new Set([...(this.selectedRecipientEmails || []), ...valid])];
+        }
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        return invalid.length === 0;
+    }
+
+    private normalizeRecipientEmails(value: any): string[] {
+        const arr = Array.isArray(value) ? value : [];
+        const parts = arr.flatMap((v) => String(v || '').split(/[\s,]+/g));
+        const cleaned = parts
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        return [...new Set(cleaned)];
+    }
+
+    private isValidEmail(email: string): boolean {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     }
 
     private loadRecipientContactsForTesterOrganization(testerOrganizationId: string): void {
         this.loadingRecipientContacts = true;
         this.recipientOptions = [];
         this.selectedRecipientEmails = [];
+        this.recipientEmailOptions = [];
+        this.filteredRecipientEmails = [];
+        this.recipientError = null;
 
         this.http
             .get<{ data: any[] }>(`${APP_CONFIG.apiUrl}/organizations/${testerOrganizationId}/contacts/all`, { withCredentials: true })
@@ -582,11 +703,14 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                         return true;
                     });
 
+                    this.recipientEmailOptions = this.recipientOptions.map((o) => o.value);
+                    this.filteredRecipientEmails = [...this.recipientEmailOptions];
+
                     this.loadingRecipientContacts = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading tester organization contacts:', err);
-                    this.error = err?.error?.message || 'Failed to load recipients for the selected testing laboratory';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load recipients for the selected testing laboratory.');
                     this.loadingRecipientContacts = false;
                 },
             });
@@ -679,9 +803,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                         }
                     }
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading products:', err);
-                    this.error = err.error?.message || 'Failed to load products';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load products. Please try again.');
                     this.loadingProducts = false;
                 },
             });
@@ -700,9 +824,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     this.testerOrganizations = response.data || [];
                     this.loadingTesters = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading tester organizations:', err);
-                    this.error = err.error?.message || 'Failed to load testing laboratories';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load testing laboratories. Please try again.');
                     this.loadingTesters = false;
                 },
             });
@@ -720,9 +844,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     this.clientContacts = response.data?.data || [];
                     this.loadingContacts = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading client contacts:', err);
-                    this.error = err.error?.message || 'Failed to load client contacts';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load client contacts. Please try again.');
                     this.loadingContacts = false;
                 },
             });
@@ -882,25 +1006,32 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-
-            if (err?.error instanceof Blob) {
-                try {
-                    const text = await err.error.text();
-                    const errorJson = JSON.parse(text);
-                    this.error = errorJson?.message || 'Failed to generate PDF. Please try again.';
-                } catch {
-                    this.error = 'Failed to generate PDF. Please try again.';
-                }
-            } else {
-                this.error = err?.message || err?.error?.message || 'Failed to generate PDF. Please try again.';
-            }
+            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
     }
 
+    goBackToEdit(): void {
+        this.cleanupPreviewUrl();
+        this.error = null;
+    }
+
     closeDialog(): void {
         this.cleanupPreviewUrl();
         this.ref.close(false);
+    }
+
+    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
+        if (err?.error instanceof Blob) {
+            try {
+                const text = await err.error.text();
+                const parsed = JSON.parse(text);
+                return parsed?.message || parsed?.error?.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+        return err?.error?.message || err?.message || fallback;
     }
 }

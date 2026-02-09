@@ -1,6 +1,7 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RecallProcessConfigResponseDto } from '@qc/shared';
+import { ContactService, ContactResponseDto } from '../../../../core/services/contact.service';
 
 @Component({
     selector: 'qc-recall-process-config',
@@ -12,22 +13,121 @@ import { RecallProcessConfigResponseDto } from '@qc/shared';
                 <h3 class="text-xl font-semibold text-gray-800">Recall Process Configuration</h3>
             </div>
             <div class="p-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-6">
                     <div>
-                        <label class="block text-xs uppercase tracking-wide text-gray-500">Emergency Contact 1</label>
-                        <div class="text-sm font-medium text-gray-900">{{ getContactName(config.emergencyContact1Id || '') }}</div>
+                        <h4 class="text-lg font-bold mb-3">Emergency Contact 1</h4>
+                        <div *ngIf="config.emergencyContact1Id; else noEmergencyContact1">
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact1Id)?.fullName || 'Loading...' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact1Id)?.positionTitle || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact1Id)?.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact1Id)?.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noEmergencyContact1>
+                            <div class="text-gray-500">No contact specified.</div>
+                        </ng-template>
                     </div>
+
                     <div>
-                        <label class="block text-xs uppercase tracking-wide text-gray-500">Emergency Contact 2</label>
-                        <div class="text-sm font-medium text-gray-900">{{ getContactName(config.emergencyContact2Id || '') }}</div>
+                        <h4 class="text-lg font-bold mb-3">Emergency Contact 2</h4>
+                        <div *ngIf="config.emergencyContact2Id; else noEmergencyContact2">
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact2Id)?.fullName || 'Loading...' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact2Id)?.positionTitle || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact2Id)?.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.emergencyContact2Id)?.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noEmergencyContact2>
+                            <div class="text-gray-500">No contact specified.</div>
+                        </ng-template>
                     </div>
+
                     <div>
-                        <label class="block text-xs uppercase tracking-wide text-gray-500">Reporting to HC Contact</label>
-                        <div class="text-sm font-medium text-gray-900">{{ getContactName(config.reportingToHcContactId || '') }}</div>
+                        <h4 class="text-lg font-bold mb-3">Reporting to HC Contact</h4>
+                        <div *ngIf="config.reportingToHcContactId; else noReportingContact">
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.reportingToHcContactId)?.fullName || 'Loading...' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.reportingToHcContactId)?.positionTitle || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.reportingToHcContactId)?.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.reportingToHcContactId)?.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noReportingContact>
+                            <div class="text-gray-500">No contact specified.</div>
+                        </ng-template>
                     </div>
+
                     <div>
-                        <label class="block text-xs uppercase tracking-wide text-gray-500">Follow-up to HC Contact</label>
-                        <div class="text-sm font-medium text-gray-900">{{ getContactName(config.followUpToHcContactId || '') }}</div>
+                        <h4 class="text-lg font-bold mb-3">Follow-up to HC Contact</h4>
+                        <div *ngIf="config.followUpToHcContactId; else noFollowUpContact">
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.followUpToHcContactId)?.fullName || 'Loading...' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.followUpToHcContactId)?.positionTitle || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.followUpToHcContactId)?.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ getContactInfo(config.followUpToHcContactId)?.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noFollowUpContact>
+                            <div class="text-gray-500">No contact specified.</div>
+                        </ng-template>
                     </div>
                 </div>
 
@@ -68,5 +168,50 @@ import { RecallProcessConfigResponseDto } from '@qc/shared';
 })
 export class RecallProcessConfigComponent {
     @Input() config!: RecallProcessConfigResponseDto | null;
-    @Input() getContactName!: (contactId: string) => string;
+
+    private contactService = inject(ContactService);
+    private contactCache = signal<Map<string, ContactResponseDto>>(new Map());
+    private contactRequests = new Map<string, Promise<ContactResponseDto>>();
+
+    getContactInfo(contactId: string | undefined): ContactResponseDto | null {
+        if (!contactId) return null;
+
+        const cache = this.contactCache();
+        if (cache.has(contactId)) {
+            return cache.get(contactId)!;
+        }
+
+        if (this.contactRequests.has(contactId)) {
+            return null;
+        }
+
+        const requestPromise = new Promise<ContactResponseDto>((resolve) => {
+            this.contactService.getContactById(contactId).subscribe({
+                next: (contact) => {
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(contactId, contact);
+                    this.contactCache.set(updatedCache);
+                    this.contactRequests.delete(contactId);
+                    resolve(contact);
+                },
+                error: () => {
+                    const fallback: ContactResponseDto = {
+                        id: contactId,
+                        fullName: 'Unknown Contact',
+                        email: '',
+                        phone: '',
+                        positionTitle: '',
+                    };
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(contactId, fallback);
+                    this.contactCache.set(updatedCache);
+                    this.contactRequests.delete(contactId);
+                    resolve(fallback);
+                },
+            });
+        });
+
+        this.contactRequests.set(contactId, requestPromise);
+        return null;
+    }
 }

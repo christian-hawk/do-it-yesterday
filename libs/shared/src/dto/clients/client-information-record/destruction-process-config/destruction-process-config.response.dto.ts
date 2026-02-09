@@ -29,12 +29,18 @@ export class DestructionProcessConfigResponseDto {
     @Expose()
     approvedByQncOnly: boolean;
 
+    @Expose()
+    approvedByQncOnlyComments: string;
+
     /**
      * Whether destruction requires approval by both Q&C and client
      * @example false
      */
     @Expose()
     approvedByQncAndClient: boolean;
+
+    @Expose()
+    approvedByQncAndClientComments: string;
 
     /**
      * Reference to warehouse damage report procedure

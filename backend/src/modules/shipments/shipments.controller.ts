@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     Body,
     Controller,
     Query,
@@ -19,6 +20,7 @@ import {
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
+import { validateFileContent, MAX_FILE_SIZE } from '@qc/modules/common/utils/file-validation.util';
 import { ShipmentsService, CreateShipmentRequestDto } from './shipments.service';
 import { JWTAuthGuard } from '@qc/modules/auth/guards/jwt-auth.guard';
 import { CaslAbilityGuard } from '@qc/modules/casl/guards';
@@ -136,6 +138,17 @@ export class ShipmentsController {
         @UploadedFile() file: Express.Multer.File,
         @Req() req: Request,
     ) {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        const allowedMimeTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF, JPEG, JPG and PNG files are allowed');
+        }
+
+        validateFileContent(file);
+
         return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user, oldDocumentId);
     }
 

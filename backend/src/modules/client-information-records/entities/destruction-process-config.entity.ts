@@ -33,9 +33,17 @@ export class DestructionProcessConfigEntity {
     @Column({ type: 'boolean', default: false })
     approvedByQncOnly: boolean;
 
+    @ApiProperty({ description: 'Comments for Q&C only approval' })
+    @Column({ type: 'text', nullable: true, name: 'approved_by_qnc_only_comments' })
+    approvedByQncOnlyComments: string;
+
     @ApiProperty({ example: false, description: 'Is destruction approved by both Q&C and Client?' })
     @Column({ type: 'boolean', default: false })
     approvedByQncAndClient: boolean;
+
+    @ApiProperty({ description: 'Comments for Q&C and Client approval' })
+    @Column({ type: 'text', nullable: true, name: 'approved_by_qnc_and_client_comments' })
+    approvedByQncAndClientComments: string;
 
     @ApiProperty({ example: 'W-017', description: 'Reference to warehouse damage report' })
     @Column({ type: 'varchar', length: 100, nullable: true })

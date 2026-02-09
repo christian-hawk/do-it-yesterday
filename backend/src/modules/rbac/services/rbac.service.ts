@@ -274,6 +274,8 @@ export class RbacService {
                 return 'LIMITED'; // Can access and modify assigned data
             case UserRole.QCO:
                 return 'LIMITED'; // Can read and update specific data
+            case UserRole.DISPOSITION_CONSULTANT:
+                return 'LIMITED'; // Can access assigned shipments and their clients
             case UserRole.AUDITOR:
                 return 'READ_ONLY'; // Can only read data
             default:
@@ -335,6 +337,14 @@ export class RbacService {
                     projects: ['read', 'update'],
                     documents: ['read', 'update'],
                     products: ['read', 'update'],
+                    users: ['read'],
+                };
+            case UserRole.DISPOSITION_CONSULTANT:
+                return {
+                    clients: ['read'],
+                    shipments: ['read', 'update'],
+                    documents: ['read'],
+                    products: ['read'],
                     users: ['read'],
                 };
             case UserRole.AUDITOR:

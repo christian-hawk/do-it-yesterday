@@ -39,6 +39,7 @@ export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
     lotNumbers?: string[];
     shipmentRef?: string;
+    projectStatus?: string;
     assignees?: Array<{ userId: string; role: string }>;
 }
 
@@ -80,6 +81,9 @@ export interface ShipmentResponseDto {
     validationErrorsCount?: number | null;
     validationWarningsCount?: number | null;
     lastValidatedAt?: Date | null;
+    predictedReleaseNoLab?: Date | null;
+    predictedReleaseWithLab?: Date | null;
+    releaseDate?: Date | null;
     documentProvisions?: Record<string, any> | null;
     documents?: DocumentStats[]; // Document processing stats including confidence scores
     assignees?: Array<{ id: string; userId: string; role: string; userName?: string; userEmail?: string }>;
@@ -89,6 +93,21 @@ export interface ShipmentResponseDto {
 export class ShipmentsService {
     private readonly logger = new Logger(ShipmentsService.name);
 
+    /**
+     * Add working days (Mon-Fri) to a date, skipping weekends.
+     */
+    private addWorkingDays(startDate: Date, days: number): Date {
+        const result = new Date(startDate);
+        let added = 0;
+        while (added < days) {
+            result.setDate(result.getDate() + 1);
+            const dow = result.getDay();
+            if (dow !== 0 && dow !== 6) {
+                added++;
+            }
+        }
+        return result;
+    }
 
     constructor(
         private readonly shipmentsRepository: ShipmentsRepository,
@@ -122,11 +141,6 @@ export class ShipmentsService {
     ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
-        // Validation: At least one of lotNumbers or shipmentRef is required
-        if (!payload.lotNumbers?.length && !payload.shipmentRef) {
-            throw new BadRequestException('Either lotNumbers or shipmentRef is required');
-        }
-
         // Validation: Customer is required
         if (!payload.customer) {
             throw new BadRequestException('Customer is required');
@@ -137,13 +151,24 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
-        const shipment = await this.shipmentsRepository.save({
+        const now = new Date();
+        const client = await this.shipmentsRepository.manager.query(
+            `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+            [payload.customer],
+        );
+        const customerName: string | null = client[0]?.client_name || null;
+
+        const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
-            shipmentRef: payload.shipmentRef ?? null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
+            predictedReleaseNoLab: this.addWorkingDays(now, 3),
+            predictedReleaseWithLab: this.addWorkingDays(now, 10),
         } as any);
+
+        // Re-fetch to get trigger-generated shipment_ref
+        const shipment = await this.shipmentsRepository.findOneOrFail({ where: { id: saved.id } as any });
 
         if (payload.lotNumbers?.length) {
             for (const lot of payload.lotNumbers) {
@@ -183,16 +208,6 @@ export class ShipmentsService {
         );
 
         const lotEntities = payload.lotNumbers ?? [];
-
-        // Get customer name from client_information_records table
-        let customerName: string | null = null;
-        if (shipment.customer) {
-            const client = await this.shipmentsRepository.manager.query(
-                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
-                [shipment.customer],
-            );
-            customerName = client[0]?.client_name || null;
-        }
 
         return {
             id: shipment.id,
@@ -340,19 +355,44 @@ export class ShipmentsService {
         const lots = await this.lotsRepository.find({ where: { shipmentId: id } as any });
         const allDocuments = await this.shipmentDocumentsRepository.find({ where: { shipmentId: id } as any });
 
-        // Get IDs of replaced documents to fetch their parsed fields
-        const replacedDocIds = allDocuments.filter((d) => d.replacedById).map((d) => d.id);
+        // Deduplicate: when multiple documents of the same type exist without replaced_by_id links,
+        // identify older ones as implicitly replaced by the latest one of that type
+        const nonFailedDocs = allDocuments.filter((doc: any) => doc.parseStatus !== 'Failed');
+        const docsByType = new Map<string, typeof nonFailedDocs>();
+        for (const doc of nonFailedDocs) {
+            if (!docsByType.has(doc.type)) {
+                docsByType.set(doc.type, []);
+            }
+            docsByType.get(doc.type)!.push(doc);
+        }
+
+        const implicitReplacedByMap = new Map<string, string>(); // old doc ID -> latest doc ID
+        for (const [, typeDocs] of docsByType) {
+            const sorted = typeDocs.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+            const unlinked = sorted.filter((d) => !d.replacedById);
+            if (unlinked.length > 1) {
+                const latest = unlinked[unlinked.length - 1];
+                for (let i = 0; i < unlinked.length - 1; i++) {
+                    implicitReplacedByMap.set(unlinked[i].id, latest.id);
+                }
+            }
+        }
+
+        // Get IDs of all replaced documents (explicit + implicit) to fetch their parsed fields
+        const explicitReplacedDocIds = allDocuments.filter((d) => d.replacedById).map((d) => d.id);
+        const implicitReplacedDocIds = Array.from(implicitReplacedByMap.keys());
+        const allReplacedDocIds = [...explicitReplacedDocIds, ...implicitReplacedDocIds];
 
         // Fetch parsed fields for replaced documents
         let replacedDocFields: Record<string, Record<string, any>> = {};
-        if (replacedDocIds.length > 0) {
+        if (allReplacedDocIds.length > 0) {
             const fieldsRows: Array<any> = await this.shipmentDocumentsRepository.manager.query(
                 `SELECT document_id, field_key, COALESCE(accepted_value_text, value_text) as v_text,
                         COALESCE(accepted_value_number, value_number) as v_num,
                         COALESCE(accepted_value_boolean, value_boolean) as v_bool,
                         COALESCE(accepted_value_date, value_date) as v_date
                  FROM document_parsed_fields WHERE document_id = ANY($1)`,
-                [replacedDocIds],
+                [allReplacedDocIds],
             );
             for (const r of fieldsRows) {
                 if (!replacedDocFields[r.document_id]) {
@@ -365,6 +405,8 @@ export class ShipmentsService {
 
         // Build a map of document ID -> documents that it replaced (for showing previous versions)
         const replacedDocsMap = new Map<string, any[]>();
+
+        // Add explicit replacements (replaced_by_id linked)
         for (const doc of allDocuments) {
             if (doc.replacedById) {
                 if (!replacedDocsMap.has(doc.replacedById)) {
@@ -380,18 +422,30 @@ export class ShipmentsService {
             }
         }
 
+        // Add implicit replacements (same-type dedup)
+        for (const [oldDocId, latestDocId] of implicitReplacedByMap) {
+            const oldDoc = allDocuments.find((d) => d.id === oldDocId);
+            if (oldDoc) {
+                if (!replacedDocsMap.has(latestDocId)) {
+                    replacedDocsMap.set(latestDocId, []);
+                }
+                replacedDocsMap.get(latestDocId)!.push({
+                    id: oldDoc.id,
+                    type: oldDoc.type,
+                    filename: oldDoc.filename,
+                    createdAt: oldDoc.createdAt,
+                    fields: replacedDocFields[oldDoc.id] || {},
+                });
+            }
+        }
+
         // Filter out failed documents (upload failures or ML processing failures)
         // Keep replaced documents in the list but mark them - they'll be filtered in frontend for Review Parsed Data
         // but still visible in Overview for audit purposes
-        const documents = allDocuments
-            .filter((doc: any) => {
-                // Include documents that are not failed
-                // parseStatus can be: 'Pending', 'Parsing', 'Parsed', 'Failed', 'Archived', or null
-                return doc.parseStatus !== 'Failed';
-            })
+        const documents = nonFailedDocs
             .map((doc: any) => ({
                 ...doc,
-                replacedById: doc.replacedById || null, // Include replacedById for frontend filtering
+                replacedById: doc.replacedById || implicitReplacedByMap.get(doc.id) || null,
                 // Include documents that this document replaced (for "View Previous Version" feature)
                 replacedDocuments: replacedDocsMap.get(doc.id) || undefined,
             }));
@@ -620,6 +674,10 @@ export class ShipmentsService {
             {
                 customer: updates.customer ?? null,
                 shipmentRef: updates.shipmentRef ?? null,
+                ...(updates.projectStatus !== undefined && { projectStatus: updates.projectStatus }),
+                ...((updates as any).predictedReleaseNoLab !== undefined && { predictedReleaseNoLab: (updates as any).predictedReleaseNoLab }),
+                ...((updates as any).predictedReleaseWithLab !== undefined && { predictedReleaseWithLab: (updates as any).predictedReleaseWithLab }),
+                ...((updates as any).releaseDate !== undefined && { releaseDate: (updates as any).releaseDate }),
             } as any,
         );
 
@@ -2274,9 +2332,9 @@ export class ShipmentsService {
 
         // Filter out failed documents and documents that have been replaced by newer versions
         // Replaced documents (replaced_by_id IS NOT NULL) are kept for audit trail but excluded from Review Parsed Data
-        const documents: Array<{ id: string; type: string; filename: string }> =
+        const allCurrentDocuments: Array<{ id: string; type: string; filename: string; created_at: Date }> =
             await this.shipmentDocumentsRepository.manager.query(
-                `SELECT id, type, filename FROM shipment_documents
+                `SELECT id, type, filename, created_at FROM shipment_documents
                  WHERE shipment_id=$1
                    AND (parse_status IS NULL OR parse_status != 'Failed')
                    AND replaced_by_id IS NULL
@@ -2284,7 +2342,37 @@ export class ShipmentsService {
                 [shipmentId],
             );
 
-        // Get replaced documents (old versions) for each current document
+        // Deduplicate: when multiple documents of the same type exist without replaced_by_id links,
+        // keep only the latest one and treat older ones as previous versions
+        const docsByType = new Map<string, Array<typeof allCurrentDocuments[0]>>();
+        for (const doc of allCurrentDocuments) {
+            if (!docsByType.has(doc.type)) {
+                docsByType.set(doc.type, []);
+            }
+            docsByType.get(doc.type)!.push(doc);
+        }
+
+        const documents: Array<{ id: string; type: string; filename: string }> = [];
+        const implicitReplacedDocs = new Map<string, Array<{ id: string; type: string; filename: string; createdAt: Date }>>();
+
+        for (const [, typeDocs] of docsByType) {
+            // Latest document (by created_at) is the current one
+            const latest = typeDocs[typeDocs.length - 1];
+            documents.push({ id: latest.id, type: latest.type, filename: latest.filename });
+
+            // Older documents of the same type become previous versions
+            if (typeDocs.length > 1) {
+                const olderDocs = typeDocs.slice(0, -1).reverse().map((d) => ({
+                    id: d.id,
+                    type: d.type,
+                    filename: d.filename,
+                    createdAt: d.created_at,
+                }));
+                implicitReplacedDocs.set(latest.id, olderDocs);
+            }
+        }
+
+        // Get explicitly replaced documents (old versions) for each current document
         // These are documents where replaced_by_id points to one of our current documents
         const replacedDocuments: Array<{ id: string; type: string; filename: string; replaced_by_id: string; created_at: Date }> =
             await this.shipmentDocumentsRepository.manager.query(
@@ -2295,8 +2383,15 @@ export class ShipmentsService {
                 [shipmentId, documents.map((d) => d.id)],
             );
 
-        // Build map of current doc ID -> replaced docs
+        // Build map of current doc ID -> replaced docs (combining explicit and implicit replacements)
         const docIdToReplacedDocs = new Map<string, Array<{ id: string; type: string; filename: string; createdAt: Date }>>();
+
+        // Add implicit replacements (same-type dedup)
+        for (const [docId, replaced] of implicitReplacedDocs) {
+            docIdToReplacedDocs.set(docId, [...replaced]);
+        }
+
+        // Add explicit replacements (replaced_by_id linked)
         for (const rd of replacedDocuments) {
             if (!docIdToReplacedDocs.has(rd.replaced_by_id)) {
                 docIdToReplacedDocs.set(rd.replaced_by_id, []);
@@ -2309,8 +2404,9 @@ export class ShipmentsService {
             });
         }
 
-        // Collect all document IDs (current + replaced) to fetch their fields/tables
-        const allDocIds = [...documents.map((d) => d.id), ...replacedDocuments.map((d) => d.id)];
+        // Collect all document IDs (current + explicit replaced + implicit replaced) to fetch their fields/tables
+        const implicitReplacedIds = Array.from(implicitReplacedDocs.values()).flat().map((d) => d.id);
+        const allDocIds = [...documents.map((d) => d.id), ...replacedDocuments.map((d) => d.id), ...implicitReplacedIds];
 
         const fieldsRows: Array<any> = await this.shipmentDocumentsRepository.manager.query(
             `SELECT document_id, field_key, COALESCE(accepted_value_text, value_text) as v_text,
@@ -3238,12 +3334,12 @@ export class ShipmentsService {
         signerEmail?: string | null;
         signingTime?: Date | null;
     }> {
-        if (!body || !Array.isArray(body.rows) || body.rows.length === 0) {
-            throw new BadRequestException('rows is required and must be a non-empty array');
+        if (!body || !Array.isArray(body.rows)) {
+            throw new BadRequestException('rows is required and must be an array');
         }
 
         const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
-        const { products, documentNumber, generatedDate, lotNumber: defaultLotNumber } = formDataResponse.data;
+        const { products, documentNumber, generatedDate, lotNumber: defaultLotNumber, clientName } = formDataResponse.data;
 
         const lotNumber = (body.lotNumber ?? defaultLotNumber) || 'N/A';
 
@@ -3284,19 +3380,34 @@ export class ShipmentsService {
             };
         });
 
-        const validData = editedProducts.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
-
-        if (validData.length === 0) {
-            throw new BadRequestException(
-                'Products linked to this shipment do not have any sample requirements. Please add sample requirements to the products first.',
-            );
+        // Handle manual entries: rows without a matching sampleRequirementId (user filled form manually)
+        for (const row of body.rows) {
+            if (row.sampleRequirementId) continue;
+            const productEntry = editedProducts.find((p: any) => p.product?.id === row.productId);
+            if (productEntry) {
+                productEntry.sampleRequirements.push({
+                    id: null,
+                    qtyForTesting: row.qtyForTesting || '',
+                    qtyForIdTesting: row.qtyForIdTesting || '',
+                    qtyForQc: row.qtyForQc || '',
+                    qtyForRetains: row.qtyForRetains || '',
+                    qtyForOtherSamples: row.qtyForOtherSamples || '',
+                    noteForTesting: row.noteForTesting || '',
+                    noteForQc: row.noteForQc || '',
+                    noteForRetains: row.noteForRetains || '',
+                    noteForOtherSamples: row.noteForOtherSamples || '',
+                });
+            }
         }
+
+        const validData = editedProducts.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
 
         const html = this.pdfGeneratorService.generateSampleRequestHTML(
             validData,
             generatedDate,
             documentNumber,
             lotNumber,
+            clientName,
             body.qcAddress,
             signatureData,
         );
@@ -3335,6 +3446,15 @@ export class ShipmentsService {
 
         if (!shipment) {
             throw new BadRequestException('Shipment not found');
+        }
+
+        let clientName: string | null = null;
+        if ((shipment as any).customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [(shipment as any).customer],
+            );
+            clientName = client?.[0]?.client_name || null;
         }
 
         // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
@@ -3393,6 +3513,7 @@ export class ShipmentsService {
         return {
             data: {
                 clientRecordId: (shipment as any).customer || null,
+                clientName,
                 products: productsWithRequirements,
                 documentNumber,
                 lotNumber,
@@ -3416,6 +3537,15 @@ export class ShipmentsService {
 
         if (!shipment) {
             throw new BadRequestException('Shipment not found');
+        }
+
+        let clientName: string | null = null;
+        if ((shipment as any).customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [(shipment as any).customer],
+            );
+            clientName = client?.[0]?.client_name || null;
         }
 
         const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
@@ -3462,6 +3592,7 @@ export class ShipmentsService {
         return {
             data: {
                 products,
+                clientName,
             },
         };
     }
@@ -4179,16 +4310,26 @@ export class ShipmentsService {
             throw new NotFoundException('Shipment does not have a customer assigned');
         }
 
+        // Get users with client access + shipment assignees, excluding blocked users
         const rows: Array<{ userId: string; userEmail: string; userRole: string }> = await this.shipmentsRepository.manager.query(
-            `SELECT u.id as "userId",
+            `SELECT DISTINCT u.id as "userId",
                     u.email as "userEmail",
                     u.role as "userRole"
-             FROM user_client_access uca
-             INNER JOIN users u ON u.id = uca.user_id
-             WHERE uca.client_information_record_id = $1
-               AND u.deleted_at IS NULL
+             FROM users u
+             WHERE u.deleted_at IS NULL
+               AND u.status = 'Active'
+               AND (
+                   u.id IN (
+                       SELECT uca.user_id FROM user_client_access uca
+                       WHERE uca.client_information_record_id = $1
+                   )
+                   OR u.id IN (
+                       SELECT sa.user_id FROM shipment_assignees sa
+                       WHERE sa.shipment_id = $2
+                   )
+               )
              ORDER BY u.email ASC`,
-            [shipment.customer],
+            [shipment.customer, shipmentId],
         );
 
         return { data: rows || [] };
@@ -4238,6 +4379,11 @@ export class ShipmentsService {
 
         this.logger.log(`Generating packaging inspection PDF for shipment ${shipmentId}, product ${productId}`);
 
+        const clientName = (formData as any)?.clientName ?? null;
+        if ((formData as any)?.clientName !== undefined) {
+            delete (formData as any).clientName;
+        }
+
         const html = await this.packagingInspectionPdfService.generatePackagingInspectionHTML(
             shipmentId,
             productId,
@@ -4247,6 +4393,7 @@ export class ShipmentsService {
                 packagingInspectedBy: null,
                 approvedBy: null,
             },
+            clientName,
         );
 
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
@@ -4283,6 +4430,11 @@ export class ShipmentsService {
         const inspectedByUserId = (formData as any)?.inspectedByUserId || null;
         const packagingInspectedByUserId = (formData as any)?.packagingInspectedByUserId || null;
         const approvedByUserId = (formData as any)?.approvedByUserId || null;
+
+        const clientName = (formData as any)?.clientName ?? null;
+        if ((formData as any)?.clientName !== undefined) {
+            delete (formData as any).clientName;
+        }
 
         const requestedSignerUserIds = [inspectedByUserId, packagingInspectedByUserId, approvedByUserId].filter(
             (id) => Boolean(id),
@@ -4338,6 +4490,7 @@ export class ShipmentsService {
                 packagingInspectedBy: packagingInspectedBySignature,
                 approvedBy: approvedBySignature,
             },
+            clientName,
         );
 
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
@@ -4395,11 +4548,12 @@ export class ShipmentsService {
             where: {
                 shipmentId,
                 type: 'PhysicalInspectionPhoto',
+                deletedAt: null,
             } as any,
         });
 
 
-        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group' && doc.parseStatus === 'Parsed');
+        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group' && doc.deletedAt === null);
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
 
@@ -4409,7 +4563,7 @@ export class ShipmentsService {
         }
 
         // Check if all are parsed
-        const allParsed = individualDocs.every((doc: any) => doc.parseStatus === 'Parsed');
+        const allParsed = individualDocs.every((doc: any) => doc.parseStatus === 'Parsed' && doc.deletedAt === null);
 
         if (!allParsed) {
             const parsedCount = individualDocs.filter((doc: any) => doc.parseStatus === 'Parsed').length;
@@ -4422,31 +4576,46 @@ export class ShipmentsService {
         // Check if grouped document already exists
         const existingGroupedDoc = documentsInGroup.find((doc: any) => doc.mimeType === 'image/group');
 
-        if (existingGroupedDoc) {
-            this.logger.log(`Grouped document already exists for shipment ${shipmentId}: ${existingGroupedDoc.id}`);
-            return;
-        }
-
         // Aggregate data from all individual documents (only din, npn, expiry_date, label_code)
         const aggregatedFields = await this.aggregatePackagingInspectionFields(individualDocs.map((d: any) => d.id));
 
-        // Create grouped document in shipment_documents table
-        const groupedDocument = this.shipmentDocumentsRepository.create({
-            shipmentId,
-            type: 'PhysicalInspectionPhoto',
-            filename: `Package Inspection (${individualDocs.length} images)`,
-            mimeType: 'image/group',
-            storageUri: null,
-            parseStatus: 'Parsed',
-            uploadedAt: new Date(),
-        } as any);
 
-        const savedGroupedDoc = await this.shipmentDocumentsRepository.save(groupedDocument);
-        const groupedDocId = (savedGroupedDoc as any).id;
-        this.logger.log(`Created grouped document: ${groupedDocId}`);
+        const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+
+        let groupedDocId: string;
+        if (existingGroupedDoc) {
+            groupedDocId = (existingGroupedDoc as any).id;
+            this.logger.log(`Grouped document already exists for shipment ${shipmentId}: ${groupedDocId}. Updating it.`);
+
+            await this.shipmentDocumentsRepository.update(
+                { id: groupedDocId } as any,
+                {
+                    filename: `Package Inspection (${individualDocs.length} images)`,
+                    parseStatus: 'Parsed',
+                    uploadedAt: new Date(),
+                } as any,
+            );
+
+            await fieldsRepo.delete({ documentId: groupedDocId } as any);
+            this.logger.log(`Cleared existing parsed fields for grouped document ${groupedDocId}`);
+        } else {
+            // Create grouped document in shipment_documents table
+            const groupedDocument = this.shipmentDocumentsRepository.create({
+                shipmentId,
+                type: 'PhysicalInspectionPhoto',
+                filename: `Package Inspection (${individualDocs.length} images)`,
+                mimeType: 'image/group',
+                storageUri: null,
+                parseStatus: 'Parsed',
+                uploadedAt: new Date(),
+            } as any);
+
+            const savedGroupedDoc = await this.shipmentDocumentsRepository.save(groupedDocument);
+            groupedDocId = (savedGroupedDoc as any).id;
+            this.logger.log(`Created grouped document: ${groupedDocId}`);
+        }
 
         // Insert aggregated fields into document_parsed_fields
-        const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
 
         for (const field of aggregatedFields) {
             const parsedField = fieldsRepo.create({

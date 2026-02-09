@@ -12,6 +12,11 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
             <div *ngIf="clientRecord; else noData">
                 <div class="space-y-4">
                     <div>
+                        <label class="block  opacity-50 mb-1">Market Authorization Holder (MAH)</label>
+                        <div class="">{{ formatYesNo(clientRecord.mahHolder) }}</div>
+                    </div>
+
+                    <div>
                         <label class="block  opacity-50 mb-1">Services Provided by Q&C</label>
                         <div class="">
                             {{ getServicesProvidedLabel(clientRecord.servicesProvidedByQc) || 'Not specified' }}
@@ -50,7 +55,7 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                                 </div>
                             </div>
 
-                            <div *ngIf="shouldShowDocumentControlContact()">
+                            <div >
                                 <label class="block  opacity-50 mb-1">Contact</label>
                                 <div class="">
                                     {{
@@ -68,6 +73,11 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
 
                         <div class="space-y-3">
                             <div>
+                                <label class="block  opacity-50 mb-1">Does Q&C provide SOP training to client?</label>
+                                <div class="">{{ formatYesNo(clientRecord?.sopTrainingProvided) }}</div>
+                            </div>
+
+                            <div>
                                 <label class="block  opacity-50 mb-1">Delivery</label>
                                 <div class="">{{ getSopTrainingDeliveryText() }}</div>
                             </div>
@@ -83,6 +93,11 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                         <h3 class="text-lg font-semibold mb-1">Client/3PL GMP Training</h3>
 
                         <div class="space-y-3">
+                            <div>
+                                <label class="block  opacity-50 mb-1">Does Q&C provide GMP training to client?</label>
+                                <div class="">{{ formatYesNo(clientRecord?.gmpTrainingProvided) }}</div>
+                            </div>
+
                             <div>
                                 <label class="block  opacity-50 mb-1">Delivery</label>
                                 <div class="">{{ getGmpTrainingDeliveryText() }}</div>
@@ -112,6 +127,12 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
 export class ServicesOverviewSectionComponent {
     @Input() clientRecord: any;
     @Input() getContactName?: (contactId: string | undefined) => string;
+
+    formatYesNo(value: any): string {
+        if (value === true) return 'Yes';
+        if (value === false) return 'No';
+        return 'Not specified';
+    }
 
     getServicesProvidedLabel(type: string): string {
         return ServicesProvidedLabels[type as keyof typeof ServicesProvidedLabels] || type;

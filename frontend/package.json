@@ -38,10 +38,11 @@
         "intl-tel-input": "^19.5.7",
         "jspdf": "^3.0.3",
         "material-symbols": "^0.31.4",
-        "ng2-pdf-viewer": "^10.4.0",
         "ng-qrcode": "^19.0.1",
+        "ng2-pdf-viewer": "^10.4.0",
         "ngx-bootstrap": "^19.0.2",
         "ngx-intl-tel-input": "^17.0.0",
+        "pdfjs-dist": "^4.8.69",
         "postcss": "^8.5.3",
         "primeicons": "^7.0.0",
         "primeng": "^19.1.2",
@@ -66,6 +67,7 @@
         "karma-jasmine": "~5.1.0",
         "karma-jasmine-html-reporter": "~2.1.0",
         "prettier": "^3.5.3",
+        "puppeteer": "^24.37.2",
         "typescript": "~5.7.2"
     },
     "engines": {

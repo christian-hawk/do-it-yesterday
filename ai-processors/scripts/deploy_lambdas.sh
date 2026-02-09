@@ -112,29 +112,28 @@ echo "=========================================="
 echo "Packaging Lambda functions (parallel)..."
 echo "=========================================="
 
-# Package all lambdas in parallel
-PIDS=()
-./scripts/package_lambda.sh api_handler & PIDS+=($!)
-./scripts/package_lambda.sh file_type_detection_task & PIDS+=($!)
-./scripts/package_lambda.sh doc_type_validation_task & PIDS+=($!)
-./scripts/package_lambda.sh xls_to_markdown_task & PIDS+=($!)
-./scripts/package_lambda.sh ocr_task & PIDS+=($!)
-./scripts/package_lambda.sh llm_task & PIDS+=($!)
-./scripts/package_lambda.sh llm_validation_task & PIDS+=($!)
-./scripts/package_lambda.sh persistence_task & PIDS+=($!)
-./scripts/package_lambda.sh webhook_task & PIDS+=($!)
-
-# Wait for all packaging jobs and check for failures
+# Package lambdas in batches of 3 to avoid running out of memory
+BATCH_SIZE=1
+LAMBDAS=(api_handler file_type_detection_task doc_type_validation_task xls_to_markdown_task ocr_task llm_task llm_validation_task persistence_task webhook_task)
 FAILED=0
-for pid in "${PIDS[@]}"; do
-    if ! wait "$pid"; then
-        FAILED=1
+
+for ((i=0; i<${#LAMBDAS[@]}; i+=BATCH_SIZE)); do
+    BATCH=("${LAMBDAS[@]:i:BATCH_SIZE}")
+    echo "  Packaging batch: ${BATCH[*]}"
+    PIDS=()
+    for lambda in "${BATCH[@]}"; do
+        ./scripts/package_lambda.sh "$lambda" & PIDS+=($!)
+    done
+    for pid in "${PIDS[@]}"; do
+        if ! wait "$pid"; then
+            FAILED=1
+        fi
+    done
+    if [ "$FAILED" -eq 1 ]; then
+        echo -e "\033[0;31mError: One or more Lambda packages failed to build${NC}"
+        exit 1
     fi
 done
-if [ "$FAILED" -eq 1 ]; then
-    echo -e "\033[0;31mError: One or more Lambda packages failed to build${NC}"
-    exit 1
-fi
 echo -e "${GREEN}✓ All Lambda packages created${NC}"
 echo ""
 

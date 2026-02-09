@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReactiveFormsModule, FormArray, FormBuilder, FormGroup } from '@angular/forms';
@@ -12,12 +12,14 @@ import { Textarea } from 'primeng/inputtextarea';
 import { ShipmentService } from '@/app/core/services/shipment.service';
 import { APP_CONFIG } from '@environments/environment';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
-import { MultiSelectModule } from 'primeng/multiselect';
+import { AutoCompleteModule } from 'primeng/autocomplete';
+import { AutoComplete } from 'primeng/autocomplete';
 
 interface SampleRequirementRowVm {
     productId: string;
     productCode: string;
     productName: string;
+    packageSize: string;
     sampleRequirementId: string;
     qtyForTesting: string;
     noteForTesting: string;
@@ -39,7 +41,7 @@ interface ClientUserOption {
 @Component({
     selector: 'qc-generate-sample-request-dialog',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, MultiSelectModule, PdfViewerModule],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, AutoCompleteModule, PdfViewerModule],
     template: `
         <div class="space-y-4" style="min-width: 800px; max-width: 1200px;">
             <div *ngIf="loading" class="text-center py-8">
@@ -49,6 +51,10 @@ interface ClientUserOption {
 
             <div *ngIf="!loading && error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
                 <p class="text-sm text-red-600">{{ error }}</p>
+            </div>
+
+            <div *ngIf="!loading && warning" class="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <p class="text-sm text-amber-700"><i class="pi pi-exclamation-triangle mr-1"></i>{{ warning }}</p>
             </div>
 
             <ng-container *ngIf="pdfPreviewUrl; else editState">
@@ -66,21 +72,29 @@ interface ClientUserOption {
 
                 <div class="mt-3">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
-                    <p-multiSelect
-                        class="w-full"
-                        [options]="recipientOptions"
-                        optionLabel="label"
-                        optionValue="value"
+                    <p-autoComplete
+                        #recipientsAuto
+                        styleClass="w-full"
+                        inputStyleClass="w-full"
+                        [suggestions]="filteredRecipientEmails"
+                        (completeMethod)="filterRecipientEmails($event)"
                         [(ngModel)]="selectedRecipientEmails"
+                        (ngModelChange)="onRecipientsModelChange($event)"
+                        (keydown)="onRecipientsKeyDown($event)"
+                        (onBlur)="onRecipientsBlur()"
+                        (onSelect)="onRecipientSelect()"
                         name="sampleRequestRecipients"
-                        placeholder="Select one or more contacts"
+                        [multiple]="true"
+                        [forceSelection]="false"
+                        [dropdown]="true"
+                        placeholder="Select one or more emails, or type to add"
                         [disabled]="loadingRecipients"
-                        display="chip"
                         appendTo="body"
-                    ></p-multiSelect>
+                    ></p-autoComplete>
                     <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipients">
-                        No contacts with email found for this warehouse. Please add contacts to the warehouse before sending email.
+                        No suggested contacts with email found for this warehouse. You can still type one or more email addresses.
                     </small>
+                    <small class="text-red-500" *ngIf="recipientError">{{ recipientError }}</small>
                 </div>
 
                 <div class="mt-3">
@@ -94,8 +108,12 @@ interface ClientUserOption {
                     ></textarea>
                 </div>
 
+                <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <p class="text-sm text-red-600">{{ error }}</p>
+                </div>
+
                 <div class="flex justify-end gap-2 mt-2">
-                    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="onCancel()" />
+                    <p-button label="Back" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="goBackToEdit()" />
                     <p-button
                         label="Send Email"
                         icon="pi pi-envelope"
@@ -172,6 +190,9 @@ interface ClientUserOption {
                                         [formGroupName]="i"
                                         class="p-4"
                                     >
+                                        <div *ngIf="rowCtrl.get('packageSize')?.value" class="mb-3 px-3 py-2 bg-blue-50 border border-blue-200 rounded text-sm font-medium text-blue-800">
+                                            Pkg. Size: {{ rowCtrl.get('packageSize')?.value }}
+                                        </div>
                                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                                             <div>
                                                 <label class="block text-xs font-medium text-gray-600 mb-1">Product Code</label>
@@ -282,6 +303,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     sendingEmail = false;
     loadingRecipients = false;
     error: string | null = null;
+    warning: string | null = null;
 
     form!: FormGroup;
 
@@ -292,8 +314,14 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     emailMessage = '';
     emailComposerOpen = false;
 
+    @ViewChild('recipientsAuto') recipientsAuto?: AutoComplete;
+
     recipientOptions: Array<{ label: string; value: string }> = [];
+    recipientEmailOptions: string[] = [];
+    filteredRecipientEmails: string[] = [];
     selectedRecipientEmails: string[] = [];
+    recipientError: string | null = null;
+    private recipientQuery: string = '';
 
     productOptions: Array<{ label: string; value: string }> = [];
     clientUsers: ClientUserOption[] = [];
@@ -360,7 +388,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for download:', err);
-            this.error = err?.message || 'Failed to finalize PDF for download. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
         } finally {
             this.finalizingDownload = false;
         }
@@ -368,6 +396,14 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
 
     async onSendEmailClick(): Promise<void> {
         if (!this.form) {
+            return;
+        }
+
+        this.commitRecipientEmailsFromInput();
+
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+        if (this.recipientError) {
+            this.error = this.recipientError;
             return;
         }
 
@@ -391,7 +427,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for email:', err);
-            this.error = err?.message || 'Failed to send PDF via email. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
         } finally {
             this.sendingEmail = false;
         }
@@ -457,6 +493,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         productId: product?.id,
                         productCode: product?.clientProductNumber || 'N/A',
                         productName: product?.productName || 'N/A',
+                        packageSize: req?.packageSize || '',
                         sampleRequirementId: req?.id,
                         qtyForTesting: req?.qtyForTesting || '',
                         noteForTesting: req?.noteForTesting || '',
@@ -472,6 +509,37 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                     rowProductCodeLocks.push(this.isMeaningfulValue(row.productCode));
                     rowProductNameLocks.push(this.isMeaningfulValue(row.productName));
                 }
+            }
+
+            // If no sample requirements found but products exist, create empty rows for manual entry
+            if (flattenedRows.length === 0 && products.length > 0) {
+                for (const item of products) {
+                    const product = item?.product;
+                    if (!product?.id) continue;
+                    const row: SampleRequirementRowVm = {
+                        productId: product.id,
+                        productCode: product.clientProductNumber || '',
+                        productName: product.productName || '',
+                        packageSize: '',
+                        sampleRequirementId: '',
+                        qtyForTesting: '',
+                        noteForTesting: '',
+                        qtyForIdTesting: '',
+                        qtyForQc: '',
+                        noteForQc: '',
+                        qtyForRetains: '',
+                        noteForRetains: '',
+                        qtyForOtherSamples: '',
+                        noteForOtherSamples: '',
+                    };
+                    flattenedRows.push(row);
+                    rowProductCodeLocks.push(this.isMeaningfulValue(row.productCode));
+                    rowProductNameLocks.push(this.isMeaningfulValue(row.productName));
+                }
+                this.warning = 'No sample requirements found in the product master data. You can fill in the form manually below.';
+            } else if (flattenedRows.length === 0) {
+                this.error = 'No products linked to this shipment. Please link a product first.';
+                return;
             }
 
             this.productOptions = Array.from(productsMap.values());
@@ -490,6 +558,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                             productId: [row.productId],
                             productCode: [row.productCode],
                             productName: [row.productName],
+                            packageSize: [row.packageSize],
                             sampleRequirementId: [row.sampleRequirementId],
                             qtyForTesting: [row.qtyForTesting],
                             noteForTesting: [row.noteForTesting],
@@ -546,12 +615,9 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                 }
             });
 
-            if (flattenedRows.length === 0) {
-                this.error = 'No sample requirements found for the product(s) linked to this shipment.';
-            }
         } catch (err: any) {
             console.error('Error loading sample request form data:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to load sample request form data';
+            this.error = await this.extractErrorMessage(err, 'Failed to load sample request form data. Please try again.');
         } finally {
             this.loading = false;
         }
@@ -600,9 +666,105 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }
 
             this.recipientOptions = options;
+            this.recipientEmailOptions = options.map((o) => o.value);
+            this.filteredRecipientEmails = [...this.recipientEmailOptions];
         } finally {
             this.loadingRecipients = false;
         }
+    }
+
+    filterRecipientEmails(event: any): void {
+        const rawQuery = String(event?.query || '');
+        this.recipientQuery = rawQuery;
+        const query = rawQuery.toLowerCase();
+        const source = Array.isArray(this.recipientEmailOptions) ? this.recipientEmailOptions : [];
+
+        this.filteredRecipientEmails = !query
+            ? [...source]
+            : source.filter((email) => email.toLowerCase().includes(query));
+    }
+
+    onRecipientsModelChange(value: any): void {
+        if (!Array.isArray(value)) {
+            return;
+        }
+        const normalized = this.normalizeRecipientEmails(value);
+        const invalid = normalized.filter((e) => !this.isValidEmail(e));
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        this.selectedRecipientEmails = normalized.filter((e) => this.isValidEmail(e));
+    }
+
+    onRecipientSelect(): void {
+        this.commitRecipientEmailsFromText(this.recipientQuery);
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsBlur(): void {
+        this.commitRecipientEmailsFromInput();
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsKeyDown(event: KeyboardEvent): void {
+        const key = event.key;
+        const isSeparator = key === 'Enter' || key === ',' || key === ' ' || key === 'Spacebar';
+        if (!isSeparator && key !== 'Tab') {
+            return;
+        }
+
+        this.commitRecipientEmailsFromInput();
+        if (isSeparator) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    private commitRecipientEmailsFromInput(): void {
+        const inputEl = this.recipientsAuto?.inputEL?.nativeElement as HTMLInputElement | undefined;
+        const raw = (inputEl?.value || '').trim();
+        if (!raw) {
+            return;
+        }
+
+        const didCommitAll = this.commitRecipientEmailsFromText(raw);
+        if (didCommitAll && inputEl) {
+            inputEl.value = '';
+        }
+    }
+
+    private commitRecipientEmailsFromText(rawText: string): boolean {
+        const tokens = String(rawText || '')
+            .split(/[\s,]+/g)
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+        if (tokens.length === 0) {
+            return true;
+        }
+
+        const valid = tokens.filter((t) => this.isValidEmail(t));
+        const invalid = tokens.filter((t) => !this.isValidEmail(t));
+
+        if (valid.length > 0) {
+            this.selectedRecipientEmails = [...new Set([...(this.selectedRecipientEmails || []), ...valid])];
+        }
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        return invalid.length === 0;
+    }
+
+    private normalizeRecipientEmails(value: any): string[] {
+        const arr = Array.isArray(value) ? value : [];
+        const parts = arr.flatMap((v) => String(v || '').split(/[\s,]+/g));
+        const cleaned = parts
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        return [...new Set(cleaned)];
+    }
+
+    private isValidEmail(email: string): boolean {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     }
 
     async generatePDF(): Promise<void> {
@@ -642,7 +804,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             await this.loadRecipientsIfNeeded();
         } catch (err: any) {
             console.error('Error generating sample request PDF:', err);
-            this.error = err?.message || 'Failed to generate PDF. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -687,7 +849,25 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         this.pdfPreviewUrl = null;
     }
 
+    goBackToEdit(): void {
+        this.cleanupPreviewUrl();
+        this.error = null;
+    }
+
     onCancel(): void {
         this.dialogRef.close(false);
+    }
+
+    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
+        if (err?.error instanceof Blob) {
+            try {
+                const text = await err.error.text();
+                const parsed = JSON.parse(text);
+                return parsed?.message || parsed?.error?.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+        return err?.error?.message || err?.message || fallback;
     }
 }

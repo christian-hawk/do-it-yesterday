@@ -8,6 +8,7 @@ import { APP_CONFIG } from '@environments/environment';
 import { HeaderComponent } from '@/app/shared/components';
 import { CanAccessDirective, CannotAccessDirective } from '@/app/shared/directives/can-access.directive';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { DropdownModule } from 'primeng/dropdown';
 import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
@@ -95,12 +96,15 @@ interface ShipmentDetail {
     createdAt?: string | Date;
     updatedAt?: string | Date;
     assignees?: { userId: string; role: string; email?: string }[];
+    predictedReleaseNoLab?: string | Date | null;
+    predictedReleaseWithLab?: string | Date | null;
+    releaseDate?: string | Date | null;
 }
 
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, DropdownModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
     providers: [PrimeDialogService, MessageService],
     template: `
         <p-toast></p-toast>
@@ -129,12 +133,51 @@ interface ShipmentDetail {
                                 </div>
 
                                 <div>
-                                    <label class="block text-sm mb-1">Shipment Ref</label>
-                                    <input class="border rounded px-3 py-2 w-full" [(ngModel)]="s.shipmentRef" />
+                                    <label class="block text-sm mb-1">Status</label>
+                                    <p-dropdown
+                                        [options]="projectStatusOptions"
+                                        [(ngModel)]="s.projectStatus"
+                                        placeholder="Select status"
+                                        styleClass="w-full"
+                                        appendTo="body"
+                                    />
                                 </div>
                             </div>
                             <div class="mt-4" *canAccess="'update'" canAccessSubject="'shipments'">
                                 <button class="bg-lime-600 text-white px-4 py-2 rounded" (click)="save()">Save</button>
+                            </div>
+                        </div>
+
+                        <!-- Project Timeline -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Project Timeline</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm mb-1">Start Date</label>
+                                    <input class="border rounded px-3 py-2 w-full opacity-70 bg-gray-50" [disabled]="true" [value]="s.createdAt | date:'mediumDate'" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">Predicted Release (No Lab Testing)</label>
+                                    <input type="date" class="border rounded px-3 py-2 w-full"
+                                        [ngClass]="{'border-red-500 text-red-600': isOverdue(s.predictedReleaseNoLab)}"
+                                        [ngModel]="s.predictedReleaseNoLab | date:'yyyy-MM-dd'"
+                                        (ngModelChange)="s.predictedReleaseNoLab = $event" />
+                                    <small *ngIf="isOverdue(s.predictedReleaseNoLab)" class="text-red-500 text-xs mt-1 block">Overdue</small>
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">Predicted Release (With Lab Testing)</label>
+                                    <input type="date" class="border rounded px-3 py-2 w-full"
+                                        [ngClass]="{'border-red-500 text-red-600': isOverdue(s.predictedReleaseWithLab)}"
+                                        [ngModel]="s.predictedReleaseWithLab | date:'yyyy-MM-dd'"
+                                        (ngModelChange)="s.predictedReleaseWithLab = $event" />
+                                    <small *ngIf="isOverdue(s.predictedReleaseWithLab)" class="text-red-500 text-xs mt-1 block">Overdue</small>
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">Release Date</label>
+                                    <input type="date" class="border rounded px-3 py-2 w-full"
+                                        [ngModel]="s.releaseDate | date:'yyyy-MM-dd'"
+                                        (ngModelChange)="s.releaseDate = $event" />
+                                </div>
                             </div>
                         </div>
 
@@ -471,9 +514,8 @@ interface ShipmentDetail {
 
                                                 <!-- Show uploaded file with status and View Parsed button -->
                                                 <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedDocs">
-                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
-                                                       target="_blank"
-                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                       (click)="downloadProvisionDocument(field.fieldKey)">
                                                         {{ getProvisionDocumentFilename(field.fieldKey) }}
                                                     </a>
 
@@ -507,13 +549,21 @@ interface ShipmentDetail {
                                                     <button *ngIf="canViewProvisionDocument(field.fieldKey)"
                                                             class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
                                                             (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
-                                                        View Parsed
+                                                        Check Result
                                                     </button>
 
                                                     <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                         Replace
                                                         <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                     </label>
+                                                    
+                                                    <button *canAccess="'update'" canAccessSubject="'shipments'"
+                                                            class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                            (click)="removeProvisionDocument(field.fieldKey)"
+                                                            [disabled]="isRemovingProvisionDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isRemovingProvisionDocument(field.fieldKey)"></i>
+                                                        {{ isRemovingProvisionDocument(field.fieldKey) ? 'Removing...' : 'Remove' }}
+                                                    </button>
                                                     <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                         <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                 class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
@@ -667,6 +717,12 @@ interface ShipmentDetail {
                                                             </ng-container>
                                                         </div>
                                                     </div>
+
+                                                    <button *ngIf="field.fieldKey === 'packagingInspectionStatus' && canViewProvisionDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors mt-2"
+                                                            (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
+                                                        Check Result
+                                                    </button>
                                                 </ng-container>
 
                                                 <!-- Single File Upload (existing logic for other fields) -->
@@ -697,10 +753,24 @@ interface ShipmentDetail {
                                                             {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                         </span>
 
+                                                        <button *ngIf="field.fieldKey === 'physicalInspectionChecklistStatus' && canViewProvisionDocument(field.fieldKey)"
+                                                                class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
+                                                                (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
+                                                            Check Result
+                                                        </button>
+
                                                         <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                             Replace
                                                             <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                         </label>
+                                                        
+                                                        <button *canAccess="'update'" canAccessSubject="'shipments'"
+                                                                class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                                (click)="removeProvisionDocument(field.fieldKey)"
+                                                                [disabled]="isRemovingProvisionDocument(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isRemovingProvisionDocument(field.fieldKey)"></i>
+                                                            {{ isRemovingProvisionDocument(field.fieldKey) ? 'Removing...' : 'Remove' }}
+                                                        </button>
                                                         <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                             <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                     class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
@@ -802,9 +872,8 @@ interface ShipmentDetail {
                                                 </ng-container>
 
                                                 <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedDisposition">
-                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
-                                                       target="_blank"
-                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                       (click)="downloadProvisionDocument(field.fieldKey)">
                                                         {{ getProvisionDocumentFilename(field.fieldKey) }}
                                                     </a>
 
@@ -838,13 +907,21 @@ interface ShipmentDetail {
                                                     <button *ngIf="canViewProvisionDocument(field.fieldKey)"
                                                             class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
                                                             (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
-                                                        View Parsed
+                                                        Check Result
                                                     </button>
 
                                                     <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                         Replace
                                                         <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                     </label>
+                                                    
+                                                    <button *canAccess="'update'" canAccessSubject="'shipments'"
+                                                            class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                            (click)="removeProvisionDocument(field.fieldKey)"
+                                                            [disabled]="isRemovingProvisionDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isRemovingProvisionDocument(field.fieldKey)"></i>
+                                                        {{ isRemovingProvisionDocument(field.fieldKey) ? 'Removing...' : 'Remove' }}
+                                                    </button>
                                                     <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                         <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                 class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
@@ -1094,14 +1171,16 @@ interface ShipmentDetail {
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getDocumentsForReview().length">
                             <h3 class="text-lg font-semibold mb-4">Review & Accept Parsed Fields</h3>
                             <p class="text-sm text-neutral-600 mb-4">Review the AI-extracted data from each document. Edit values if needed, then click "Accept All" to confirm. Once accepted, you can still edit and click "Update" to save changes.</p>
-                            <div class="flex items-center justify-end gap-2 mb-4" *canAccess="'update'" canAccessSubject="'shipments'"></div>
+
                             <div class="space-y-6">
-                                <div *ngFor="let d of getDocumentsForReview(); trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
-                                    <div class="flex items-start justify-between mb-4 pb-3 border-b border-neutral-150">
+                                <div *ngFor="let d of getDocumentsForReview(); trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25" [attr.id]="'review-doc-' + d.id">
+                                    <!-- Accordion header -->
+                                    <div class="flex items-start justify-between mb-4 pb-3 border-b border-neutral-150 cursor-pointer" (click)="toggleReviewDoc(d.id)">
                                         <div>
                                             <div class="flex items-center gap-2">
+                                                <i class="pi" [ngClass]="expandedReviewDocs[d.id] ? 'pi-chevron-down' : 'pi-chevron-right'" style="font-size: 0.8rem;"></i>
                                                 <div class="font-semibold text-base">{{ d.type }}</div>
-                                                <!-- Confidence score badge -->
+
                                                 <span class="text-xs px-2 py-0.5 rounded-full font-bold" *ngIf="d.confidence !== null && d.confidence !== undefined"
                                                       [ngClass]="{
                                                           'bg-green-100 text-green-800': (d.confidence * 100) >= 80,
@@ -1111,13 +1190,13 @@ interface ShipmentDetail {
                                                       }">
                                                     {{ (d.confidence * 100).toFixed(0) }}% confidence
                                                 </span>
-                                                <!-- Processing status badge -->
+
                                                 <span class="text-xs px-2 py-1 rounded-full font-medium flex items-center gap-1" *ngIf="d.isProcessing"
                                                       style="background-color: #3b82f6; color: white;">
                                                     <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
                                                     Processing
                                                 </span>
-                                                <!-- Display status badge -->
+
                                                 <span class="text-xs px-2 py-0.5 rounded-full" *ngIf="d.displayStatus && !d.isProcessing"
                                                       [ngClass]="{
                                                           'bg-green-100 text-green-800': d.displayStatus === 'Completed',
@@ -1127,268 +1206,238 @@ interface ShipmentDetail {
                                                       }">
                                                     {{ d.displayStatus }}
                                                 </span>
-                                                <!-- Reviewed badge -->
+
                                                 <span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800" *ngIf="fieldsAccepted[d.id] && !fieldsChanged[d.id]">
                                                     ✓ Reviewed
                                                 </span>
-                                                <!-- Validation badge -->
+
                                                 <qc-validation-badge
                                                     [shipmentId]="s.id"
                                                     [documentId]="d.id"
                                                     [refreshTrigger]="validationBadgeRefreshTrigger[d.id]"
                                                 ></qc-validation-badge>
                                             </div>
+
                                             <div class="flex items-center gap-2">
                                                 <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer"
-                                                   (click)="downloadDocument(d.id, d.filename)">
+                                                   (click)="$event.stopPropagation(); downloadDocument(d.id, d.filename)">
                                                     {{ d.filename }}
                                                 </a>
-                                                <!-- Show previous version indicator if this document replaced another -->
+
                                                 <button *ngIf="d.replacedDocuments?.length"
                                                         class="text-xs text-neutral-500 hover:text-neutral-700 flex items-center gap-1 ml-2"
-                                                        (click)="toggleReplacedDocuments(d.id)">
+                                                        (click)="$event.stopPropagation(); toggleReplacedDocuments(d.id)">
                                                     <i class="pi" [ngClass]="expandedReplacedDocs[d.id] ? 'pi-chevron-up' : 'pi-chevron-down'" style="font-size: 0.7rem;"></i>
                                                     {{ d.replacedDocuments?.length === 1 ? 'View Previous Version' : 'View ' + d.replacedDocuments?.length + ' Previous Versions' }}
                                                 </button>
                                             </div>
+
                                             <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id] || tablesChanged[d.id]">
                                                 ● Unsaved changes
                                             </div>
                                         </div>
+
                                         <div class="flex items-center gap-2" *canAccess="'update'" canAccessSubject="'shipments'">
-                                           <button
+                                            <button
                                                 class="px-3 py-2 rounded border text-sm hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                (click)="revalidateAllDocuments()"
+                                                (click)="$event.stopPropagation(); revalidateAllDocuments()"
                                                 [disabled]="d.displayStatus === 'Archived' || d.isProcessing || isRevalidatingAll"
                                             >
                                                 {{ isRevalidatingAll ? 'Re-validating...' : 'Re-validate' }}
                                             </button>
+
                                             <button
                                                 class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
-                                                (click)="confirmAndAcceptDocument(d.id)"
+                                                (click)="$event.stopPropagation(); confirmAndAcceptDocument(d.id)"
                                                 [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || ((fieldsAccepted[d.id] || tablesAccepted[d.id]) && !fieldsChanged[d.id] && !tablesChanged[d.id])"
                                             >
                                                 {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
                                             </button>
                                         </div>
                                     </div>
-                                    <!-- Processing indicator - Stuck/Failed -->
-                                    <div *ngIf="d.isProcessing && isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-red-50 border border-red-300 rounded-lg mb-4">
-                                        <i class="pi pi-exclamation-triangle text-red-600 text-xl"></i>
-                                        <div class="flex-1">
-                                            <div class="font-medium text-red-900">Processing Failed or Stuck</div>
-                                            <div class="text-sm text-red-700">
-                                                This document has been processing for {{ getProcessingTimeMinutes(d) }} minutes.
-                                                It may have failed. Please try re-uploading the document or contact support.
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <!-- Processing indicator - Active -->
-                                    <div *ngIf="d.isProcessing && !isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg mb-4">
-                                        <i class="pi pi-spin pi-spinner text-blue-600 text-xl"></i>
-                                        <div>
-                                            <div class="font-medium text-blue-900">Processing Document</div>
-                                            <div class="text-sm text-blue-700">
-                                                Our AI is extracting data from this document. This may take a few minutes.
-                                                <span *ngIf="getProcessingTimeMinutes(d) > 0">({{ getProcessingTimeMinutes(d) }} min elapsed)</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && (parsedTables[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
-                                        No parsed fields or tables available for this document.
-                                    </div>
 
-                                    <!-- Previous Version(s) - Collapsible Section -->
-                                    <div *ngIf="d.replacedDocuments?.length && expandedReplacedDocs[d.id]" class="mb-4">
-                                        <div *ngFor="let rd of d.replacedDocuments" class="border border-neutral-200 rounded-lg p-4 bg-neutral-50 mb-2">
-                                            <div class="flex items-center justify-between mb-3">
-                                                <div>
-                                                    <div class="flex items-center gap-2">
-                                                        <span class="text-xs px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-600">Previous Version</span>
-                                                        <span class="text-sm text-neutral-600">{{ rd.filename }}</span>
-                                                    </div>
-                                                    <div class="text-xs text-neutral-400 mt-1">
-                                                        Uploaded {{ rd.createdAt | date:'medium' }}
-                                                    </div>
-                                                </div>
-                                                <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer"
-                                                   (click)="downloadDocument(rd.id, rd.filename)">
-                                                    Download
-                                                </a>
-                                            </div>
-                                            <!-- Show old document's fields in read-only mode -->
-                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2" *ngIf="rd.fields && objectKeys(rd.fields).length">
-                                                <div *ngFor="let key of objectKeys(rd.fields)" class="flex flex-col">
-                                                    <label class="text-xs font-medium text-neutral-500">{{ formatFieldKey(key) }}</label>
-                                                    <span class="text-sm text-neutral-700 bg-white px-2 py-1 rounded border border-neutral-150">{{ rd.fields[key] || '-' }}</span>
+                                    <!-- Accordion body -->
+                                    <div *ngIf="expandedReviewDocs[d.id]">
+                                        <div *ngIf="d.isProcessing && isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-red-50 border border-red-300 rounded-lg mb-4">
+                                            <i class="pi pi-exclamation-triangle text-red-600 text-xl"></i>
+                                            <div class="flex-1">
+                                                <div class="font-medium text-red-900">Processing Failed or Stuck</div>
+                                                <div class="text-sm text-red-700">
+                                                    This document has been processing for {{ getProcessingTimeMinutes(d) }} minutes.
+                                                    It may have failed. Please try re-uploading the document or contact support.
                                                 </div>
                                             </div>
-                                            <div *ngIf="!rd.fields || !objectKeys(rd.fields).length" class="text-xs text-neutral-500 italic">
-                                                No parsed fields available for this version.
-                                            </div>
                                         </div>
-                                    </div>
 
-                                    <!-- Suggestions (keep qc-validation-display for suggestions only) -->
-                                    <!--
-                                    <div class="mb-6" *ngIf="(parsedFields[d.id] || []).length > 0 && !d.isProcessing">
-                                        <qc-validation-display
-                                            [shipmentId]="s.id"
-                                            [documentId]="d.id"
-                                            [showHeader]="false"
-                                            [showIssues]="false"
-                                            [showSuggestions]="true"
-                                            [showRefreshButton]="false"
-                                        ></qc-validation-display>
-                                    </div>
-                                    -->
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
+                                        <div *ngIf="d.isProcessing && !isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg mb-4">
+                                            <i class="pi pi-spin pi-spinner text-blue-600 text-xl"></i>
                                             <div>
-                                                <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
-                                            </div>
-                                            <div class="relative w-full">
-                                                <input
-                                                    class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                    [ngClass]="getFieldInputClass(d.id, f.fieldKey)"
-                                                    [(ngModel)]="f._edit"
-                                                    (ngModelChange)="onFieldChange(d.id)"
-                                                    [ngModelOptions]="{ standalone: true }"
-                                                    placeholder="Enter value..."
-                                                />
-
-                                                <span
-                                                    *ngIf="f.confidence !== null && f.confidence !== undefined"
-                                                    class="absolute right-7 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
-                                                    [ngClass]="getConfidenceBadgeClass(f.confidence)"
-                                                >
-                                                    {{ formatConfidencePercent(f.confidence) }}
-                                                </span>
-
-                                                <i
-                                                    class="absolute right-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
-                                                    [ngClass]="getFieldStatusIconClass(d.id, f.fieldKey)"
-                                                ></i>
-                                            </div>
-
-                                            <div *ngIf="getFieldMessages(d.id, f.fieldKey).length" class="text-xs space-y-1 mt-1">
-                                                <div
-                                                    *ngFor="let msg of getFieldMessages(d.id, f.fieldKey)"
-                                                    [ngClass]="getFieldMessageClass(msg.severity)"
-                                                >
-                                                    {{ msg.message }}
+                                                <div class="font-medium text-blue-900">Processing Document</div>
+                                                <div class="text-sm text-blue-700">
+                                                    Our AI is extracting data from this document. This may take a few minutes.
+                                                    <span *ngIf="getProcessingTimeMinutes(d) > 0">({{ getProcessingTimeMinutes(d) }} min elapsed)</span>
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
 
-                                    <!-- Extracted Tables Section -->
-                                    <div *ngIf="(parsedTables[d.id] || []).length > 0" class="mt-6">
-                                        
-                                        <div *ngFor="let table of parsedTables[d.id]" class="mb-6">
-                                            <div class="flex items-center gap-2 mb-3">
-                                                <h5 class="text-sm font-semibold text-neutral-700 capitalize">{{ formatColumnName(table.tableName) }}</h5>
-                                                <span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800" *ngIf="table.isAccepted">
-                                                    ✓ Accepted
-                                                </span>
-                                            </div>
+                                        <div *ngIf="(parsedFields[d.id] || []).length === 0 && (parsedTables[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
+                                            No parsed fields or tables available for this document.
+                                        </div>
 
-                                            <!-- Display as Table (Array of Objects) -->
-                                            <div *ngIf="isTableDataArrayOfObjects(table._editRows)" class="overflow-x-auto border border-neutral-200 rounded-lg">
-                                                <table class="min-w-full divide-y divide-neutral-200">
-                                                    <thead class="bg-neutral-50">
-                                                        <tr>
-                                                            <th *ngFor="let col of getTableColumns(table._editRows)"
-                                                                class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
-                                                                {{ formatColumnName(col) }}
-                                                            </th>
-                                                            <th class="px-2 py-3 text-right text-xs font-medium text-neutral-700 uppercase tracking-wider">
-                                                            </th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody class="bg-white divide-y divide-neutral-200">
-                                                        <ng-container *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex">
-                                                            <tr
-                                                                class="hover:bg-neutral-25 transition-colors"
-                                                                [ngClass]="getTableRowClass(d.id, table.tableName, rowIdx)"
-                                                            >
-                                                                <td *ngFor="let col of getTableColumns(table._editRows)"
-                                                                    class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
-                                                                    <div class="relative">
-                                                                        <input
-                                                                            class="w-full border border-neutral-250 rounded px-2 py-1 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                                            [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
-                                                                            [ngModel]="getConfidenceCellValue(row[col])"
-                                                                            (ngModelChange)="setConfidenceCellValue(row, col, $event); onTableCellChange(d.id)"
-                                                                            [ngModelOptions]="{ standalone: true }"
-                                                                            placeholder="Enter value..." />
-
-                                                                        <span
-                                                                            *ngIf="getConfidenceCellConfidence(row[col]) !== null"
-                                                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
-                                                                            [ngClass]="getConfidenceBadgeClass(getConfidenceCellConfidence(row[col]))"
-                                                                        >
-                                                                            {{ formatConfidencePercent(getConfidenceCellConfidence(row[col])) }}
-                                                                        </span>
-                                                                    </div>
-                                                                </td>
-                                                                <td class="px-2 py-2 text-right align-middle">
-                                                                    <i
-                                                                        class="text-sm"
-                                                                        [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, rowIdx)"
-                                                                    ></i>
-                                                                </td>
-                                                            </tr>
-                                                            <tr *ngIf="getTableRowMessages(d.id, table.tableName, rowIdx).length">
-                                                                <td
-                                                                    class="px-4 pb-3"
-                                                                    [attr.colspan]="getTableColumns(table._editRows).length + 1"
-                                                                >
-                                                                    <div class="text-xs space-y-1 mt-1">
-                                                                        <div
-                                                                            *ngFor="let msg of getTableRowMessages(d.id, table.tableName, rowIdx)"
-                                                                            [ngClass]="getFieldMessageClass(msg.severity)"
-                                                                        >
-                                                                            {{ msg.message }}
-                                                                        </div>
-                                                                    </div>
-                                                                </td>
-                                                            </tr>
-                                                        </ng-container>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-
-                                            <!-- Display as List (Array of Strings) -->
-                                            <div *ngIf="isTableDataArrayOfStrings(table._editRows)" class="border border-neutral-200 rounded-lg bg-white">
-                                                <ul class="divide-y divide-neutral-200">
-                                                    <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors flex items-center gap-2">
-                                                        <div class="relative flex-1 w-full">
-                                                            <input class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                                   [ngClass]="getTableCellInputClass(d.id, table.tableName, itemIdx, 'value')"
-                                                                   [ngModel]="getConfidenceCellValue(table._editRows[itemIdx])"
-                                                                   (ngModelChange)="setConfidenceListItemValue(table._editRows, itemIdx, $event); onTableCellChange(d.id)"
-                                                                   [ngModelOptions]="{ standalone: true }"
-                                                                   placeholder="Enter value..." />
-
-                                                            <span
-                                                                *ngIf="getConfidenceCellConfidence(table._editRows[itemIdx]) !== null"
-                                                                class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
-                                                                [ngClass]="getConfidenceBadgeClass(getConfidenceCellConfidence(table._editRows[itemIdx]))"
-                                                            >
-                                                                {{ formatConfidencePercent(getConfidenceCellConfidence(table._editRows[itemIdx])) }}
-                                                            </span>
+                                        <div *ngIf="d.replacedDocuments?.length && expandedReplacedDocs[d.id]" class="mb-4">
+                                            <div *ngFor="let rd of d.replacedDocuments" class="border border-neutral-200 rounded-lg p-4 bg-neutral-50 mb-2">
+                                                <div class="flex items-center justify-between mb-3">
+                                                    <div>
+                                                        <div class="flex items-center gap-2">
+                                                            <span class="text-xs px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-600">Previous Version</span>
+                                                            <span class="text-sm text-neutral-600">{{ rd.filename }}</span>
                                                         </div>
-                                                        <i class="text-sm" [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, itemIdx)"></i>
-                                                    </li>
-                                                </ul>
+                                                        <div class="text-xs text-neutral-400 mt-1">
+                                                            Uploaded {{ rd.createdAt | date:'medium' }}
+                                                        </div>
+                                                    </div>
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer" (click)="downloadDocument(rd.id, rd.filename)">
+                                                        Download
+                                                    </a>
+                                                </div>
+
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2" *ngIf="rd.fields && objectKeys(rd.fields).length">
+                                                    <div *ngFor="let key of objectKeys(rd.fields)" class="flex flex-col">
+                                                        <label class="text-xs font-medium text-neutral-500">{{ formatFieldKey(key) }}</label>
+                                                        <span class="text-sm text-neutral-700 bg-white px-2 py-1 rounded border border-neutral-150">{{ rd.fields[key] || '-' }}</span>
+                                                    </div>
+                                                </div>
+
+                                                <div *ngIf="!rd.fields || !objectKeys(rd.fields).length" class="text-xs text-neutral-500 italic">
+                                                    No parsed fields available for this version.
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
+                                                <div>
+                                                    <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
+                                                </div>
+                                                <div class="relative w-full">
+                                                    <input
+                                                        class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                        [ngClass]="getFieldInputClass(d.id, f.fieldKey)"
+                                                        [(ngModel)]="f._edit"
+                                                        (ngModelChange)="onFieldChange(d.id)"
+                                                        [ngModelOptions]="{ standalone: true }"
+                                                        placeholder="Enter value..."
+                                                    />
+
+                                                    <span
+                                                        *ngIf="f.confidence !== null && f.confidence !== undefined"
+                                                        class="absolute right-7 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                                        [ngClass]="getConfidenceBadgeClass(f.confidence)"
+                                                    >
+                                                        {{ formatConfidencePercent(f.confidence) }}
+                                                    </span>
+
+                                                    <i
+                                                        class="absolute right-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
+                                                        [ngClass]="getFieldStatusIconClass(d.id, f.fieldKey)"
+                                                    ></i>
+                                                </div>
+
+                                                <div *ngIf="getFieldMessages(d.id, f.fieldKey).length" class="text-xs space-y-1 mt-1">
+                                                    <div *ngFor="let msg of getFieldMessages(d.id, f.fieldKey)" [ngClass]="getFieldMessageClass(msg.severity)">
+                                                        {{ msg.message }}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div *ngIf="(parsedTables[d.id] || []).length > 0" class="mt-6">
+                                            <div *ngFor="let table of parsedTables[d.id]" class="mb-6">
+                                                <div class="flex items-center gap-2 mb-3">
+                                                    <h5 class="text-sm font-semibold text-neutral-700 capitalize">{{ formatColumnName(table.tableName) }}</h5>
+                                                    <span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800" *ngIf="table.isAccepted">✓ Accepted</span>
+                                                </div>
+
+                                                <div *ngIf="isTableDataArrayOfObjects(table._editRows)" class="overflow-x-auto border border-neutral-200 rounded-lg">
+                                                    <table class="min-w-full divide-y divide-neutral-200">
+                                                        <thead class="bg-neutral-50">
+                                                            <tr>
+                                                                <th *ngFor="let col of getTableColumns(table._editRows)"
+                                                                    class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
+                                                                    {{ formatColumnName(col) }}
+                                                                </th>
+                                                                <th class="px-2 py-3 text-right text-xs font-medium text-neutral-700 uppercase tracking-wider"></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody class="bg-white divide-y divide-neutral-200">
+                                                            <ng-container *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex">
+                                                                <tr class="hover:bg-neutral-25 transition-colors" [ngClass]="getTableRowClass(d.id, table.tableName, rowIdx)">
+                                                                    <td *ngFor="let col of getTableColumns(table._editRows)" class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
+                                                                        <div class="relative">
+                                                                            <input
+                                                                                class="w-full border border-neutral-250 rounded px-2 py-1 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                                [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
+                                                                                [ngModel]="getConfidenceCellValue(row[col])"
+                                                                                (ngModelChange)="setConfidenceCellValue(row, col, $event); onTableCellChange(d.id)"
+                                                                                [ngModelOptions]="{ standalone: true }"
+                                                                                placeholder="Enter value..." />
+
+                                                                            <span *ngIf="getConfidenceCellConfidence(row[col]) !== null"
+                                                                                  class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                                                                  [ngClass]="getConfidenceBadgeClass(getConfidenceCellConfidence(row[col]))">
+                                                                                {{ formatConfidencePercent(getConfidenceCellConfidence(row[col])) }}
+                                                                            </span>
+                                                                        </div>
+                                                                    </td>
+                                                                    <td class="px-2 py-2 text-right align-middle">
+                                                                        <i class="text-sm" [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, rowIdx)"></i>
+                                                                    </td>
+                                                                </tr>
+
+                                                                <tr *ngIf="getTableRowMessages(d.id, table.tableName, rowIdx).length">
+                                                                    <td class="px-4 pb-3" [attr.colspan]="getTableColumns(table._editRows).length + 1">
+                                                                        <div class="text-xs space-y-1 mt-1">
+                                                                            <div *ngFor="let msg of getTableRowMessages(d.id, table.tableName, rowIdx)" [ngClass]="getFieldMessageClass(msg.severity)">
+                                                                                {{ msg.message }}
+                                                                            </div>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            </ng-container>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+
+                                                <div *ngIf="isTableDataArrayOfStrings(table._editRows)" class="border border-neutral-200 rounded-lg bg-white">
+                                                    <ul class="divide-y divide-neutral-200">
+                                                        <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors flex items-center gap-2">
+                                                            <div class="relative flex-1 w-full">
+                                                                <input
+                                                                    class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                    [ngClass]="getTableCellInputClass(d.id, table.tableName, itemIdx, 'value')"
+                                                                    [ngModel]="getConfidenceCellValue(table._editRows[itemIdx])"
+                                                                    (ngModelChange)="setConfidenceListItemValue(table._editRows, itemIdx, $event); onTableCellChange(d.id)"
+                                                                    [ngModelOptions]="{ standalone: true }"
+                                                                    placeholder="Enter value..." />
+
+                                                                <span *ngIf="getConfidenceCellConfidence(table._editRows[itemIdx]) !== null"
+                                                                      class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                                                      [ngClass]="getConfidenceBadgeClass(getConfidenceCellConfidence(table._editRows[itemIdx]))">
+                                                                    {{ formatConfidencePercent(getConfidenceCellConfidence(table._editRows[itemIdx])) }}
+                                                                </span>
+                                                            </div>
+                                                            <i class="text-sm" [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, itemIdx)"></i>
+                                                        </li>
+                                                    </ul>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
+
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6 mt-4" *ngIf="!getDocumentsForReview().length">
                             <p class="text-neutral-600 text-center">No documents uploaded yet. Upload documents in the "Documents" tab to see parsed data.</p>
                         </div>
@@ -1937,6 +1986,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     id = '';
     shipment: ShipmentDetail | null = null;
+    projectStatusOptions = [
+        { label: 'Draft', value: 'Draft' },
+        { label: 'In Progress', value: 'In Progress' },
+        { label: 'Pending Review', value: 'Pending Review' },
+        { label: 'Completed', value: 'Completed' },
+        { label: 'On Hold', value: 'On Hold' },
+    ];
     private pollingInterval: any = null;
     mockParsed: any = null;
     documentType = 'Other';
@@ -1963,6 +2019,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
     tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     expandedReplacedDocs: Record<string, boolean> = {};  // Track which documents have their previous versions expanded
+    expandedReviewDocs: Record<string, boolean> = {};
     disposition: any = null;
     canExport = false;
 
@@ -2090,6 +2147,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Pending files for document provision uploads
     pendingProvisionFiles: Record<string, File | null> = {};
+    removingProvisionDocuments: Record<string, boolean> = {};
 
     // Upload status tracking for provision documents
     provisionUploadStatus: Record<string, { uploading: boolean; documentId?: string; status?: string }> = {};
@@ -2590,11 +2648,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     save(): void {
         if (!this.shipment) return;
-        const { customer, assigneeName, shipmentRef } = this.shipment;
+        const { customer, assigneeName, shipmentRef, projectStatus, predictedReleaseNoLab, predictedReleaseWithLab, releaseDate } = this.shipment;
         this.http
-            .put<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`, { customer, assigneeName, shipmentRef })
-            .subscribe((res) => {
-                this.shipment = res.data;
+            .put<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`, { customer, assigneeName, shipmentRef, projectStatus, predictedReleaseNoLab: predictedReleaseNoLab || null, predictedReleaseWithLab: predictedReleaseWithLab || null, releaseDate: releaseDate || null })
+            .subscribe({
+                next: (res) => {
+                    this.shipment = res.data;
+                    this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Disposition updated successfully' });
+                },
+                error: () => {
+                    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to save changes' });
+                },
             });
     }
 
@@ -2755,6 +2819,14 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getProgressPercent(): number {
         return (this.shipment as any)?.progressPercent || 0;
+    }
+
+    isOverdue(date: string | Date | null | undefined): boolean {
+        if (!date) return false;
+        const d = new Date(date);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return d < today;
     }
 
     onFieldChange(docId: string): void {
@@ -2935,6 +3007,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.expandedReplacedDocs[docId] = !this.expandedReplacedDocs[docId];
     }
 
+    toggleReviewDoc(docId: string): void {
+        this.expandedReviewDocs[docId] = !this.expandedReviewDocs[docId];
+    }
+
     async confirmAndAcceptDocument(docId: string): Promise<void> {
         if (!this.shipment) return;
 
@@ -3049,6 +3125,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     }
 
                     this.load();
+                    this.revalidateAllDocuments();
                 },
                 error: async (error) => {
                     console.error('Error accepting fields:', error);
@@ -3078,14 +3155,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         window.open(this.packagingInspectionPdfUrl, '_blank');
     }
 
-    downloadDocument(docId: string, filename: string): void {
+    downloadDocument(docId: string, _filename?: string): void {
         this.http.get<{ data: { data: { url: string } } }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/download-url`)
             .subscribe({
                 next: (response) => {
-                    console.log("response", response)
                     const url = response.data.data.url;
-                    // Open in new tab or trigger download
-                    console.log("url", url)
                     window.open(url, '_blank');
                 },
                 error: async (error) => {
@@ -3207,7 +3281,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             console.log(`📤 Uploading first document with type: ${this.firstDocumentType}`);
-            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
 
             const payload = res?.data || res;
 
@@ -3626,6 +3700,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 shipmentId: this.shipment.id,
             },
             dismissableMask: false,
+            focusOnShow: false,
         });
 
         dialogRef.onClose.subscribe({
@@ -3716,6 +3791,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             },
             modal: true,
             dismissableMask: false,
+            focusOnShow: false,
         });
 
         dialogRef.onClose.subscribe(async (result: boolean) => {
@@ -3854,6 +3930,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             },
             modal: true,
             dismissableMask: false,
+            focusOnShow: false,
         });
 
         dialogRef.onClose.subscribe(async (result: boolean) => {
@@ -3970,7 +4047,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         };
 
         try {
-            await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            await firstValueFrom(this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload));
             await this.dialogService.success('Document provision data saved successfully!');
             this.loadDocumentProvision();
         } catch (error: any) {
@@ -4051,7 +4128,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         console.log('📤 Sending payload to backend:', payload);
 
         try {
-            const response = await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            const response = await firstValueFrom(this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload));
             console.log('✅ Backend response:', response);
             // Don't reload here - let the caller decide when to reload
         } catch (error: any) {
@@ -4066,7 +4143,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     async loadShipmentAsync(): Promise<void> {
         try {
-            const res = await this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).toPromise();
+            const res = await firstValueFrom(this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`));
             if (res?.data) {
                 this.shipment = res.data;
 
@@ -4124,20 +4201,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     async onProvisionStatusChange(fieldKey: string, value: string): Promise<void> {
         this.documentProvision[fieldKey] = value;
 
-        // Clear documents when value is not 'Yes'
-        if (value !== 'Yes') {
-            // Handle multi-image fields (packaging inspection only)
-            if (fieldKey === 'packagingInspectionStatus') {
-                this.documentProvision.packagingInspectionDocumentIds = [];
-                delete this.multiImageUploads['packagingInspectionStatus'];
-            } else {
-                // Handle regular single-document fields
-                const documentIdKey = fieldKey.replace('Status', 'DocumentId');
-                this.documentProvision[documentIdKey] = null;
-                this.pendingProvisionFiles[fieldKey] = null;
-            }
-        }
-
+        // Documents are preserved when changing status - only removed via explicit 'Remove' button
         console.log('Current documentProvision state:', this.documentProvision);
 
         // Auto-save the provision data
@@ -4172,6 +4236,69 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }
     }
 
+    isRemovingProvisionDocument(fieldKey: string): boolean {
+        return this.removingProvisionDocuments[fieldKey] || false;
+    }
+
+    async removeProvisionDocument(fieldKey: string): Promise<void> {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+
+        if (!documentId) {
+            console.warn('No document ID found for field:', fieldKey);
+            return;
+        }
+
+        // Confirm removal
+        const confirmed = await this.dialogService.confirm({
+            title: 'Remove Document',
+            message: 'Are you sure you want to remove this document? This action cannot be undone.',
+            confirmLabel: 'Remove'
+        });
+
+        if (!confirmed) {
+            return;
+        }
+
+        this.removingProvisionDocuments[fieldKey] = true;
+
+        try {
+            // Call backend to remove document and parsed fields
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`, {
+                headers: { 'Content-Type': 'application/json' }
+            }));
+
+
+            this.documentProvision[documentIdKey] = null;
+
+            // Clear any pending files
+            this.pendingProvisionFiles[fieldKey] = null;
+
+            // Save the updated provision data
+            await this.saveDocumentProvisionAsync();
+
+            // Refresh the document list to reflect changes
+            await this.load();
+
+            console.log('Document removed successfully');
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Document Removed',
+                detail: 'Document and associated parsed fields have been removed successfully.'
+            });
+
+        } catch (error: any) {
+            console.error('Error removing document:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: error.error?.message || 'Failed to remove document. Please try again.'
+            });
+        } finally {
+            this.removingProvisionDocuments[fieldKey] = false;
+        }
+    }
+
     async uploadProvisionDocument(fieldKey: string): Promise<void> {
         const file = this.pendingProvisionFiles[fieldKey];
         if (!file) return;
@@ -4201,7 +4328,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             console.log(`📤 Uploading document for field: ${fieldKey} with type: ${documentType}`);
-            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
 
             const payload = res?.data || res;
 
@@ -4260,14 +4387,60 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Get document object for a provision field
     getProvisionDocument(fieldKey: string): any {
-        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
-        const documentId = this.documentProvision[documentIdKey];
-
-        if (!documentId || !this.shipment?.documents) {
+        if (!this.shipment?.documents) {
             return null;
         }
 
-        return this.shipment.documents.find(d => d.id === documentId);
+        if (fieldKey === 'packagingInspectionStatus') {
+            const preferredStatuses = new Set(['Completed', 'Parsed', 'Reviewed']);
+
+            const groupedDocs = this.shipment.documents.filter(
+                d => (d as any)?.type === 'PhysicalInspectionPhoto' && (d as any)?.mimeType === 'image/group'
+            );
+
+            const groupedPreferred = groupedDocs.find(d => {
+                const status = (d as any)?.displayStatus || (d as any)?.status;
+                return status && preferredStatuses.has(status);
+            });
+            if (groupedPreferred) {
+                return groupedPreferred;
+            }
+
+            if (groupedDocs.length) {
+                return groupedDocs[0];
+            }
+
+            const docIds: string[] = this.documentProvision.packagingInspectionDocumentIds || [];
+            if (!docIds.length) {
+                return null;
+            }
+
+            for (let i = docIds.length - 1; i >= 0; i--) {
+                const doc = this.shipment.documents.find(d => d.id === docIds[i]);
+                const status = (doc as any)?.displayStatus || (doc as any)?.status;
+                if (doc && status && preferredStatuses.has(status)) {
+                    return doc;
+                }
+            }
+
+            for (let i = docIds.length - 1; i >= 0; i--) {
+                const doc = this.shipment.documents.find(d => d.id === docIds[i]);
+                if (doc) {
+                    return doc;
+                }
+            }
+
+            return null;
+        }
+
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+
+        if (!documentId) {
+            return null;
+        }
+
+        return this.shipment.documents.find(d => d.id === documentId) || null;
     }
 
     // Check if document is being uploaded
@@ -4389,33 +4562,42 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Navigate to review parsed data for provision document
     goToReviewTabForProvisionDoc(fieldKey: string): void {
-        this.activeTabIndex = 1; // Review Parsed Data tab (index 1 since Documents tab is hidden)
-        // Scroll to top after tab change
-        setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 100);
+        this.activeTabIndex = 1;
+
+        const doc = this.getProvisionDocument(fieldKey);
+        const docId = doc?.id;
+        if (!docId) {
+            return;
+        }
+
+        this.expandedReviewDocs = { ...this.expandedReviewDocs, [docId]: true };
+
+        setTimeout(() => {
+            const el = document.getElementById(`review-doc-${docId}`);
+            if (!el) {
+                return;
+            }
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 150);
     }
 
     getProvisionDocumentUrl(fieldKey: string): string | null {
         const documentIdKey = fieldKey.replace('Status', 'DocumentId');
         const documentId = this.documentProvision[documentIdKey];
 
-        if (!documentId) {
-            console.log(`No document ID for ${documentIdKey}`);
-            return null;
-        }
-
-        if (!this.shipment?.documents) {
-            console.log('No shipment documents available');
-            return null;
-        }
+        if (!documentId || !this.shipment?.documents) return null;
 
         const doc = this.shipment.documents.find(d => d.id === documentId);
-        if (!doc) {
-            console.log(`Document with ID ${documentId} not found in shipment.documents`);
-            return null;
-        }
+        return doc ? documentId : null;
+    }
 
-        console.log(`Found document: ${doc.filename} with storageUri: ${doc.storageUri}`);
-        return doc?.storageUri || null;
+    downloadProvisionDocument(fieldKey: string): void {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+        const filename = this.getProvisionDocumentFilename(fieldKey);
+        if (documentId && filename) {
+            this.downloadDocument(documentId, filename);
+        }
     }
 
     getProvisionDocumentFilename(fieldKey: string): string | null {
@@ -4434,7 +4616,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     canCancelDocument(fieldKey: string): boolean {
         const doc = this.getProvisionDocument(fieldKey);
         if (!doc) {
-            console.log(`[Cancel Debug] No document found for fieldKey: ${fieldKey}`);
+            // console.log(`[Cancel Debug] No document found for fieldKey: ${fieldKey}`);
             return false;
         }
 
@@ -4442,13 +4624,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const parseStatus = (doc as any).parseStatus;
         const mlJobStatus = (doc as any).mlJobStatus;
 
-        console.log(`[Cancel Debug] fieldKey: ${fieldKey}, docId: ${doc.id}, parseStatus: ${parseStatus}, mlJobStatus: ${mlJobStatus}`);
+        // console.log(`[Cancel Debug] fieldKey: ${fieldKey}, docId: ${doc.id}, parseStatus: ${parseStatus}, mlJobStatus: ${mlJobStatus}`);
 
         // Can cancel if document is Pending (waiting to start) or Processing/Parsing (in progress)
         const canCancel = parseStatus === 'Pending' || parseStatus === 'Parsing' ||
             mlJobStatus === 'PENDING' || mlJobStatus === 'RUNNING';
 
-        console.log(`[Cancel Debug] canCancel: ${canCancel}`);
+        // console.log(`[Cancel Debug] canCancel: ${canCancel}`);
         return canCancel;
     }
 
@@ -4586,10 +4768,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         formData.append('documentType', documentType);
 
         try {
-            const res = await this.http.post<{ data: any }>(
+            const res = await firstValueFrom(this.http.post<{ data: any }>(
                 `${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`,
                 formData
-            ).toPromise();
+            ));
 
             const payload = res?.data || res;
 
@@ -4639,7 +4821,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             // Delete the document from backend
-            await this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`).toPromise();
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`));
 
             // Remove from provision document IDs array
             const index = this.documentProvision.packagingInspectionDocumentIds.indexOf(documentId);

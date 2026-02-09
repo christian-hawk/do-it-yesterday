@@ -68,18 +68,33 @@ jobs:
 
           START_TIME=$(date +%s)
           while true; do
-            DEPLOYMENTS=$(aws ecs describe-services --cluster $CLUSTER_NAME --services $SERVICE_NAME \
-              --query 'services[0].deployments[?status==`PRIMARY`]' --output json)
+            ALL_DEPLOYMENTS=$(aws ecs describe-services --cluster $CLUSTER_NAME --services $SERVICE_NAME \
+              --query 'services[0].deployments' --output json)
 
-            PRIMARY_STATUS=$(echo "$DEPLOYMENTS" | jq -r '.[0].rolloutState')
-            DESIRED_COUNT=$(echo "$DEPLOYMENTS" | jq -r '.[0].desiredCount')
-            RUNNING_COUNT=$(echo "$DEPLOYMENTS" | jq -r '.[0].runningCount')
+            PRIMARY_DESIRED=$(echo "$ALL_DEPLOYMENTS" | jq -r '[.[] | select(.status=="PRIMARY")][0].desiredCount')
+            PRIMARY_RUNNING=$(echo "$ALL_DEPLOYMENTS" | jq -r '[.[] | select(.status=="PRIMARY")][0].runningCount')
+            PRIMARY_ROLLOUT=$(echo "$ALL_DEPLOYMENTS" | jq -r '[.[] | select(.status=="PRIMARY")][0].rolloutState')
+            OLD_RUNNING=$(echo "$ALL_DEPLOYMENTS" | jq -r '[.[] | select(.status!="PRIMARY")] | map(.runningCount) | add // 0')
+            DEPLOYMENT_COUNT=$(echo "$ALL_DEPLOYMENTS" | jq -r 'length')
 
-            echo "Status: $PRIMARY_STATUS | Running: $RUNNING_COUNT / $DESIRED_COUNT"
+            echo "Primary: $PRIMARY_RUNNING/$PRIMARY_DESIRED ($PRIMARY_ROLLOUT) | Old tasks running: $OLD_RUNNING | Deployments: $DEPLOYMENT_COUNT"
 
-            if [[ "$PRIMARY_STATUS" == "COMPLETED" && "$RUNNING_COUNT" == "$DESIRED_COUNT" ]]; then
+            # Success: PRIMARY is at desired count and no old tasks are still running
+            if [[ "$PRIMARY_RUNNING" == "$PRIMARY_DESIRED" && "$PRIMARY_DESIRED" != "0" && "$OLD_RUNNING" == "0" ]]; then
+              echo "ECS deployment completed — new tasks healthy, old tasks decommissioned"
+              break
+            fi
+
+            # Also accept ECS native COMPLETED signal
+            if [[ "$PRIMARY_ROLLOUT" == "COMPLETED" && "$PRIMARY_RUNNING" == "$PRIMARY_DESIRED" ]]; then
               echo "ECS deployment completed successfully"
               break
+            fi
+
+            # Fail fast if ECS marks rollout as failed
+            if [[ "$PRIMARY_ROLLOUT" == "FAILED" ]]; then
+              echo "ECS deployment FAILED"
+              exit 1
             fi
 
             CURRENT_TIME=$(date +%s)

@@ -19,6 +19,7 @@ import {
     ComplaintsProcessConfigResponseDto,
     PvProcessConfigResponseDto,
     RecallProcessConfigResponseDto,
+    TempExcursionPostReleaseConfigResponseDto,
     RegulatoryDetailsResponseDto,
     ReturnsProcessConfigResponseDto,
     DestructionProcessConfigResponseDto,
@@ -158,6 +159,60 @@ import {
                     </div>
                 </div>
 
+                <div *ngIf="tempExcursionPostReleaseConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('tempExcursionPostRelease')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Temperature Excursion Post-Release</h3>
+                        <span
+                            class="material-symbols-outlined text-gray-600 transition-transform"
+                            [class.rotate-180]="expandedSections()['tempExcursionPostRelease']"
+                        >
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['tempExcursionPostRelease']" class="p-6 border-t border-gray-200">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">How Event is Logged</label>
+                                <div class="text-sm font-medium text-gray-900">
+                                    {{ tempExcursionPostReleaseConfig()?.howEventLogged || 'Not specified' }}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">Intake Organization</label>
+                                <div class="text-sm font-medium text-gray-900">
+                                    {{
+                                        tempExcursionPostReleaseConfig()?.intakeOrganizationId
+                                            ? getOrganizationName(tempExcursionPostReleaseConfig()?.intakeOrganizationId!)
+                                            : 'Not specified'
+                                    }}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">Client QA Contact Email</label>
+                                <div class="text-sm font-medium text-gray-900">
+                                    {{ tempExcursionPostReleaseConfig()?.clientQaContactEmail || 'Not specified' }}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">Client Procedure Reference</label>
+                                <div class="text-sm font-medium text-gray-900">
+                                    {{ tempExcursionPostReleaseConfig()?.clientProcedureRef || 'Not specified' }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div *ngIf="tempExcursionPostReleaseConfig()?.notes" class="mt-6">
+                            <label class="block text-xs uppercase tracking-wide text-gray-500">Process Notes</label>
+                            <div class="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">
+                                {{ tempExcursionPostReleaseConfig()?.notes }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Recall Process -->
                 <div *ngIf="recallProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
                     <button
@@ -170,7 +225,7 @@ import {
                         </span>
                     </button>
                     <div *ngIf="expandedSections()['recall']" class="border-t border-gray-200">
-                        <qc-recall-process-config [config]="recallProcessConfig()" [getContactName]="getContactName">
+                        <qc-recall-process-config [config]="recallProcessConfig()">
                         </qc-recall-process-config>
                     </div>
                 </div>
@@ -274,6 +329,7 @@ export class ProcessConfigsTabComponent implements OnInit {
     complaintsProcessConfig = signal<ComplaintsProcessConfigResponseDto | null>(null);
     pvProcessConfig = signal<PvProcessConfigResponseDto | null>(null);
     recallProcessConfig = signal<RecallProcessConfigResponseDto | null>(null);
+    tempExcursionPostReleaseConfig = signal<TempExcursionPostReleaseConfigResponseDto | null>(null);
     regulatoryDetails = signal<RegulatoryDetailsResponseDto | null>(null);
     returnsProcessConfig = signal<ReturnsProcessConfigResponseDto | null>(null);
     destructionProcessConfig = signal<DestructionProcessConfigResponseDto | null>(null);
@@ -318,6 +374,9 @@ export class ProcessConfigsTabComponent implements OnInit {
             recallProcessConfig: this.clientRecordsService
                 .getRecallProcessConfig(this.clientRecordId)
                 .pipe(catchError(() => of(null))),
+            tempExcursionPostReleaseConfig: this.clientRecordsService
+                .getTempExcursionPostReleaseConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
             returnsProcessConfig: this.clientRecordsService
                 .getReturnsProcessConfig(this.clientRecordId)
                 .pipe(catchError(() => of(null))),
@@ -343,6 +402,7 @@ export class ProcessConfigsTabComponent implements OnInit {
                 complaintsProcessConfig: ComplaintsProcessConfigResponseDto | null;
                 pvProcessConfig: PvProcessConfigResponseDto | null;
                 recallProcessConfig: RecallProcessConfigResponseDto | null;
+                tempExcursionPostReleaseConfig: TempExcursionPostReleaseConfigResponseDto | null;
                 returnsProcessConfig: ReturnsProcessConfigResponseDto | null;
                 destructionProcessConfig: DestructionProcessConfigResponseDto | null;
                 medicalDeviceReleaseConfig: MedicalDeviceReleaseConfigResponseDto[];
@@ -356,6 +416,7 @@ export class ProcessConfigsTabComponent implements OnInit {
                 this.complaintsProcessConfig.set(configs.complaintsProcessConfig);
                 this.pvProcessConfig.set(configs.pvProcessConfig);
                 this.recallProcessConfig.set(configs.recallProcessConfig);
+                this.tempExcursionPostReleaseConfig.set(configs.tempExcursionPostReleaseConfig);
                 this.returnsProcessConfig.set(configs.returnsProcessConfig);
                 this.destructionProcessConfig.set(configs.destructionProcessConfig);
                 this.medicalDeviceReleaseConfig.set(configs.medicalDeviceReleaseConfig);

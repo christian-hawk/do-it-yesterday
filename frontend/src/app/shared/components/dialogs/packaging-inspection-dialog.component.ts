@@ -77,8 +77,12 @@ interface ClientUserOption {
                         </div>
                     </div>
 
+                    <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p class="text-sm text-red-600">{{ error }}</p>
+                    </div>
+
                     <div class="flex justify-end gap-2 mt-2">
-                        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
+                        <p-button label="Back" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="goBackToEdit()" />
                         <p-button
                             label="Download"
                             severity="success"
@@ -440,6 +444,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
 
     shipmentId: string = '';
+    clientName: string | null = null;
     form: FormGroup;
     products: ShipmentProduct[] = [];
     productOptions: Array<{ label: string; value: string }> = [];
@@ -671,12 +676,14 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.loadingProducts = true;
 
         this.http
-            .get<{ data: { data: { products: ShipmentProduct[] } } }>(
+            .get<{ data?: { data?: { products?: ShipmentProduct[]; clientName?: string | null } } }>(
                 `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/test-request-form/data`
             )
             .subscribe({
                 next: (response) => {
-                    this.products = response.data?.data?.products || [];
+                    const data = (response as any)?.data?.data ?? (response as any)?.data;
+                    this.products = data?.products || [];
+                    this.clientName = data?.clientName || null;
                     this.productOptions = this.products.map((p: any) => ({
                         value: p.id,
                         label: `${p.productName || 'N/A'} - ${p.productCode || 'N/A'}`,
@@ -687,9 +694,9 @@ export class PackagingInspectionDialogComponent implements OnInit {
                         this.error = 'No products found for this shipment';
                     }
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading products:', err);
-                    this.error = err.error?.message || 'Failed to load products';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load products. Please try again.');
                     this.loadingProducts = false;
                 },
             });
@@ -813,10 +820,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
 
                     this.updateQuantityAvailableForDisposition();
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading packaging inspection form data:', err);
                     this.resetLockedFields();
-                    this.error = null;
+                    this.error = await this.extractErrorMessage(err, 'Failed to load packaging inspection data. Please try again.');
                 },
                 complete: () => {
                     this.loadingFormData = false;
@@ -850,6 +857,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
             const productId = formData.productId;
 
             delete formData.productId;
+
+            if (this.clientName && this.clientName.trim()) {
+                formData.clientName = this.clientName.trim();
+            }
 
             const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
             if (inspectedByUser) {
@@ -887,7 +898,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
             }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-            this.error = 'Failed to generate PDF. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -907,6 +918,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
 
             const formData: Record<string, any> = { ...raw };
             delete formData.productId;
+
+            if (this.clientName && this.clientName.trim()) {
+                formData.clientName = this.clientName.trim();
+            }
 
             const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
             if (inspectedByUser) {
@@ -952,7 +967,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing packaging inspection PDF for download:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to download PDF. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to download PDF. Please try again.');
         } finally {
             this.downloading = false;
         }
@@ -973,8 +988,26 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.pdfPreviewUrl = null;
     }
 
+    goBackToEdit(): void {
+        this.cleanupPreviewUrl();
+        this.error = null;
+    }
+
     closeDialog(): void {
         this.cleanupPreviewUrl();
         this.ref.close(false);
+    }
+
+    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
+        if (err?.error instanceof Blob) {
+            try {
+                const text = await err.error.text();
+                const parsed = JSON.parse(text);
+                return parsed?.message || parsed?.error?.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+        return err?.error?.message || err?.message || fallback;
     }
 }

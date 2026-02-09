@@ -198,6 +198,51 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
                         ></textarea>
                     </div>
 
+                    <div
+                        *ngIf="
+                            form.get('organizationType')?.value === OrganizationType.WHOLESALER ||
+                            form.get('organizationType')?.value === OrganizationType.DISTRIBUTOR
+                        "
+                        class="md:col-span-2"
+                    >
+                        <label class="block text-sm mb-1">Is the Wholesale Licence Confirmed?</label>
+                        <div class="flex gap-6 mb-3">
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="wholesaleLicenseMethod"
+                                    value="licence_on_hand"
+                                    inputId="wholesaleLicenseMethodOnHand"
+                                />
+                                <label for="wholesaleLicenseMethodOnHand" class="ml-2"
+                                    >Confirmed, copy of licence on hand</label
+                                >
+                            </div>
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="wholesaleLicenseMethod"
+                                    value="health_canada_database"
+                                    inputId="wholesaleLicenseMethodHealthCanada"
+                                />
+                                <label for="wholesaleLicenseMethodHealthCanada" class="ml-2"
+                                    >Confirmed on Health Canada Inspection Database</label
+                                >
+                            </div>
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="wholesaleLicenseMethod"
+                                    value="unconfirmed"
+                                    inputId="wholesaleLicenseMethodUnconfirmed"
+                                />
+                                <label for="wholesaleLicenseMethodUnconfirmed" class="ml-2">Unconfirmed</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-sm mb-1">Quality Agreement</label>
+                        <input pInputText formControlName="qualityAgreement" placeholder="e.g., 06 Dec 2021" class="w-full" />
+                    </div>
+
                     <div class="md:col-span-2">
                         <label class="block text-sm mb-3">Alternate Sample Retention Annex in DEL?</label>
                         <div class="flex gap-6">
@@ -364,6 +409,9 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
     private entityCacheService = inject(EntityCacheService);
+
+    OrganizationType = OrganizationType;
+
     private destroy$ = new Subject<void>();
 
     mode = input<'create' | 'edit'>('create');
@@ -409,6 +457,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             this.form.patchValue({
                 ...this.organization(),
                 hasNA: !this.organization()!.isLicenseAvailable,
+                qualityAgreement: (this.organization() as any).qualityAgreement || '',
+                wholesaleLicenseMethod: (this.organization() as any).wholesaleLicenseMethod || '',
                 sampleRetentionAnnex: this.organization()!.sampleRetentionAnnex,
                 testingServiceApi: this.organization()!.testingServiceApi || false,
                 testingServiceId: this.organization()!.testingServiceId || false,
@@ -514,6 +564,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             dealersLicence: [''],
             hasNA: [false],
             notes: [''],
+            qualityAgreement: [''],
+            wholesaleLicenseMethod: [''],
             sampleRetentionAnnex: [''],
             sampleRetentionComments: [''],
             testingServiceApi: [false],
@@ -530,6 +582,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             this.form.patchValue({
                 ...orgData,
                 hasNA: !orgData.isLicenseAvailable,
+                qualityAgreement: (orgData as any).qualityAgreement || '',
+                wholesaleLicenseMethod: (orgData as any).wholesaleLicenseMethod || '',
                 sampleRetentionAnnex: orgData.sampleRetentionAnnex,
                 testingServiceApi: orgData.testingServiceApi || false,
                 testingServiceId: orgData.testingServiceId || false,
@@ -735,6 +789,12 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 dealersLicence: formValue.dealersLicence,
                 isLicenseAvailable: !formValue.hasNA,
                 notes: formValue.notes,
+                qualityAgreement: formValue.qualityAgreement,
+                isWholesaleLicenseConfirmed:
+                    formValue.wholesaleLicenseMethod && formValue.wholesaleLicenseMethod !== 'unconfirmed'
+                        ? true
+                        : undefined,
+                wholesaleLicenseMethod: formValue.wholesaleLicenseMethod ? formValue.wholesaleLicenseMethod : undefined,
                 sampleRetentionAnnex: sampleRetentionAnnex,
                 sampleRetentionComments: formValue.sampleRetentionComments,
                 testingServiceApi: formValue.testingServiceApi,

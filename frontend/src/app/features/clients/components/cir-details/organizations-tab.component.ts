@@ -46,7 +46,7 @@ type ContactWithRole = ContactWithRoleResponseDto;
 
                             <div class="space-y-3">
                                 <div>
-                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Licensing Information</label>
+                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Facility Licensing Information</label>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div class="border border-gray-200 rounded-lg p-3">
                                             <div class="flex items-start gap-2">
@@ -111,6 +111,49 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                         class="text-gray-500"
                                     >
                                         No licensing information available
+                                    </div>
+
+                                    <div class="border border-gray-200 rounded-lg p-3 md:col-span-2">
+                                        <div class="text-xs uppercase tracking-wide text-gray-500">
+                                            Is the Wholesale Licence Confirmed?
+                                        </div>
+                                        <div class="mt-2 space-y-1">
+                                            <div class="flex items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    class="mt-0.5"
+                                                    [checked]="
+                                                        org.isWholesaleLicenseConfirmed === true &&
+                                                        org.wholesaleLicenseMethod === 'licence_on_hand'
+                                                    "
+                                                    disabled
+                                                />
+                                                <div class="text-sm font-medium text-gray-900">
+                                                    Confirmed, copy of licence on hand
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    class="mt-0.5"
+                                                    [checked]="
+                                                        org.isWholesaleLicenseConfirmed === true &&
+                                                        org.wholesaleLicenseMethod === 'health_canada_database'
+                                                    "
+                                                    disabled
+                                                />
+                                                <div class="text-sm font-medium text-gray-900">
+                                                    Confirmed on Health Canada Inspection Database
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="border border-gray-200 rounded-lg p-3 md:col-span-2">
+                                        <div class="text-xs uppercase tracking-wide text-gray-500">Quality Agreement</div>
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {{ org.qualityAgreement || 'Not specified' }}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

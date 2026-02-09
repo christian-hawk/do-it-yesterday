@@ -18,6 +18,7 @@ import {
     BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { validateFileContent } from '@qc/modules/common/utils/file-validation.util';
 import { JWTAuthGuard, GetCurrentUser, Public } from '@qc/modules/auth';
 import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
@@ -577,6 +578,8 @@ export class ClientInformationRecordsController {
             throw new BadRequestException('Only PDF files are allowed');
         }
 
+        validateFileContent(file);
+
         // Parse version parameters
         const versionConfig = {
             targetVersionMajor: body?.targetVersionMajor ? parseInt(body.targetVersionMajor, 10) : undefined,
@@ -829,7 +832,7 @@ export class ClientInformationRecordsController {
         if (!record) {
             throw new NotFoundException('Client record not found');
         }
-        return await this.cirVersioningService.getVersionHistory(record.documentNumber);
+        return await this.cirVersioningService.getVersionHistory(record.id);
     }
 
     @Get(':id/versions/:versionMajor/:versionMinor/changes')

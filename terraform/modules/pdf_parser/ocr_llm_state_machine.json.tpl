@@ -73,9 +73,17 @@
 					]
 				},
 				{
-					"Comment": "JPG goes to OCRTask direclty",
-					"Variable": "$.fileTypeDetection.inputType",
-					"StringMatches": "JPEG",
+					"Comment": "JPEG/PNG images go to OCRTask directly",
+					"Or": [
+						{
+							"Variable": "$.fileTypeDetection.inputType",
+							"StringMatches": "JPEG"
+						},
+						{
+							"Variable": "$.fileTypeDetection.inputType",
+							"StringMatches": "PNG"
+						}
+					],
 					"Next": "OCRTask"
 				}
 			]

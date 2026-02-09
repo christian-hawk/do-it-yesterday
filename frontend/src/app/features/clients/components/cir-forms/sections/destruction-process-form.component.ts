@@ -26,6 +26,15 @@ import { FormSectionType } from '../core/form-section.interface';
                                 />
                                 <label for="approvedByQnCOnly" class="cursor-pointer">Approved by Q&C Only</label>
                             </div>
+                            <div class="flex-1">
+                                <input
+                                    pInputText
+                                    formControlName="approvedByQnCOnlyComments"
+                                    placeholder="Comments"
+                                    class="w-full"
+                                    [readonly]="isReadOnly"
+                                />
+                            </div>
                             <div class="flex items-center gap-2">
                                 <p-checkbox
                                     formControlName="approvedByQnCAndClient"
@@ -35,6 +44,15 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <label for="approvedByQnCAndClient" class="cursor-pointer"
                                     >Approved by Q&C and Client</label
                                 >
+                            </div>
+                            <div class="flex-1">
+                                <input
+                                    pInputText
+                                    formControlName="approvedByQnCAndClientComments"
+                                    placeholder="Comments"
+                                    class="w-full"
+                                    [readonly]="isReadOnly"
+                                />
                             </div>
                             <div class="flex items-center gap-2">
                                 <p-checkbox
@@ -103,6 +121,8 @@ export class DestructionProcessFormComponent extends BaseFormComponent implement
             id: [null],
             approvedByQnCOnly: [false],
             approvedByQnCAndClient: [false],
+            approvedByQnCOnlyComments: ['', [Validators.maxLength(1000)]],
+            approvedByQnCAndClientComments: ['', [Validators.maxLength(1000)]],
             certificateOfDestructionReq: [false],
             warehouseDamageReportRef: ['', [Validators.maxLength(255)]],
             productOnHoldReportDetails: ['', [Validators.maxLength(255)]],
