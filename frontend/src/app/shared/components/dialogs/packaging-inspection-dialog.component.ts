@@ -11,7 +11,6 @@ import { CalendarModule } from 'primeng/calendar';
 import { Textarea } from 'primeng/inputtextarea';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { APP_CONFIG } from '@environments/environment';
-import { extractErrorMessage } from '@/app/shared/utils';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 export interface ShipmentProduct {
@@ -445,6 +444,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
 
     shipmentId: string = '';
+    clientName: string | null = null;
     form: FormGroup;
     products: ShipmentProduct[] = [];
     productOptions: Array<{ label: string; value: string }> = [];
@@ -676,12 +676,14 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.loadingProducts = true;
 
         this.http
-            .get<{ data: { data: { products: ShipmentProduct[] } } }>(
+            .get<{ data?: { data?: { products?: ShipmentProduct[]; clientName?: string | null } } }>(
                 `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/test-request-form/data`
             )
             .subscribe({
                 next: (response) => {
-                    this.products = response.data?.data?.products || [];
+                    const data = (response as any)?.data?.data ?? (response as any)?.data;
+                    this.products = data?.products || [];
+                    this.clientName = data?.clientName || null;
                     this.productOptions = this.products.map((p: any) => ({
                         value: p.id,
                         label: `${p.productName || 'N/A'} - ${p.productCode || 'N/A'}`,
@@ -694,7 +696,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 },
                 error: async (err) => {
                     console.error('Error loading products:', err);
-                    this.error = await extractErrorMessage(err, 'Failed to load products. Please try again.');
+                    this.error = await this.extractErrorMessage(err, 'Failed to load products. Please try again.');
                     this.loadingProducts = false;
                 },
             });
@@ -821,7 +823,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 error: async (err) => {
                     console.error('Error loading packaging inspection form data:', err);
                     this.resetLockedFields();
-                    this.error = await extractErrorMessage(err, 'Failed to load packaging inspection data. Please try again.');
+                    this.error = await this.extractErrorMessage(err, 'Failed to load packaging inspection data. Please try again.');
                 },
                 complete: () => {
                     this.loadingFormData = false;
@@ -855,6 +857,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
             const productId = formData.productId;
 
             delete formData.productId;
+
+            if (this.clientName && this.clientName.trim()) {
+                formData.clientName = this.clientName.trim();
+            }
 
             const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
             if (inspectedByUser) {
@@ -892,7 +898,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
             }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-            this.error = await extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
+            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -912,6 +918,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
 
             const formData: Record<string, any> = { ...raw };
             delete formData.productId;
+
+            if (this.clientName && this.clientName.trim()) {
+                formData.clientName = this.clientName.trim();
+            }
 
             const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
             if (inspectedByUser) {
@@ -957,7 +967,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing packaging inspection PDF for download:', err);
-            this.error = await extractErrorMessage(err, 'Failed to download PDF. Please try again.');
+            this.error = await this.extractErrorMessage(err, 'Failed to download PDF. Please try again.');
         } finally {
             this.downloading = false;
         }
@@ -988,4 +998,16 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.ref.close(false);
     }
 
+    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
+        if (err?.error instanceof Blob) {
+            try {
+                const text = await err.error.text();
+                const parsed = JSON.parse(text);
+                return parsed?.message || parsed?.error?.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+        return err?.error?.message || err?.message || fallback;
+    }
 }

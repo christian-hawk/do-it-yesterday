@@ -67,6 +67,7 @@ export class PdfGeneratorService {
         generatedDate: string,
         documentNumber: string,
         lotNumber: string,
+        clientName?: string | null,
         qcAddress?: string | null,
         signatureData?: SignatureDataForPdfDto | null,
     ): string {
@@ -133,7 +134,14 @@ export class PdfGeneratorService {
             qcAddress,
         );
 
-        return this.buildHtmlTemplate(tableRows, notesHtml, formattedDate, documentNumber, signatureData);
+        return this.buildHtmlTemplate(
+            tableRows,
+            notesHtml,
+            formattedDate,
+            documentNumber,
+            (clientName || '').trim() || 'N/A',
+            signatureData,
+        );
     }
 
     /**
@@ -206,6 +214,7 @@ export class PdfGeneratorService {
         notesHtml: string,
         formattedDate: string,
         documentNumber: string,
+        clientName: string,
         signatureData: SignatureDataForPdfDto | undefined | null,
     ): string {
         return `
@@ -400,8 +409,7 @@ export class PdfGeneratorService {
                             <div class="header-section logo-section">
                                 <div class="logo-text">Q&C SERVICES</div>
                                 <div style="text-align: center; font-size: 10px;">
-                                    <div style="font-weight: 600;">MCP McCaughey</div>
-                                    <div>Consumer Products</div>
+                                    <div style="font-weight: 600;">${this.escapeHtml(clientName)}</div>
                                 </div>
                             </div>
                             <div class="header-section title-section">

@@ -81,6 +81,15 @@ export class PackagingInspectionPdfService {
         private readonly pdfGeneratorService: PdfGeneratorService,
     ) { }
 
+    private escapeHtml(value: string): string {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     /**
      * Get packaging inspection form data (prefill)
      */
@@ -279,7 +288,7 @@ export class PackagingInspectionPdfService {
         const shipmentParsedFields = await this.documentParsedFieldsRepository.find({
             where: shipmentDocIds.map((id) => ({ documentId: id })),
         });
-                const lotNumberFields = shipmentParsedFields.filter(
+        const lotNumberFields = shipmentParsedFields.filter(
             (f) =>
                 (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number' || f.fieldKey === 'product_information.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
@@ -368,6 +377,7 @@ export class PackagingInspectionPdfService {
         productId: string,
         formData: PackagingInspectionFormData,
         signatures: PackagingInspectionSignatures | null = null,
+        clientName?: string | null,
     ): Promise<string> {
         // Fetch product details
         const product = await this.productRepository.findOne({
@@ -470,6 +480,7 @@ export class PackagingInspectionPdfService {
             inspectedBySignatureHtml,
             packagingInspectedBySignatureHtml,
             approvedBySignatureHtml,
+            clientName,
         );
 
         return html;
@@ -575,7 +586,9 @@ export class PackagingInspectionPdfService {
         inspectedBySignatureHtml: string,
         packagingInspectedBySignatureHtml: string,
         approvedBySignatureHtml: string,
+        clientName?: string | null,
     ): string {
+        const displayClientName = (clientName || '').trim() || 'GEA Farm Technologies, Inc.';
         return `
 <!DOCTYPE html>
 <html>
@@ -753,7 +766,7 @@ export class PackagingInspectionPdfService {
     <div class="document-header">
         <div class="header-row">
             <div class="header-cell logo-cell">
-                <div class="company-name">GEA Farm Technologies, Inc.</div>
+                <div class="company-name">${this.escapeHtml(displayClientName)}</div>
             </div>
             <div class="header-cell title-cell">
                 <div class="quality-record">QUALITY RECORD</div>
