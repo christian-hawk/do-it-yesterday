@@ -3339,7 +3339,7 @@ export class ShipmentsService {
         }
 
         const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
-        const { products, documentNumber, generatedDate, lotNumber: defaultLotNumber } = formDataResponse.data;
+        const { products, documentNumber, generatedDate, lotNumber: defaultLotNumber, clientName } = formDataResponse.data;
 
         const lotNumber = (body.lotNumber ?? defaultLotNumber) || 'N/A';
 
@@ -3407,6 +3407,7 @@ export class ShipmentsService {
             generatedDate,
             documentNumber,
             lotNumber,
+            clientName,
             body.qcAddress,
             signatureData,
         );
@@ -3445,6 +3446,15 @@ export class ShipmentsService {
 
         if (!shipment) {
             throw new BadRequestException('Shipment not found');
+        }
+
+        let clientName: string | null = null;
+        if ((shipment as any).customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [(shipment as any).customer],
+            );
+            clientName = client?.[0]?.client_name || null;
         }
 
         // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
@@ -3503,6 +3513,7 @@ export class ShipmentsService {
         return {
             data: {
                 clientRecordId: (shipment as any).customer || null,
+                clientName,
                 products: productsWithRequirements,
                 documentNumber,
                 lotNumber,
@@ -3526,6 +3537,15 @@ export class ShipmentsService {
 
         if (!shipment) {
             throw new BadRequestException('Shipment not found');
+        }
+
+        let clientName: string | null = null;
+        if ((shipment as any).customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [(shipment as any).customer],
+            );
+            clientName = client?.[0]?.client_name || null;
         }
 
         const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
@@ -3572,6 +3592,7 @@ export class ShipmentsService {
         return {
             data: {
                 products,
+                clientName,
             },
         };
     }
@@ -4358,6 +4379,11 @@ export class ShipmentsService {
 
         this.logger.log(`Generating packaging inspection PDF for shipment ${shipmentId}, product ${productId}`);
 
+        const clientName = (formData as any)?.clientName ?? null;
+        if ((formData as any)?.clientName !== undefined) {
+            delete (formData as any).clientName;
+        }
+
         const html = await this.packagingInspectionPdfService.generatePackagingInspectionHTML(
             shipmentId,
             productId,
@@ -4367,6 +4393,7 @@ export class ShipmentsService {
                 packagingInspectedBy: null,
                 approvedBy: null,
             },
+            clientName,
         );
 
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
@@ -4403,6 +4430,11 @@ export class ShipmentsService {
         const inspectedByUserId = (formData as any)?.inspectedByUserId || null;
         const packagingInspectedByUserId = (formData as any)?.packagingInspectedByUserId || null;
         const approvedByUserId = (formData as any)?.approvedByUserId || null;
+
+        const clientName = (formData as any)?.clientName ?? null;
+        if ((formData as any)?.clientName !== undefined) {
+            delete (formData as any).clientName;
+        }
 
         const requestedSignerUserIds = [inspectedByUserId, packagingInspectedByUserId, approvedByUserId].filter(
             (id) => Boolean(id),
@@ -4458,6 +4490,7 @@ export class ShipmentsService {
                 packagingInspectedBy: packagingInspectedBySignature,
                 approvedBy: approvedBySignature,
             },
+            clientName,
         );
 
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);

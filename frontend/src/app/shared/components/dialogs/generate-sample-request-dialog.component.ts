@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReactiveFormsModule, FormArray, FormBuilder, FormGroup } from '@angular/forms';
@@ -12,7 +12,8 @@ import { Textarea } from 'primeng/inputtextarea';
 import { ShipmentService } from '@/app/core/services/shipment.service';
 import { APP_CONFIG } from '@environments/environment';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
-import { MultiSelectModule } from 'primeng/multiselect';
+import { AutoCompleteModule } from 'primeng/autocomplete';
+import { AutoComplete } from 'primeng/autocomplete';
 
 interface SampleRequirementRowVm {
     productId: string;
@@ -40,7 +41,7 @@ interface ClientUserOption {
 @Component({
     selector: 'qc-generate-sample-request-dialog',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, MultiSelectModule, PdfViewerModule],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, AutoCompleteModule, PdfViewerModule],
     template: `
         <div class="space-y-4" style="min-width: 800px; max-width: 1200px;">
             <div *ngIf="loading" class="text-center py-8">
@@ -71,21 +72,29 @@ interface ClientUserOption {
 
                 <div class="mt-3">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
-                    <p-multiSelect
-                        class="w-full"
-                        [options]="recipientOptions"
-                        optionLabel="label"
-                        optionValue="value"
+                    <p-autoComplete
+                        #recipientsAuto
+                        styleClass="w-full"
+                        inputStyleClass="w-full"
+                        [suggestions]="filteredRecipientEmails"
+                        (completeMethod)="filterRecipientEmails($event)"
                         [(ngModel)]="selectedRecipientEmails"
+                        (ngModelChange)="onRecipientsModelChange($event)"
+                        (keydown)="onRecipientsKeyDown($event)"
+                        (onBlur)="onRecipientsBlur()"
+                        (onSelect)="onRecipientSelect()"
                         name="sampleRequestRecipients"
-                        placeholder="Select one or more contacts"
+                        [multiple]="true"
+                        [forceSelection]="false"
+                        [dropdown]="true"
+                        placeholder="Select one or more emails, or type to add"
                         [disabled]="loadingRecipients"
-                        display="chip"
                         appendTo="body"
-                    ></p-multiSelect>
+                    ></p-autoComplete>
                     <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipients">
-                        No contacts with email found for this warehouse. Please add contacts to the warehouse before sending email.
+                        No suggested contacts with email found for this warehouse. You can still type one or more email addresses.
                     </small>
+                    <small class="text-red-500" *ngIf="recipientError">{{ recipientError }}</small>
                 </div>
 
                 <div class="mt-3">
@@ -305,8 +314,14 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     emailMessage = '';
     emailComposerOpen = false;
 
+    @ViewChild('recipientsAuto') recipientsAuto?: AutoComplete;
+
     recipientOptions: Array<{ label: string; value: string }> = [];
+    recipientEmailOptions: string[] = [];
+    filteredRecipientEmails: string[] = [];
     selectedRecipientEmails: string[] = [];
+    recipientError: string | null = null;
+    private recipientQuery: string = '';
 
     productOptions: Array<{ label: string; value: string }> = [];
     clientUsers: ClientUserOption[] = [];
@@ -381,6 +396,14 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
 
     async onSendEmailClick(): Promise<void> {
         if (!this.form) {
+            return;
+        }
+
+        this.commitRecipientEmailsFromInput();
+
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+        if (this.recipientError) {
+            this.error = this.recipientError;
             return;
         }
 
@@ -643,9 +666,105 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }
 
             this.recipientOptions = options;
+            this.recipientEmailOptions = options.map((o) => o.value);
+            this.filteredRecipientEmails = [...this.recipientEmailOptions];
         } finally {
             this.loadingRecipients = false;
         }
+    }
+
+    filterRecipientEmails(event: any): void {
+        const rawQuery = String(event?.query || '');
+        this.recipientQuery = rawQuery;
+        const query = rawQuery.toLowerCase();
+        const source = Array.isArray(this.recipientEmailOptions) ? this.recipientEmailOptions : [];
+
+        this.filteredRecipientEmails = !query
+            ? [...source]
+            : source.filter((email) => email.toLowerCase().includes(query));
+    }
+
+    onRecipientsModelChange(value: any): void {
+        if (!Array.isArray(value)) {
+            return;
+        }
+        const normalized = this.normalizeRecipientEmails(value);
+        const invalid = normalized.filter((e) => !this.isValidEmail(e));
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        this.selectedRecipientEmails = normalized.filter((e) => this.isValidEmail(e));
+    }
+
+    onRecipientSelect(): void {
+        this.commitRecipientEmailsFromText(this.recipientQuery);
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsBlur(): void {
+        this.commitRecipientEmailsFromInput();
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsKeyDown(event: KeyboardEvent): void {
+        const key = event.key;
+        const isSeparator = key === 'Enter' || key === ',' || key === ' ' || key === 'Spacebar';
+        if (!isSeparator && key !== 'Tab') {
+            return;
+        }
+
+        this.commitRecipientEmailsFromInput();
+        if (isSeparator) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    private commitRecipientEmailsFromInput(): void {
+        const inputEl = this.recipientsAuto?.inputEL?.nativeElement as HTMLInputElement | undefined;
+        const raw = (inputEl?.value || '').trim();
+        if (!raw) {
+            return;
+        }
+
+        const didCommitAll = this.commitRecipientEmailsFromText(raw);
+        if (didCommitAll && inputEl) {
+            inputEl.value = '';
+        }
+    }
+
+    private commitRecipientEmailsFromText(rawText: string): boolean {
+        const tokens = String(rawText || '')
+            .split(/[\s,]+/g)
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+        if (tokens.length === 0) {
+            return true;
+        }
+
+        const valid = tokens.filter((t) => this.isValidEmail(t));
+        const invalid = tokens.filter((t) => !this.isValidEmail(t));
+
+        if (valid.length > 0) {
+            this.selectedRecipientEmails = [...new Set([...(this.selectedRecipientEmails || []), ...valid])];
+        }
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        return invalid.length === 0;
+    }
+
+    private normalizeRecipientEmails(value: any): string[] {
+        const arr = Array.isArray(value) ? value : [];
+        const parts = arr.flatMap((v) => String(v || '').split(/[\s,]+/g));
+        const cleaned = parts
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        return [...new Set(cleaned)];
+    }
+
+    private isValidEmail(email: string): boolean {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     }
 
     async generatePDF(): Promise<void> {

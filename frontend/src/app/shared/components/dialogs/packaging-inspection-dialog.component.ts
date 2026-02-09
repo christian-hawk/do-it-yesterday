@@ -444,6 +444,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
 
     shipmentId: string = '';
+    clientName: string | null = null;
     form: FormGroup;
     products: ShipmentProduct[] = [];
     productOptions: Array<{ label: string; value: string }> = [];
@@ -675,12 +676,14 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.loadingProducts = true;
 
         this.http
-            .get<{ data: { data: { products: ShipmentProduct[] } } }>(
+            .get<{ data?: { data?: { products?: ShipmentProduct[]; clientName?: string | null } } }>(
                 `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/test-request-form/data`
             )
             .subscribe({
                 next: (response) => {
-                    this.products = response.data?.data?.products || [];
+                    const data = (response as any)?.data?.data ?? (response as any)?.data;
+                    this.products = data?.products || [];
+                    this.clientName = data?.clientName || null;
                     this.productOptions = this.products.map((p: any) => ({
                         value: p.id,
                         label: `${p.productName || 'N/A'} - ${p.productCode || 'N/A'}`,
@@ -855,6 +858,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
 
             delete formData.productId;
 
+            if (this.clientName && this.clientName.trim()) {
+                formData.clientName = this.clientName.trim();
+            }
+
             const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
             if (inspectedByUser) {
                 formData.inspectedBy = inspectedByUser.userEmail;
@@ -911,6 +918,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
 
             const formData: Record<string, any> = { ...raw };
             delete formData.productId;
+
+            if (this.clientName && this.clientName.trim()) {
+                formData.clientName = this.clientName.trim();
+            }
 
             const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
             if (inspectedByUser) {

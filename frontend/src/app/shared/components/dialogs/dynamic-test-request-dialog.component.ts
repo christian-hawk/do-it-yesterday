@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -8,7 +8,8 @@ import { firstValueFrom } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
-import { MultiSelectModule } from 'primeng/multiselect';
+import { AutoCompleteModule } from 'primeng/autocomplete';
+import { AutoComplete } from 'primeng/autocomplete';
 import { InputTextModule } from 'primeng/inputtext';
 import { CalendarModule } from 'primeng/calendar';
 import { Textarea } from 'primeng/inputtextarea';
@@ -76,7 +77,7 @@ export interface ClientContact {
         DialogModule,
         ButtonModule,
         DropdownModule,
-        MultiSelectModule,
+        AutoCompleteModule,
         InputTextModule,
         CalendarModule,
         Textarea,
@@ -106,23 +107,28 @@ export interface ClientContact {
                     <div class="mt-3">
                         <div class="mb-3">
                             <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
-                            <p-multiSelect
-                                [options]="recipientOptions"
-                                [(ngModel)]="selectedRecipientEmails"
-                                optionLabel="label"
-                                optionValue="value"
-                                [filter]="true"
-                                [showClear]="true"
-                                [loading]="loadingRecipientContacts"
-                                [disabled]="loadingRecipientContacts || sendingEmail"
-                                display="chip"
-                                placeholder="Select recipients"
+                            <p-autoComplete
+                                #recipientsAuto
                                 styleClass="w-full"
+                                inputStyleClass="w-full"
+                                [suggestions]="filteredRecipientEmails"
+                                (completeMethod)="filterRecipientEmails($event)"
+                                [(ngModel)]="selectedRecipientEmails"
+                                (ngModelChange)="onRecipientsModelChange($event)"
+                                (keydown)="onRecipientsKeyDown($event)"
+                                (onBlur)="onRecipientsBlur()"
+                                (onSelect)="onRecipientSelect()"
+                                [multiple]="true"
+                                [forceSelection]="false"
+                                [dropdown]="true"
+                                placeholder="Select one or more emails, or type to add"
+                                [disabled]="loadingRecipientContacts || sendingEmail"
                                 appendTo="body"
-                            ></p-multiSelect>
+                            ></p-autoComplete>
                             <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipientContacts">
-                                No contacts with email found for the selected testing laboratory. Please add contacts to the organization before sending email.
+                                No suggested contacts with email found for the selected testing laboratory. You can still type one or more email addresses.
                             </small>
+                            <small class="text-red-500" *ngIf="recipientError">{{ recipientError }}</small>
                         </div>
 
                         <div>
@@ -352,7 +358,13 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     showEmailComposer = false;
     loadingRecipientContacts = false;
     recipientOptions: Array<{ label: string; value: string }> = [];
+    recipientEmailOptions: string[] = [];
+    filteredRecipientEmails: string[] = [];
     selectedRecipientEmails: string[] = [];
+    recipientError: string | null = null;
+    private recipientQuery: string = '';
+
+    @ViewChild('recipientsAuto') recipientsAuto?: AutoComplete;
 
     pdfBlob: Blob | null = null;
     pdfPreviewUrl: string | null = null;
@@ -493,6 +505,14 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     async sendEmail(): Promise<void> {
         this.error = null;
 
+        this.commitRecipientEmailsFromInput();
+
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+        if (this.recipientError) {
+            this.error = this.recipientError;
+            return;
+        }
+
         if (!Array.isArray(this.selectedRecipientEmails) || this.selectedRecipientEmails.length === 0) {
             this.error = 'Please select at least one recipient.';
             return;
@@ -562,10 +582,107 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             });
     }
 
+    filterRecipientEmails(event: any): void {
+        const rawQuery = String(event?.query || '');
+        this.recipientQuery = rawQuery;
+        const query = rawQuery.toLowerCase();
+        const source = Array.isArray(this.recipientEmailOptions) ? this.recipientEmailOptions : [];
+
+        this.filteredRecipientEmails = !query
+            ? [...source]
+            : source.filter((email) => email.toLowerCase().includes(query));
+    }
+
+    onRecipientsModelChange(value: any): void {
+        if (!Array.isArray(value)) {
+            return;
+        }
+        const normalized = this.normalizeRecipientEmails(value);
+        const invalid = normalized.filter((e) => !this.isValidEmail(e));
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        this.selectedRecipientEmails = normalized.filter((e) => this.isValidEmail(e));
+    }
+
+    onRecipientSelect(): void {
+        this.commitRecipientEmailsFromText(this.recipientQuery);
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsBlur(): void {
+        this.commitRecipientEmailsFromInput();
+        this.onRecipientsModelChange(this.selectedRecipientEmails);
+    }
+
+    onRecipientsKeyDown(event: KeyboardEvent): void {
+        const key = event.key;
+        const isSeparator = key === 'Enter' || key === ',' || key === ' ' || key === 'Spacebar';
+        if (!isSeparator && key !== 'Tab') {
+            return;
+        }
+
+        this.commitRecipientEmailsFromInput();
+        if (isSeparator) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
+    private commitRecipientEmailsFromInput(): void {
+        const inputEl = this.recipientsAuto?.inputEL?.nativeElement as HTMLInputElement | undefined;
+        const raw = (inputEl?.value || '').trim();
+        if (!raw) {
+            return;
+        }
+
+        const didCommitAll = this.commitRecipientEmailsFromText(raw);
+        if (didCommitAll && inputEl) {
+            inputEl.value = '';
+        }
+    }
+
+    private commitRecipientEmailsFromText(rawText: string): boolean {
+        const tokens = String(rawText || '')
+            .split(/[\s,]+/g)
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+        if (tokens.length === 0) {
+            return true;
+        }
+
+        const valid = tokens.filter((t) => this.isValidEmail(t));
+        const invalid = tokens.filter((t) => !this.isValidEmail(t));
+
+        if (valid.length > 0) {
+            this.selectedRecipientEmails = [...new Set([...(this.selectedRecipientEmails || []), ...valid])];
+        }
+
+        this.recipientError = invalid.length > 0 ? `Invalid email address: ${invalid.join(', ')}` : null;
+        return invalid.length === 0;
+    }
+
+    private normalizeRecipientEmails(value: any): string[] {
+        const arr = Array.isArray(value) ? value : [];
+        const parts = arr.flatMap((v) => String(v || '').split(/[\s,]+/g));
+        const cleaned = parts
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        return [...new Set(cleaned)];
+    }
+
+    private isValidEmail(email: string): boolean {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
     private loadRecipientContactsForTesterOrganization(testerOrganizationId: string): void {
         this.loadingRecipientContacts = true;
         this.recipientOptions = [];
         this.selectedRecipientEmails = [];
+        this.recipientEmailOptions = [];
+        this.filteredRecipientEmails = [];
+        this.recipientError = null;
 
         this.http
             .get<{ data: any[] }>(`${APP_CONFIG.apiUrl}/organizations/${testerOrganizationId}/contacts/all`, { withCredentials: true })
@@ -585,6 +702,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                         seen.add(o.value);
                         return true;
                     });
+
+                    this.recipientEmailOptions = this.recipientOptions.map((o) => o.value);
+                    this.filteredRecipientEmails = [...this.recipientEmailOptions];
 
                     this.loadingRecipientContacts = false;
                 },

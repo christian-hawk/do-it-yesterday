@@ -4616,7 +4616,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     canCancelDocument(fieldKey: string): boolean {
         const doc = this.getProvisionDocument(fieldKey);
         if (!doc) {
-            console.log(`[Cancel Debug] No document found for fieldKey: ${fieldKey}`);
+            // console.log(`[Cancel Debug] No document found for fieldKey: ${fieldKey}`);
             return false;
         }
 
@@ -4624,13 +4624,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const parseStatus = (doc as any).parseStatus;
         const mlJobStatus = (doc as any).mlJobStatus;
 
-        console.log(`[Cancel Debug] fieldKey: ${fieldKey}, docId: ${doc.id}, parseStatus: ${parseStatus}, mlJobStatus: ${mlJobStatus}`);
+        // console.log(`[Cancel Debug] fieldKey: ${fieldKey}, docId: ${doc.id}, parseStatus: ${parseStatus}, mlJobStatus: ${mlJobStatus}`);
 
         // Can cancel if document is Pending (waiting to start) or Processing/Parsing (in progress)
         const canCancel = parseStatus === 'Pending' || parseStatus === 'Parsing' ||
             mlJobStatus === 'PENDING' || mlJobStatus === 'RUNNING';
 
-        console.log(`[Cancel Debug] canCancel: ${canCancel}`);
+        // console.log(`[Cancel Debug] canCancel: ${canCancel}`);
         return canCancel;
     }
 
