@@ -11,6 +11,7 @@ import { CalendarModule } from 'primeng/calendar';
 import { Textarea } from 'primeng/inputtextarea';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { APP_CONFIG } from '@environments/environment';
+import { extractErrorMessage } from '@/app/shared/utils';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 export interface ShipmentProduct {
@@ -693,7 +694,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 },
                 error: async (err) => {
                     console.error('Error loading products:', err);
-                    this.error = await this.extractErrorMessage(err, 'Failed to load products. Please try again.');
+                    this.error = await extractErrorMessage(err, 'Failed to load products. Please try again.');
                     this.loadingProducts = false;
                 },
             });
@@ -820,7 +821,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 error: async (err) => {
                     console.error('Error loading packaging inspection form data:', err);
                     this.resetLockedFields();
-                    this.error = await this.extractErrorMessage(err, 'Failed to load packaging inspection data. Please try again.');
+                    this.error = await extractErrorMessage(err, 'Failed to load packaging inspection data. Please try again.');
                 },
                 complete: () => {
                     this.loadingFormData = false;
@@ -891,7 +892,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
             }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -956,7 +957,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing packaging inspection PDF for download:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to download PDF. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to download PDF. Please try again.');
         } finally {
             this.downloading = false;
         }
@@ -987,16 +988,4 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.ref.close(false);
     }
 
-    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
-        if (err?.error instanceof Blob) {
-            try {
-                const text = await err.error.text();
-                const parsed = JSON.parse(text);
-                return parsed?.message || parsed?.error?.message || fallback;
-            } catch {
-                return fallback;
-            }
-        }
-        return err?.error?.message || err?.message || fallback;
-    }
 }

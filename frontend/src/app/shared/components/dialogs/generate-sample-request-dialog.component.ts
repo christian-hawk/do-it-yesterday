@@ -11,6 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Textarea } from 'primeng/inputtextarea';
 import { ShipmentService } from '@/app/core/services/shipment.service';
 import { APP_CONFIG } from '@environments/environment';
+import { extractErrorMessage } from '@/app/shared/utils';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { MultiSelectModule } from 'primeng/multiselect';
 
@@ -373,7 +374,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for download:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
         } finally {
             this.finalizingDownload = false;
         }
@@ -404,7 +405,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for email:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
         } finally {
             this.sendingEmail = false;
         }
@@ -594,7 +595,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
 
         } catch (err: any) {
             console.error('Error loading sample request form data:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to load sample request form data. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to load sample request form data. Please try again.');
         } finally {
             this.loading = false;
         }
@@ -685,7 +686,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             await this.loadRecipientsIfNeeded();
         } catch (err: any) {
             console.error('Error generating sample request PDF:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -739,16 +740,4 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         this.dialogRef.close(false);
     }
 
-    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
-        if (err?.error instanceof Blob) {
-            try {
-                const text = await err.error.text();
-                const parsed = JSON.parse(text);
-                return parsed?.message || parsed?.error?.message || fallback;
-            } catch {
-                return fallback;
-            }
-        }
-        return err?.error?.message || err?.message || fallback;
-    }
 }

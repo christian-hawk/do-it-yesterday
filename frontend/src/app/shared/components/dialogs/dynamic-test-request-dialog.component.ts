@@ -14,6 +14,7 @@ import { CalendarModule } from 'primeng/calendar';
 import { Textarea } from 'primeng/inputtextarea';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { APP_CONFIG } from '@environments/environment';
+import { extractErrorMessage } from '@/app/shared/utils';
 
 export interface TemplateField {
     name: string;
@@ -484,7 +485,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing test request PDF for download:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
         } finally {
             this.finalizingDownload = false;
         }
@@ -520,7 +521,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing test request PDF for email:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
         } finally {
             this.sendingEmail = false;
         }
@@ -556,7 +557,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                 },
                 error: async (err) => {
                     console.error('Error loading template config:', err);
-                    this.error = await this.extractErrorMessage(err, 'Failed to load template configuration. Please try again.');
+                    this.error = await extractErrorMessage(err, 'Failed to load template configuration. Please try again.');
                     this.loadingConfig = false;
                 },
             });
@@ -590,7 +591,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                 },
                 error: async (err) => {
                     console.error('Error loading tester organization contacts:', err);
-                    this.error = await this.extractErrorMessage(err, 'Failed to load recipients for the selected testing laboratory.');
+                    this.error = await extractErrorMessage(err, 'Failed to load recipients for the selected testing laboratory.');
                     this.loadingRecipientContacts = false;
                 },
             });
@@ -685,7 +686,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                 },
                 error: async (err) => {
                     console.error('Error loading products:', err);
-                    this.error = await this.extractErrorMessage(err, 'Failed to load products. Please try again.');
+                    this.error = await extractErrorMessage(err, 'Failed to load products. Please try again.');
                     this.loadingProducts = false;
                 },
             });
@@ -706,7 +707,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                 },
                 error: async (err) => {
                     console.error('Error loading tester organizations:', err);
-                    this.error = await this.extractErrorMessage(err, 'Failed to load testing laboratories. Please try again.');
+                    this.error = await extractErrorMessage(err, 'Failed to load testing laboratories. Please try again.');
                     this.loadingTesters = false;
                 },
             });
@@ -726,7 +727,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                 },
                 error: async (err) => {
                     console.error('Error loading client contacts:', err);
-                    this.error = await this.extractErrorMessage(err, 'Failed to load client contacts. Please try again.');
+                    this.error = await extractErrorMessage(err, 'Failed to load client contacts. Please try again.');
                     this.loadingContacts = false;
                 },
             });
@@ -886,7 +887,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
+            this.error = await extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -902,16 +903,4 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
         this.ref.close(false);
     }
 
-    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
-        if (err?.error instanceof Blob) {
-            try {
-                const text = await err.error.text();
-                const parsed = JSON.parse(text);
-                return parsed?.message || parsed?.error?.message || fallback;
-            } catch {
-                return fallback;
-            }
-        }
-        return err?.error?.message || err?.message || fallback;
-    }
 }
