@@ -33,6 +33,8 @@ import { UserRole } from '@qc/shared';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
 import { LoopsService } from '@qc/modules/notifications';
+import { NotificationService } from '@qc/modules/notifications/services/notification.service';
+import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { DeviationDetectionService } from './services/deviation-detection.service';
 
 export interface CreateShipmentRequestDto {
@@ -129,6 +131,7 @@ export class ShipmentsService {
         private readonly userSignatureService: UserSignatureService,
         private readonly documentComparisonService: DocumentComparisonService,
         private readonly loopsService: LoopsService,
+        private readonly notificationService: NotificationService,
         private readonly deviationDetectionService: DeviationDetectionService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
@@ -724,6 +727,32 @@ export class ShipmentsService {
             },
             req,
         );
+
+        // Send notification to each newly assigned user
+        const shipment = await this.shipmentsRepository.findOne({ where: { id } as any });
+        const ref = shipment?.shipmentRef || id;
+        for (const assignee of assignees) {
+            try {
+                await this.notificationService.create({
+                    userId: assignee.userId,
+                    type: NotificationType.PROJECT_ASSIGNED,
+                    category: NotificationCategory.PROJECT_LIFECYCLE,
+                    priority: NotificationPriority.HIGH,
+                    title: `You have been assigned to disposition ${ref}`,
+                    message: `You have been assigned as ${assignee.role} to disposition ${ref}.`,
+                    metadata: {
+                        shipmentId: id,
+                        shipmentRef: ref,
+                        assignedRole: assignee.role,
+                    },
+                    actionUrl: `/release/${id}`,
+                    relatedEntityId: id,
+                    relatedEntityType: 'shipment',
+                });
+            } catch (error) {
+                this.logger.warn(`Failed to send assignment notification to user ${assignee.userId}: ${error.message}`);
+            }
+        }
     }
 
     async removeAssignee(id: string, userId: string, role: string, req?: Request): Promise<void> {
