@@ -143,14 +143,8 @@ interface ShipmentDetail {
                                     />
                                 </div>
                             </div>
-                            <div class="mt-4" *canAccess="'update'" canAccessSubject="'shipments'">
-                                <button class="bg-lime-600 text-white px-4 py-2 rounded" (click)="save()">Save</button>
-                            </div>
-                        </div>
-
-                        <!-- Project Timeline -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Project Timeline</h3>
+                            <!-- Project Timeline -->
+                            <h3 class="text-lg font-semibold mt-6 mb-4">Project Timeline</h3>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-sm mb-1">Start Date</label>
@@ -178,6 +172,9 @@ interface ShipmentDetail {
                                         [ngModel]="s.releaseDate | date:'yyyy-MM-dd'"
                                         (ngModelChange)="s.releaseDate = $event" />
                                 </div>
+                            </div>
+                            <div class="mt-4" *canAccess="'update'" canAccessSubject="'shipments'">
+                                <button class="bg-lime-600 text-white px-4 py-2 rounded" (click)="save()">Save</button>
                             </div>
                         </div>
 
