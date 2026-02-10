@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserEntity } from '@qc/modules/users/entities';
-import { UserRole } from '@qc/shared/enums';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 import {
     ROLE_HIERARCHY,
     ROLE_DESCRIPTIONS,
@@ -103,7 +103,7 @@ export class RbacService {
      */
     async getUsersByRole(role: UserRole): Promise<UserEntity[]> {
         return this.userRepository.find({
-            where: { role },
+            where: { role, status: UserStatus.ACTIVE },
             select: ['id', 'email', 'role', 'status', 'createdAt'],
         });
     }

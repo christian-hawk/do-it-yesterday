@@ -564,10 +564,9 @@ export class UserService {
     }
 
     async findByRole(role: UserRole): Promise<UserBasicInfo[]> {
-        console.log('findByRole called with:', JSON.stringify(role));
-        const users = await this.userRepository.find({ where: { role } as any });
-        console.log('Repository returned users:', users.length);
-        console.log('First user role:', users[0]?.role);
+        const users = await this.userRepository.find({
+            where: { role, status: UserStatus.ACTIVE } as any,
+        });
         return users as unknown as UserBasicInfo[];
     }
 }
