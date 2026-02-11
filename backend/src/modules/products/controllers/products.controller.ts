@@ -783,6 +783,78 @@ export class ProductController {
         await this.productService.deleteApprovedCarrier(id, carrierId);
     }
 
+    @Get(':id/testing-requirements/pending')
+    @ApiOperation({ summary: 'Get pending testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Pending testing requirements retrieved successfully',
+        type: [ProductTestingRequirementsEntity],
+    })
+    async getPendingTestingRequirements(@Param('id', ParseUUIDPipe) id: string): Promise<ProductTestingRequirementsEntity[]> {
+        await this.productService.findOne(id);
+        const requirements = await this.productTestingRequirementsService.findByProductIdAndStatus(id, 'Pending');
+        return plainToInstance(ProductTestingRequirementsEntity, requirements);
+    }
+
+    @Get(':id/testing-requirements/pending/count')
+    @ApiOperation({ summary: 'Get count of pending testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Pending count retrieved successfully' })
+    async getPendingTestingRequirementsCount(@Param('id', ParseUUIDPipe) id: string): Promise<{ count: number }> {
+        const count = await this.productTestingRequirementsService.countByProductIdAndStatus(id, 'Pending');
+        return { count };
+    }
+
+    @Post(':id/testing-requirements/review')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Review and approve pending testing requirements with version upgrade' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                upserts: {
+                    type: 'array',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            testMethod: { type: 'string' },
+                            testDescription: { type: 'string' },
+                            testSpecifications: { type: 'string' },
+                            testRevision: { type: 'string' },
+                        },
+                    },
+                },
+                deletes: { type: 'array', items: { type: 'string', format: 'uuid' } },
+                upgradeMajor: { type: 'boolean' },
+                comment: { type: 'string' },
+            },
+            required: ['upserts', 'deletes', 'upgradeMajor', 'comment'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'Testing requirements reviewed and version upgraded' })
+    async reviewPendingTestingRequirements(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body()
+        body: {
+            upserts: Array<{
+                id?: string;
+                testMethod?: string;
+                testDescription?: string;
+                testSpecifications?: string;
+                testRevision?: string;
+            }>;
+            deletes: string[];
+            upgradeMajor: boolean;
+            comment: string;
+        },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
+        return await this.productService.reviewPendingTestingRequirements(id, body, userId);
+    }
+
     @Post(':id/testing-requirements')
     @ApiOperation({ summary: 'Add testing requirement to a product' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })

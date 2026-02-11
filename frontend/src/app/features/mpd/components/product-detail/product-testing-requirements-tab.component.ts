@@ -116,6 +116,10 @@ export class ProductTestingRequirementsTabComponent implements OnInit {
         this.testingRequirementsService
             .getByProductId(this.productId)
             .pipe(
+                map((requirements) => {
+                    const arr = Array.isArray(requirements) ? requirements : [];
+                    return arr.filter((r: any) => !r.status || r.status === 'Complete');
+                }),
                 switchMap((requirements) => {
                     const requirementsArray = Array.isArray(requirements) ? requirements : [];
 

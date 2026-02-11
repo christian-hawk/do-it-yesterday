@@ -99,6 +99,10 @@ export class ProductTestingRequirementsEntity {
     @Column({ type: 'text', nullable: true, name: 'comments' })
     comments: string;
 
+    @ApiProperty({ example: 'Complete', description: 'Status of the testing requirement (Pending or Complete)', required: false })
+    @Column({ type: 'varchar', length: 20, default: 'Complete', name: 'status' })
+    status: string;
+
     @ApiProperty({ example: 0.95, description: 'ML extraction confidence score (0.0 to 1.0)', required: false })
     @Column({ type: 'decimal', precision: 5, scale: 4, nullable: true, name: 'extraction_confidence' })
     extractionConfidence: number | null;

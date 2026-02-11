@@ -21,6 +21,11 @@ export interface ProductTestingRequirementsResponseDto {
     testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
+    status?: string;
+    extractionConfidence?: number;
+    extractionNotes?: string;
+    lastExtractedAt?: Date;
+    extractedFromDocumentId?: string;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -103,5 +108,39 @@ export class ProductTestingRequirementsService extends ApiService {
 
     deleteById(productId: string, requirementId: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/products/${productId}/testing-requirements/${requirementId}`);
+    }
+
+    getPendingByProductId(productId: string): Observable<ProductTestingRequirementsResponseDto[]> {
+        return this.http
+            .get<{ data: ProductTestingRequirementsResponseDto[]; meta: any }>(
+                `${this.apiUrl}/products/${productId}/testing-requirements/pending`,
+            )
+            .pipe(map((response) => response.data || []));
+    }
+
+    getPendingCount(productId: string): Observable<number> {
+        return this.http
+            .get<{ data: { count: number } }>(
+                `${this.apiUrl}/products/${productId}/testing-requirements/pending/count`,
+            )
+            .pipe(map((response) => response.data?.count || 0));
+    }
+
+    reviewPending(
+        productId: string,
+        payload: {
+            upserts: Array<{
+                id?: string;
+                testMethod?: string;
+                testDescription?: string;
+                testSpecifications?: string;
+                testRevision?: string;
+            }>;
+            deletes: string[];
+            upgradeMajor: boolean;
+            comment: string;
+        },
+    ): Observable<any> {
+        return this.http.post(`${this.apiUrl}/products/${productId}/testing-requirements/review`, payload);
     }
 }

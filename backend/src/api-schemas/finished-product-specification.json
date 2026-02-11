@@ -1,8 +1,8 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://example.com/schemas/finished-product-specification-context-aware.schema.json",
-    "title": "Finished Product Specifications Extraction (Context-Aware)",
-    "description": "Schema for extracting product specifications from documents using provided context about expected test methods. The LLM should use the expected_test_methods list to guide extraction and match specifications to known test methods.",
+    "$id": "https://example.com/schemas/gea-coa.schema.json",
+    "title": "Finished Product Specifications Extraction",
+    "description": "Schema for extracting product metadata and detailed test specifications or Finished Product Specifications from documents.",
     "type": "object",
     "properties": {
         "metadata": {
@@ -11,7 +11,7 @@
             "properties": {
                 "product_name": {
                     "type": "string",
-                    "description": "The name of the material/product found in the document.",
+                    "description": "The name of the material (e.g., Teat Kote 10/III RM).",
                     "aliases": [
                         "Material Name",
                         "Product"
@@ -19,92 +19,53 @@
                 },
                 "din_number": {
                     "type": "string",
-                    "description": "The specific DIN identifier if present."
-                },
-                "extraction_notes": {
-                    "type": "string",
-                    "description": "Any overall notes about the extraction quality, document clarity, or issues encountered."
+                    "description": "The specific din identifier."
                 }
             },
             "required": [
                 "product_name"
             ]
         },
-        "expected_test_methods": {
+        "test_specifications": {
             "type": "array",
-            "description": "List of test methods we expect to find in this document. This is provided as context to help guide extraction. Use this list to identify which rows in the PDF correspond to which test methods.",
+            "description": "Extracted rows from the Finished Product table or Specifications table.",
             "items": {
                 "type": "object",
                 "properties": {
+                    "parameter": {
+                        "type": "string",
+                        "description": "The name of the test (e.g., Appearance, pH, % Iodine).",
+                        "aliases": [
+                            "Finished Product",
+                            "Tests",
+                            "Test Item"
+                        ]
+                    },
                     "test_method": {
                         "type": "string",
-                        "description": "The test method identifier (e.g., 'WSM#4', 'PF001_06_01')"
-                    },
-                    "test_description": {
-                        "type": "string",
-                        "description": "The description of what this test measures (e.g., 'Appearance', 'pH', '% Iodine')"
-                    },
-                    "current_specification": {
-                        "type": "string",
-                        "description": "The current specification value in our system (for reference only)"
-                    }
-                }
-            }
-        },
-        "extracted_specifications": {
-            "type": "array",
-            "description": "For each expected test method, extract the specification value from the document. Match based on both test method identifier AND test description when possible. The PDF may use slightly different formatting or wording.",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "matched_test_method": {
-                        "type": "string",
-                        "description": "The exact test_method value from expected_test_methods that this extraction matches to. This is the part of the primary key for updating the database.",
-                        "examples": [
-                            "WSM#4",
-                            "PF001_06_01",
-                            "ISO-12345"
-                        ]
-                    },
-                    "matched_test_description": {
-                        "type": "string",
-                        "description": "The exact test_description value from expected_test_methods that this extraction matches to. This is the part of theprimary key for updating the database.",
-                        "examples": [
-                            "Appearance",
-                            "pH",
-                            "% Iodine"
-                        ]
-                    },
-                    "extracted_test_method_text": {
-                        "type": "string",
-                        "description": "The actual text found in the PDF for the test method column (may differ slightly from matched_test_method due to formatting).",
-                        "examples": [
-                            "WSM #4",
-                            "WSM-004",
-                            "Method 4"
-                        ]
-                    },
-                    "extracted_parameter_text": {
-                        "type": "string",
-                        "description": "The actual text found in the PDF for the parameter/test description column.",
-                        "examples": [
-                            "Appearance",
-                            "pH",
-                            "% Iodine",
-                            "Iodine Content"
+                        "description": "The test method reference code (WSM #4, PF001_06_01), usually found under finidhed product, Analytical Procedure,",
+                        "aliases": [
+                            "Finished Product",
+                            "Analytical Procedure"
                         ]
                     },
                     "specification": {
                         "type": "string",
-                        "description": "The specification value extracted from the PDF (e.g., 'Viscous Liquid', '3.9 to 5.9', '0.8 - 1.2%'). This is the target value we want to store. If the row contains multiple specification values (e.g., different conditions such as release and shelf-life), return ALL values in the order they appear, separated by a semicolon ';'. Do NOT summarize, merge, or normalize values. Preserve symbols, units, and parenthetical notes exactly as written.",
+                        "description": "The required range or description (e.g., 'Viscous Liquid' or '3.9 to 5.9').",
                         "aliases": [
                             "Specified Range",
                             "Min",
                             "Max",
                             "Acceptance Criteria",
                             "Specifications",
-                            "Limits",
-                            "Range"
+                            "Limits"
+                        ]
+                    },
+                    "actual_result": {
+                        "type": "string",
+                        "description": "The recorded measurement for this specific lot.",
+                        "aliases": [
+                            "Results"
                         ]
                     },
                     "confidence": {
@@ -117,57 +78,18 @@
                             0.85,
                             0.60
                         ]
-                    },
-                    "notes": {
-                        "type": "string",
-                        "description": "Any notes about this specific extraction: ambiguity, multiple possible matches, unclear text, assumptions made, etc."
-                    },
-                    "actual_result": {
-                        "type": "string",
-                        "description": "Optional: The actual test result if this is a COA/test report rather than just specifications."
                     }
                 },
                 "required": [
-                    "matched_test_method",
-                    "specification",
-                    "confidence"
-                ]
-            }
-        },
-        "unmatched_rows": {
-            "type": "array",
-            "description": "Test specifications found in the PDF that do NOT match any of the expected_test_methods. Include these for potential manual review or database updates.",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "test_method": {
-                        "type": "string",
-                        "description": "The test method text found in the PDF"
-                    },
-                    "parameter": {
-                        "type": "string",
-                        "description": "The parameter/description text found in the PDF"
-                    },
-                    "specification": {
-                        "type": "string",
-                        "description": "The specification value"
-                    },
-                    "reason_unmatched": {
-                        "type": "string",
-                        "description": "Why this row couldn't be matched to expected_test_methods"
-                    }
-                },
-                "required": [
+                    "parameter",
                     "test_method",
-                    "specification",
-                    "reason_unmatched"
+                    "specification"
                 ]
             }
         }
     },
     "required": [
         "metadata",
-        "extracted_specifications"
-    ],
-    "instructions": "You are extracting finished product specifications from a PDF document. You have been provided with a list of expected_test_methods that should exist in this document. Your task is to: 1) For each expected test method, find the corresponding row in the PDF's specification table, 2) Extract the specification value for that test, 3) Match based on both the test method identifier AND the test description when possible, 4) Handle slight variations in formatting (e.g., 'WSM#4' vs 'WSM #4' vs 'WSM-004'), 5) Provide confidence scores based on match quality, 6) Include any rows found in the PDF that don't match the expected list in unmatched_rows."
+        "test_specifications"
+    ]
 }
