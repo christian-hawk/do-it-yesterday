@@ -1327,6 +1327,7 @@ export class ProductService {
                 qtyForQc: r.qtyForQc,
                 qtyForRetains: r.qtyForRetains,
                 qtyForOtherSamples: r.qtyForOtherSamples,
+                noteForIdTesting: r.noteForIdTesting,
                 noteForTesting: r.noteForTesting,
                 noteForQc: r.noteForQc,
                 noteForRetains: r.noteForRetains,
@@ -2782,6 +2783,7 @@ export class ProductService {
         await this.productRepository.manager.transaction(async (manager) => {
             const organizationMap = new Map<string, string>();
             const processedProductIds: string[] = [];
+            const processedOrganizationIds = new Set<string>();
 
             let clientOrganizationId: string | null = null;
             if (extractedData.client_organization_name) {
@@ -2795,7 +2797,9 @@ export class ProductService {
                 );
 
                 if (clientOrgResult && clientOrgResult.length > 0) {
-                    clientOrganizationId = clientOrgResult[0].id;
+                    const foundClientOrgId: string = clientOrgResult[0].id;
+                    clientOrganizationId = foundClientOrgId;
+                    processedOrganizationIds.add(foundClientOrgId);
                     this.logger.log(
                         `Found client organization: ${extractedData.client_organization_name} with ID: ${clientOrganizationId}`,
                     );
@@ -2817,6 +2821,7 @@ export class ProductService {
                                 productOrEntry.alternate_name || null,
                                 variant,
                                 organizationMap,
+                                processedOrganizationIds,
                                 processedProductIds,
                                 manager,
                                 versionConfig,
@@ -2830,6 +2835,7 @@ export class ProductService {
                         productOrEntry.alternate_name || null,
                         productOrEntry,
                         organizationMap,
+                        processedOrganizationIds,
                         processedProductIds,
                         manager,
                         versionConfig,
@@ -2843,6 +2849,14 @@ export class ProductService {
             } else if (clientOrganizationId && processedProductIds.length > 0) {
                 // Fallback to organization-based lookup for non-versioned imports
                 await this.associateProductsWithClientRecord(null, processedProductIds, manager, versionConfig, clientOrganizationId);
+            }
+
+            // Associate organizations with client information record
+            const orgIdsToLink = Array.from(processedOrganizationIds);
+            if (versionConfig?.clientRecordId && orgIdsToLink.length > 0) {
+                await this.associateOrganizationsWithClientRecord(versionConfig.clientRecordId, orgIdsToLink, manager);
+            } else if (clientOrganizationId && orgIdsToLink.length > 0) {
+                await this.associateOrganizationsWithClientRecord(null, orgIdsToLink, manager, clientOrganizationId);
             }
 
             // Track version changes for all products that were versioned
@@ -2882,6 +2896,7 @@ export class ProductService {
         alternateName: string | null,
         variant: any,
         organizationMap: Map<string, string>,
+        processedOrganizationIds: Set<string>,
         processedProductIds: string[],
         manager: any,
         versionConfig?: {
@@ -2894,7 +2909,7 @@ export class ProductService {
             comment?: string;
         },
     ): Promise<void> {
-        await this.processOrganizationsFromVariant(variant, organizationMap, manager);
+        await this.processOrganizationsFromVariant(variant, organizationMap, processedOrganizationIds, manager);
 
         const productId = await this.processProductFromVariant(
             productBrandName,
@@ -3000,6 +3015,7 @@ export class ProductService {
     private async processOrganizationsFromVariant(
         variant: any,
         organizationMap: Map<string, string>,
+        processedOrganizationIds: Set<string>,
         manager: any,
     ): Promise<void> {
         const mahOrg = variant.mah || variant.din_npn_owner;
@@ -3009,6 +3025,7 @@ export class ProductService {
                 OrganizationType.MAH,
                 mahOrg.address,
                 organizationMap,
+                processedOrganizationIds,
                 manager,
             );
         }
@@ -3027,10 +3044,11 @@ export class ProductService {
                             orgField.type,
                             org.address,
                             organizationMap,
+                            processedOrganizationIds,
                             manager,
                         );
                     } else if (typeof entry === 'string') {
-                        await this.processOrganization(entry, orgField.type, null, organizationMap, manager);
+                        await this.processOrganization(entry, orgField.type, null, organizationMap, processedOrganizationIds, manager);
                     }
                 }
             } else if (fieldValue.organization_name) {
@@ -3039,12 +3057,13 @@ export class ProductService {
                     orgField.type,
                     fieldValue.address,
                     organizationMap,
+                    processedOrganizationIds,
                     manager,
                 );
             }
             // Handle string format (fallback)
             else if (typeof fieldValue === 'string') {
-                await this.processOrganization(fieldValue, orgField.type, null, organizationMap, manager);
+                await this.processOrganization(fieldValue, orgField.type, null, organizationMap, processedOrganizationIds, manager);
             }
         }
     }
@@ -3057,28 +3076,43 @@ export class ProductService {
         orgType: OrganizationType,
         address: any,
         organizationMap: Map<string, string>,
+        processedOrganizationIds: Set<string>,
         manager: any,
     ): Promise<void> {
-        if (!orgName || organizationMap.has(orgName)) {
+        if (!orgName) {
+            return;
+        }
+
+        const addressText = this.getOrganizationAddressText(address);
+        const nameTypeKey = this.buildOrganizationNameTypeKey(orgName, orgType);
+        if (organizationMap.has(nameTypeKey)) {
+            organizationMap.set(orgName, organizationMap.get(nameTypeKey)!);
             return;
         }
 
         // First, try to find existing organization case-insensitively
+        const normalizedName = orgName.trim();
         const existing = await manager.query(
-            `SELECT id FROM organizations WHERE LOWER(organization_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
-            [orgName],
+            `SELECT id, organization_name, address, country
+             FROM organizations
+             WHERE deleted_at IS NULL
+               AND organization_type = $2
+               AND LOWER(organization_name) = LOWER($1)
+             LIMIT 1`,
+            [normalizedName, orgType],
         );
-
         let orgId: string;
         if (existing && existing.length > 0) {
-            // Organization exists, update address if provided
             orgId = existing[0].id;
-            if (address && (address.raw_full_address || address.street_address)) {
+
+            if (addressText) {
                 await manager.query(
                     `UPDATE organizations
-                     SET address = $1, country = $2, updated_at = NOW()
+                     SET address = $1,
+                         country = COALESCE($2, country),
+                         updated_at = NOW()
                      WHERE id = $3`,
-                    [address.raw_full_address || address.street_address || null, address.country || null, orgId],
+                    [addressText, this.getOrganizationCountry(address), orgId],
                 );
             }
         } else {
@@ -3090,14 +3124,104 @@ export class ProductService {
                 [
                     orgName,
                     orgType,
-                    address?.raw_full_address || address?.street_address || null,
-                    address?.country || null,
+                    addressText,
+                    this.getOrganizationCountry(address),
                 ],
             );
             orgId = result[0].id;
         }
 
+        organizationMap.set(nameTypeKey, orgId);
         organizationMap.set(orgName, orgId);
+        processedOrganizationIds.add(orgId);
+    }
+
+    private buildOrganizationNameTypeKey(orgName: string, orgType: OrganizationType): string {
+        const nameKey = this.normalizeCompact(orgName);
+        return `__org__:${nameKey}|${orgType}`;
+    }
+
+    private getOrganizationAddressText(address: any): string | null {
+        if (!address) {
+            return null;
+        }
+        if (typeof address === 'string') {
+            return address.trim() || null;
+        }
+        const value = address.raw_full_address || address.street_address || address.address || null;
+        return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+    }
+
+    private getOrganizationCountry(address: any): string | null {
+        if (!address || typeof address === 'string') {
+            return null;
+        }
+        return address.country || null;
+    }
+
+    private normalizeCompact(value: string): string {
+        return value
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '');
+    }
+
+    private async associateOrganizationsWithClientRecord(
+        clientRecordId: string | null,
+        organizationIds: string[],
+        manager: any,
+        clientOrganizationId?: string,
+    ): Promise<void> {
+        this.logger.log(`Associating ${organizationIds.length} organizations with client record`);
+
+        let finalClientRecordId: string;
+        if (clientRecordId) {
+            finalClientRecordId = clientRecordId;
+        } else if (clientOrganizationId) {
+            const clientRecordResults = await manager.query(
+                `SELECT DISTINCT cir.id
+                 FROM client_information_records cir
+                 INNER JOIN client_information_record_organizations ciro
+                     ON cir.id = ciro.client_information_record_id
+                 INNER JOIN organizations o
+                     ON ciro.organization_id = o.id
+                 WHERE ciro.organization_id = $1
+                 AND o.organization_type = 'CLIENT'
+                 AND cir.deleted_at IS NULL
+                 ORDER BY cir.created_at DESC`,
+                [clientOrganizationId],
+            );
+
+            if (!clientRecordResults || clientRecordResults.length === 0) {
+                this.logger.warn(`No client_information_record found for organization ID: ${clientOrganizationId}`);
+                return;
+            }
+            finalClientRecordId = clientRecordResults[0].id;
+        } else {
+            this.logger.warn('No client record ID or organization ID provided');
+            return;
+        }
+
+        for (const organizationId of organizationIds) {
+            const existingLink = await manager.query(
+                `SELECT 1
+                 FROM client_information_record_organizations
+                 WHERE client_information_record_id = $1
+                 AND organization_id = $2
+                 LIMIT 1`,
+                [finalClientRecordId, organizationId],
+            );
+
+            if (!existingLink || existingLink.length === 0) {
+                await manager.query(
+                    `INSERT INTO client_information_record_organizations
+                     (client_information_record_id, organization_id)
+                     VALUES ($1, $2)`,
+                    [finalClientRecordId, organizationId],
+                );
+            }
+        }
     }
 
     /**
@@ -3533,30 +3657,53 @@ export class ProductService {
         const existing = await manager.query(
             `SELECT id, is_primary_for_role, notes FROM product_organization_roles
              WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
-             LIMIT 1`,
+             ORDER BY created_at ASC`,
             [productId, organizationId, roleType],
         );
 
         if (existing && existing.length > 0) {
-            const current = existing[0];
-            const nextPrimary = current.is_primary_for_role || isPrimary;
-            let nextNotes: string | null = current.notes || null;
-            if (notes && (!nextNotes || !nextNotes.toLowerCase().includes(notes.toLowerCase()))) {
-                nextNotes = nextNotes ? `${nextNotes}; ${notes}` : notes;
+            const keep = existing[0];
+            const nextPrimary = existing.some((r: any) => !!r.is_primary_for_role) || isPrimary;
+
+            const existingNotes = existing
+                .map((r: any) => (typeof r.notes === 'string' ? r.notes.trim() : ''))
+                .filter((n: string) => n.length > 0);
+
+            let nextNotes: string | null = existingNotes.length > 0 ? existingNotes.join('; ') : null;
+            if (notes) {
+                const trimmed = String(notes).trim();
+                if (trimmed.length > 0 && (!nextNotes || !nextNotes.toLowerCase().includes(trimmed.toLowerCase()))) {
+                    nextNotes = nextNotes ? `${nextNotes}; ${trimmed}` : trimmed;
+                }
             }
+
             await manager.query(
                 `UPDATE product_organization_roles
                  SET is_primary_for_role = $1, notes = $2, updated_at = NOW()
                  WHERE id = $3`,
-                [nextPrimary, nextNotes, current.id],
+                [nextPrimary, nextNotes, keep.id],
             );
+
+            if (existing.length > 1) {
+                const duplicateIds = existing.slice(1).map((r: any) => r.id);
+                await manager.query(
+                    `UPDATE product_organization_roles
+                     SET deleted_at = NOW(), updated_at = NOW()
+                     WHERE id = ANY($1::uuid[])`,
+                    [duplicateIds],
+                );
+            }
             return;
         }
 
         await manager.query(
             `INSERT INTO product_organization_roles
              (product_id, organization_id, role_type, is_primary_for_role, notes)
-             VALUES ($1, $2, $3, $4, $5)`,
+             SELECT $1, $2, $3, $4, $5
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM product_organization_roles
+                 WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
+             )`,
             [productId, organizationId, roleType, isPrimary, notes || null],
         );
     }

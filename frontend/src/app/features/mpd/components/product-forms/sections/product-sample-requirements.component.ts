@@ -59,11 +59,12 @@ import {
                         <td>
                             <div class="text-sm">
                                 <div *ngIf="item.noteForTesting" class="mb-1"><strong>Testing:</strong> {{ item.noteForTesting }}</div>
+                                <div *ngIf="item.noteForIdTesting" class="mb-1"><strong>ID Testing:</strong> {{ item.noteForIdTesting }}</div>
                                 <div *ngIf="item.noteForQc" class="mb-1"><strong>Q&C:</strong> {{ item.noteForQc }}</div>
                                 <div *ngIf="item.noteForRetains" class="mb-1"><strong>Retains:</strong> {{ item.noteForRetains }}</div>
                                 <div *ngIf="item.noteForOtherSamples" class="mb-1"><strong>Other:</strong> {{ item.noteForOtherSamples }}</div>
                                 <div *ngIf="item.notes">{{ item.notes }}</div>
-                                <span *ngIf="!item.noteForTesting && !item.noteForQc && !item.noteForRetains && !item.noteForOtherSamples && !item.notes">-</span>
+                                <span *ngIf="!item.noteForTesting && !item.noteForIdTesting && !item.noteForQc && !item.noteForRetains && !item.noteForOtherSamples && !item.notes">-</span>
                             </div>
                         </td>
                         <td>
@@ -200,6 +201,7 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
                     qtyForRetains: data.qtyForRetains,
                     qtyForOtherSamples: data.qtyForOtherSamples,
                     noteForTesting: data.noteForTesting || '',
+                    noteForIdTesting: data.noteForIdTesting || '',
                     noteForQc: data.noteForQc || '',
                     noteForRetains: data.noteForRetains || '',
                     noteForOtherSamples: data.noteForOtherSamples || '',
@@ -219,10 +221,12 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
                     productId: this.productId || '',
                     packageSize: data.packageSize,
                     qtyForTesting: data.qtyForTesting,
+                    qtyForIdTesting: data.qtyForIdTesting,
                     qtyForQc: data.qtyForQc,
                     qtyForRetains: data.qtyForRetains,
                     qtyForOtherSamples: data.qtyForOtherSamples,
                     noteForTesting: data.noteForTesting || '',
+                    noteForIdTesting: data.noteForIdTesting || '',
                     noteForQc: data.noteForQc || '',
                     noteForRetains: data.noteForRetains || '',
                     noteForOtherSamples: data.noteForOtherSamples || '',
@@ -266,10 +270,12 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
         this.editingRequirement = {
             packageSize: requirement.packageSize,
             qtyForTesting: requirement.qtyForTesting,
+            qtyForIdTesting: requirement.qtyForIdTesting,
             qtyForQc: requirement.qtyForQc,
             qtyForRetains: requirement.qtyForRetains,
             qtyForOtherSamples: requirement.qtyForOtherSamples,
             noteForTesting: requirement.noteForTesting,
+            noteForIdTesting: requirement.noteForIdTesting,
             noteForQc: requirement.noteForQc,
             noteForRetains: requirement.noteForRetains,
             noteForOtherSamples: requirement.noteForOtherSamples,

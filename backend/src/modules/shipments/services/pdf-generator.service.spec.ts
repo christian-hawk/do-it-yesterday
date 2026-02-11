@@ -240,6 +240,7 @@ describe('PdfGeneratorService', () => {
                 '2025-01-15',
                 'DOC-001',
                 'LOT-123',
+                'Q&C',
                 null,
                 signatureData,
             );
