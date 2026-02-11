@@ -3347,6 +3347,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -3396,6 +3397,7 @@ export class ShipmentsService {
                     qtyForOtherSamples:
                         edit.qtyForOtherSamples !== undefined ? edit.qtyForOtherSamples : req.qtyForOtherSamples,
                     noteForTesting: edit.noteForTesting !== undefined ? edit.noteForTesting : req.noteForTesting,
+                    noteForIdTesting: edit.noteForIdTesting !== undefined ? edit.noteForIdTesting : req.noteForIdTesting,
                     noteForQc: edit.noteForQc !== undefined ? edit.noteForQc : req.noteForQc,
                     noteForRetains: edit.noteForRetains !== undefined ? edit.noteForRetains : req.noteForRetains,
                     noteForOtherSamples:
@@ -3422,6 +3424,7 @@ export class ShipmentsService {
                     qtyForRetains: row.qtyForRetains || '',
                     qtyForOtherSamples: row.qtyForOtherSamples || '',
                     noteForTesting: row.noteForTesting || '',
+                    noteForIdTesting: row.noteForIdTesting || '',
                     noteForQc: row.noteForQc || '',
                     noteForRetains: row.noteForRetains || '',
                     noteForOtherSamples: row.noteForOtherSamples || '',
@@ -3657,6 +3660,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -3700,6 +3704,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -3799,6 +3804,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;

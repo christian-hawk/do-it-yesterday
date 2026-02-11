@@ -1327,6 +1327,7 @@ export class ProductService {
                 qtyForQc: r.qtyForQc,
                 qtyForRetains: r.qtyForRetains,
                 qtyForOtherSamples: r.qtyForOtherSamples,
+                noteForIdTesting: r.noteForIdTesting,
                 noteForTesting: r.noteForTesting,
                 noteForQc: r.noteForQc,
                 noteForRetains: r.noteForRetains,
