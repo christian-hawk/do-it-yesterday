@@ -1315,12 +1315,22 @@ export class ClientInformationRecordService {
                     for (const org of extractedData.organizations) {
                         const orgId = await this.processOrganization(org, manager);
                         if (orgId) {
-                            organizationMap.set(org.organization_name, orgId);
-                            await manager.query(
-                                `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
-                                     VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+                            const orgType = org.organization_type || OrganizationType.CLIENT;
+                            organizationMap.set(this.buildOrganizationTypeNameKey(org.organization_name, orgType), orgId);
+                            organizationMap.set(this.buildOrganizationNameKey(org.organization_name), orgId);
+                            const existingCirOrgLink = await manager.query(
+                                `SELECT 1 FROM client_information_record_organizations
+                                 WHERE client_information_record_id = $1 AND organization_id = $2
+                                 LIMIT 1`,
                                 [actualClientRecordId, orgId],
                             );
+                            if (!existingCirOrgLink || existingCirOrgLink.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
+                                     VALUES ($1, $2)`,
+                                    [actualClientRecordId, orgId],
+                                );
+                            }
                             // }
 
                             // Process contacts for this organization
@@ -1368,12 +1378,19 @@ export class ClientInformationRecordService {
                             productMap.set(product.product_name, productId);
 
                             // Link product to client record
-                            await manager.query(
-                                `INSERT INTO client_information_record_products (client_information_record_id, product_id)
-                             VALUES ($1, $2)
-                             ON CONFLICT DO NOTHING`,
+                            const existingCirProductLink = await manager.query(
+                                `SELECT 1 FROM client_information_record_products
+                                 WHERE client_information_record_id = $1 AND product_id = $2
+                                 LIMIT 1`,
                                 [actualClientRecordId, productId],
                             );
+                            if (!existingCirProductLink || existingCirProductLink.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO client_information_record_products (client_information_record_id, product_id)
+                                     VALUES ($1, $2)`,
+                                    [actualClientRecordId, productId],
+                                );
+                            }
 
                             // Process product-organization roles
                             await this.processProductOrganizationRoles(product, productId, organizationMap, manager);
@@ -1811,12 +1828,19 @@ export class ClientInformationRecordService {
                 }
 
                 // Link client organization to client record
-                await manager.query(
-                    `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
-                 VALUES ($1, $2)
-                 ON CONFLICT DO NOTHING`,
+                const existingClientOrgLink = await manager.query(
+                    `SELECT 1 FROM client_information_record_organizations
+                     WHERE client_information_record_id = $1 AND organization_id = $2
+                     LIMIT 1`,
                     [finalClientRecordId, clientOrgId],
                 );
+                if (!existingClientOrgLink || existingClientOrgLink.length === 0) {
+                    await manager.query(
+                        `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
+                         VALUES ($1, $2)`,
+                        [finalClientRecordId, clientOrgId],
+                    );
+                }
             }
 
             // Step: Process client contacts and link them to the client record
@@ -2003,6 +2027,91 @@ export class ClientInformationRecordService {
         }
     }
 
+    private normalizeOrganizationNameForKey(name: string): string {
+        return String(name || '').trim().toLowerCase();
+    }
+
+    private buildOrganizationNameKey(name: string): string {
+        return `__org__name__:${this.normalizeOrganizationNameForKey(name)}`;
+    }
+
+    private buildOrganizationTypeNameKey(name: string, orgType: OrganizationType): string {
+        return `__org__type__:${orgType}:${this.normalizeOrganizationNameForKey(name)}`;
+    }
+
+    private getOrganizationIdFromMap(
+        organizationMap: Map<string, string>,
+        organizationName: string,
+        orgType?: OrganizationType,
+        strictType: boolean = false,
+    ): string | null {
+        if (!organizationName) {
+            return null;
+        }
+
+        if (orgType) {
+            const typed = organizationMap.get(this.buildOrganizationTypeNameKey(organizationName, orgType)) || null;
+            if (typed || strictType) {
+                return typed;
+            }
+        }
+
+        return organizationMap.get(this.buildOrganizationNameKey(organizationName)) || null;
+    }
+
+    private tryParseJson(value: string): any | null {
+        try {
+            return JSON.parse(value);
+        } catch {
+            return null;
+        }
+    }
+
+    private extractMlErrorMessage(raw: any): string | undefined {
+        if (!raw) {
+            return undefined;
+        }
+
+        if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+
+            const asJson = this.tryParseJson(trimmed);
+            if (asJson && typeof asJson.errorMessage === 'string') {
+                return asJson.errorMessage;
+            }
+            if (asJson && typeof asJson.message === 'string') {
+                return asJson.message;
+            }
+
+            const firstBrace = trimmed.indexOf('{');
+            const lastBrace = trimmed.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                const jsonSlice = trimmed.slice(firstBrace, lastBrace + 1);
+                const parsed = this.tryParseJson(jsonSlice);
+                if (parsed && typeof parsed.errorMessage === 'string') {
+                    return parsed.errorMessage;
+                }
+                if (parsed && typeof parsed.message === 'string') {
+                    return parsed.message;
+                }
+            }
+
+            return trimmed;
+        }
+
+        if (typeof raw === 'object') {
+            const obj = raw as Record<string, any>;
+            if (typeof obj.errorMessage === 'string') {
+                return obj.errorMessage;
+            }
+            if (typeof obj.message === 'string') {
+                return obj.message;
+            }
+        }
+
+        return undefined;
+    }
+
     /**
      * Helper: Process contact - create or find by email/name
      */
@@ -2091,7 +2200,12 @@ export class ClientInformationRecordService {
 
                 let mahOrganizationId: string | null = null;
                 if (productData.mah_organization_name) {
-                    mahOrganizationId = organizationMap.get(productData.mah_organization_name) || null;
+                    mahOrganizationId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        productData.mah_organization_name,
+                        OrganizationType.MAH,
+                        true,
+                    );
                 }
 
                 const result = await manager.query(
@@ -2126,7 +2240,12 @@ export class ClientInformationRecordService {
         try {
             if (productData.fabricators && Array.isArray(productData.fabricators)) {
                 for (const roleItem of productData.fabricators) {
-                    const orgId = organizationMap.get(roleItem.organization_name);
+                    const orgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        roleItem.organization_name,
+                        OrganizationType.FABRICATOR,
+                        true,
+                    );
                     if (orgId) {
                         const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
 
@@ -2159,17 +2278,24 @@ export class ClientInformationRecordService {
 
             if (productData.packagers_labellers && Array.isArray(productData.packagers_labellers)) {
                 for (const roleItem of productData.packagers_labellers) {
-                    const orgId = organizationMap.get(roleItem.organization_name);
+                    let roleType = OrganizationType.PACKAGER_LABELER;
+                    const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
+                    if (roleTypeStr.includes('primary')) {
+                        roleType = OrganizationType.PRIMARY_PACKAGER;
+                    } else if (roleTypeStr.includes('secondary')) {
+                        roleType = OrganizationType.SECONDARY_PACKAGER;
+                    } else if (roleTypeStr.includes('label')) {
+                        roleType = OrganizationType.LABELLER;
+                    }
+
+                    const orgId =
+                        this.getOrganizationIdFromMap(organizationMap, roleItem.organization_name, roleType, true) ||
+                        this.getOrganizationIdFromMap(
+                            organizationMap,
+                            roleItem.organization_name,
+                            OrganizationType.PACKAGER_LABELER,
+                        );
                     if (orgId) {
-                        let roleType = OrganizationType.PACKAGER_LABELER;
-                        const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
-                        if (roleTypeStr.includes('primary')) {
-                            roleType = OrganizationType.PRIMARY_PACKAGER;
-                        } else if (roleTypeStr.includes('secondary')) {
-                            roleType = OrganizationType.SECONDARY_PACKAGER;
-                        } else if (roleTypeStr.includes('label')) {
-                            roleType = OrganizationType.LABELLER;
-                        }
 
                         const isPrimary = roleTypeStr.includes('primary') || (roleItem.role_type === null || !roleItem.role_type);
 
@@ -2202,7 +2328,12 @@ export class ClientInformationRecordService {
 
             if (productData.testers && Array.isArray(productData.testers)) {
                 for (const roleItem of productData.testers) {
-                    const orgId = organizationMap.get(roleItem.organization_name);
+                    const orgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        roleItem.organization_name,
+                        OrganizationType.TESTER,
+                        true,
+                    );
                     if (orgId) {
                         const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
 
@@ -2600,15 +2731,24 @@ export class ClientInformationRecordService {
             if (processConfigs.pharmacovigilance_process) {
                 let assessmentOrgId: string | null = null;
                 if (processConfigs.pharmacovigilance_process.assessment_organization_name) {
-                    assessmentOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.assessment_organization_name) || null;
+                    assessmentOrgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        processConfigs.pharmacovigilance_process.assessment_organization_name,
+                    );
                 }
                 let pmsOrgId: string | null = null;
                 if (processConfigs.pharmacovigilance_process.pms_organization_name) {
-                    pmsOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.pms_organization_name) || null;
+                    pmsOrgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        processConfigs.pharmacovigilance_process.pms_organization_name,
+                    );
                 }
                 let literatureSearchOrgId: string | null = null;
                 if (processConfigs.pharmacovigilance_process.literature_search_organization_name) {
-                    literatureSearchOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.literature_search_organization_name) || null;
+                    literatureSearchOrgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        processConfigs.pharmacovigilance_process.literature_search_organization_name,
+                    );
                 }
 
                 // Check if config exists
@@ -4850,59 +4990,6 @@ export class ClientInformationRecordService {
         if (contactIds.length > 0) {
             await this.saveClientQualityManualContacts(clientRecordId, contactIds);
         }
-    }
-
-    /**
-     * Helper method to parse JSON safely
-     */
-    private tryParseJson(value: string): any | null {
-        try {
-            return JSON.parse(value);
-        } catch {
-            return null;
-        }
-    }
-
-    /**
-     * Helper method to extract error message from ML pipeline response
-     */
-    private extractMlErrorMessage(raw: unknown): string | undefined {
-        if (!raw) {
-            return undefined;
-        }
-
-        if (typeof raw === 'string') {
-            const trimmed = raw.trim();
-
-            const asJson = this.tryParseJson(trimmed);
-            if (asJson && typeof asJson.errorMessage === 'string') {
-                return asJson.errorMessage;
-            }
-
-            const firstBrace = trimmed.indexOf('{');
-            const lastBrace = trimmed.lastIndexOf('}');
-            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-                const jsonSlice = trimmed.slice(firstBrace, lastBrace + 1);
-                const parsed = this.tryParseJson(jsonSlice);
-                if (parsed && typeof parsed.errorMessage === 'string') {
-                    return parsed.errorMessage;
-                }
-            }
-
-            return trimmed;
-        }
-
-        if (typeof raw === 'object') {
-            const obj = raw as Record<string, any>;
-            if (typeof obj.errorMessage === 'string') {
-                return obj.errorMessage;
-            }
-            if (typeof obj.message === 'string') {
-                return obj.message;
-            }
-        }
-
-        return undefined;
     }
 
     /**
