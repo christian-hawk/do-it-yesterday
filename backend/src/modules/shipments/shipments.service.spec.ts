@@ -27,10 +27,12 @@ import { DocumentComparisonService } from './services/document-comparison.servic
 import { DeviationDetectionService } from './services/deviation-detection.service';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { LoopsService } from '@qc/modules/notifications';
+import { NotificationService } from '@qc/modules/notifications/services/notification.service';
 
 // Mock external modules that may cause import issues
 jest.mock('@qc/modules/notifications', () => ({
     LoopsService: jest.fn().mockImplementation(() => ({})),
+    NotificationService: jest.fn().mockImplementation(() => ({})),
 }));
 
 describe('ShipmentsService', () => {
@@ -150,6 +152,10 @@ describe('ShipmentsService', () => {
                 {
                     provide: LoopsService,
                     useValue: {},
+                },
+                {
+                    provide: NotificationService,
+                    useValue: { create: jest.fn().mockResolvedValue(undefined) },
                 },
                 {
                     provide: DeviationDetectionService,
