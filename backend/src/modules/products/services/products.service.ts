@@ -2186,7 +2186,6 @@ export class ProductService {
                             continue;
                         }
 
-                        // Try to match existing test requirement by test_method and test_description
                         const existingRows = await manager.query(
                             `SELECT id, test_method, test_description, test_specifications
                              FROM product_testing_requirements
@@ -2199,7 +2198,6 @@ export class ProductService {
                         );
 
                         if (existingRows && existingRows.length > 0) {
-                            // Update existing record with new specification, set status to Pending
                             await manager.query(
                                 `UPDATE product_testing_requirements
                                  SET test_specifications = $1,
@@ -2357,7 +2355,7 @@ export class ProductService {
                     [id, productId],
                 );
 
-                // If nothing was affected, ensure the row belongs to the product (avoid silent no-ops)
+
                 if (!res || res.length === 0) {
                     const exists = await manager.query(
                         `SELECT id FROM product_testing_requirements WHERE id = $1 AND product_id = $2 LIMIT 1`,
@@ -2372,15 +2370,68 @@ export class ProductService {
             // Upserts: update existing or create new
             for (const req of upserts) {
                 const testMethod = String(req?.testMethod || '').trim();
-                const testDescription = req?.testDescription ?? '';
-                const testSpecifications = req?.testSpecifications ?? '';
-                const testRevision = req?.testRevision ?? '';
+                const testDescription = String(req?.testDescription ?? '').trim();
+                const testSpecifications = String(req?.testSpecifications ?? '').trim();
+                const testRevision = String(req?.testRevision ?? '').trim();
                 const isIdentity = req?.isIdentity ?? false;
                 const isConfirmatory = req?.isConfirmatory ?? false;
                 const isRelease = req?.isRelease ?? false;
                 const isFull = req?.isFull ?? false;
 
+                const matchingCompleteRows = await manager.query(
+                    `SELECT id
+                     FROM product_testing_requirements
+                     WHERE product_id = $1
+                       AND status = 'Complete'
+                       AND deleted_at IS NULL
+                       AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
+                       AND LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, '')))
+                       AND LOWER(TRIM(COALESCE(test_specifications, ''))) = LOWER(TRIM(COALESCE($4, '')))
+                       AND LOWER(TRIM(COALESCE(test_revision, ''))) = LOWER(TRIM(COALESCE($5, '')))
+                     LIMIT 1`,
+                    [productId, testMethod, testDescription, testSpecifications, testRevision],
+                );
+                const matchingCompleteId: string | undefined = matchingCompleteRows?.[0]?.id;
+
                 if (req.id) {
+                    if (matchingCompleteId && matchingCompleteId !== req.id) {
+                        const currentRows = await manager.query(
+                            `SELECT id, status
+                             FROM product_testing_requirements
+                             WHERE id = $1
+                               AND product_id = $2
+                               AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [req.id, productId],
+                        );
+
+                        if (currentRows?.[0]?.status === 'Pending') {
+                            await manager.query(
+                                `UPDATE product_testing_requirements
+                                 SET is_identity = $1,
+                                     is_confirmatory = $2,
+                                     is_release = $3,
+                                     is_full = $4,
+                                     updated_at = NOW()
+                                 WHERE id = $5
+                                   AND product_id = $6
+                                   AND deleted_at IS NULL`,
+                                [isIdentity, isConfirmatory, isRelease, isFull, matchingCompleteId, productId],
+                            );
+
+                            await manager.query(
+                                `UPDATE product_testing_requirements
+                                 SET deleted_at = NOW(), updated_at = NOW()
+                                 WHERE id = $1
+                                   AND product_id = $2
+                                   AND deleted_at IS NULL`,
+                                [req.id, productId],
+                            );
+
+                            continue;
+                        }
+                    }
+
                     const updateFields: any = {
                         status: 'Complete',
                         updated_at: new Date(),
@@ -2417,6 +2468,22 @@ export class ProductService {
                         }
                     }
                 } else {
+                    if (matchingCompleteId) {
+                        await manager.query(
+                            `UPDATE product_testing_requirements
+                             SET is_identity = $1,
+                                 is_confirmatory = $2,
+                                 is_release = $3,
+                                 is_full = $4,
+                                 updated_at = NOW()
+                             WHERE id = $5
+                               AND product_id = $6
+                               AND deleted_at IS NULL`,
+                            [isIdentity, isConfirmatory, isRelease, isFull, matchingCompleteId, productId],
+                        );
+                        continue;
+                    }
+
                     await manager.query(
                         `INSERT INTO product_testing_requirements
                             (id, product_id, test_method, test_description, test_specifications, test_revision,
@@ -3085,14 +3152,6 @@ export class ProductService {
 
         if (packagingComponentsToProcess.length > 0) {
             await this.processPackagingComponents(packagingComponentsToProcess, productId, manager);
-        }
-
-        if (variant.specifications && variant.specifications.tests && Array.isArray(variant.specifications.tests)) {
-            await this.processTestingRequirements(variant.specifications.tests, productId, organizationMap, manager);
-        }
-
-        if (variant.test_specifications && Array.isArray(variant.test_specifications)) {
-            await this.processTestingRequirements(variant.test_specifications, productId, organizationMap, manager);
         }
 
         if (variant.preservatives && Array.isArray(variant.preservatives)) {
@@ -4123,147 +4182,6 @@ export class ProductService {
         return withoutLabel.trim();
     }
 
-    /**
-     * Helper: Process testing requirements from test methods
-     */
-    private async processTestingRequirements(
-        tests: any[],
-        productId: string,
-        organizationMap: Map<string, string>,
-        manager: any,
-    ): Promise<void> {
-        for (const test of tests) {
-            const rawTestMethod = test.test_method_name || test.test_name || test.testType;
-            if (!rawTestMethod) {
-                continue;
-            }
-
-            let testMethod: string = String(rawTestMethod).trim();
-            let testDescription: string | null =
-                typeof test.test_method_description === 'string' && test.test_method_description.trim()
-                    ? test.test_method_description.trim()
-                    : null;
-
-            // If description is missing, try to infer it from the method name (e.g., "WSM#4 Appearance")
-            if (!testDescription && testMethod.includes(' ')) {
-                const [firstToken, ...rest] = testMethod.split(' ');
-                const restText = rest.join(' ').trim();
-                // Only split when the first token looks like a method identifier (contains digit/#)
-                if (firstToken && restText && /[0-9#]/.test(firstToken)) {
-                    testMethod = firstToken.trim();
-                    testDescription = restText;
-                }
-            }
-
-            let testSpecifications: string | null = null;
-            const rawSpecs =
-                test.test_specifications ||
-                test.test_specification ||
-                test.specifications ||
-                test.specification ||
-                null;
-            if (typeof rawSpecs === 'string') {
-                testSpecifications = rawSpecs.trim() || null;
-            } else if (rawSpecs && typeof rawSpecs === 'object') {
-                try {
-                    testSpecifications = JSON.stringify(rawSpecs);
-                } catch {
-                    testSpecifications = null;
-                }
-            }
-
-            const testRevision = test.test_revision || test.test_method_revision_number || null;
-            const testValidation = test.test_validation || test.test_method_validation || null;
-
-            const approvalDateRaw =
-                test.test_validation_approval_date ||
-                test.validation_approved_date ||
-                test.validationApprovalDate ||
-                null;
-            let testValidationApprovalDate: Date | null = null;
-            if (approvalDateRaw instanceof Date) {
-                testValidationApprovalDate = isNaN(approvalDateRaw.getTime()) ? null : approvalDateRaw;
-            } else if (typeof approvalDateRaw === 'string') {
-                testValidationApprovalDate = this.parseDate(approvalDateRaw);
-            }
-
-            let testerOrgId: string | null = null;
-            if (test.tester_details) {
-                for (const [orgName, orgId] of organizationMap.entries()) {
-                    if (test.tester_details.toLowerCase().includes(orgName.toLowerCase())) {
-                        testerOrgId = orgId;
-                        break;
-                    }
-                }
-            }
-
-            const comments =
-                test.method || test.assigned_number
-                    ? `Method: ${test.method || ''}${test.assigned_number ? ` (Assigned #: ${test.assigned_number})` : ''}${test.tester_details ? ` | Tester: ${test.tester_details}` : ''}`
-                    : null;
-
-            const existing = await manager.query(
-                `SELECT id FROM product_testing_requirements
-                 WHERE product_id = $1
-                 AND test_method = $2
-                 AND (COALESCE(test_description, '') = COALESCE($3, ''))
-                 AND (COALESCE(test_specifications, '') = COALESCE($4, ''))
-                 AND deleted_at IS NULL
-                 LIMIT 1`,
-                [productId, testMethod, testDescription, testSpecifications],
-            );
-
-            if (existing && existing.length > 0) {
-                await manager.query(
-                    `UPDATE product_testing_requirements
-                     SET is_required = $1,
-                         testing_organization_id = COALESCE($2, testing_organization_id),
-                         test_revision = COALESCE($3, test_revision),
-                         test_validation = COALESCE($4, test_validation),
-                         test_validation_approval_date = COALESCE($5, test_validation_approval_date),
-                         test_description = COALESCE($6, test_description),
-                         test_specifications = COALESCE($7, test_specifications),
-                         comments = COALESCE($8, comments),
-                         updated_at = NOW()
-                     WHERE id = $9`,
-                    [
-                        true,
-                        testerOrgId,
-                        testRevision,
-                        testValidation,
-                        testValidationApprovalDate,
-                        testDescription,
-                        testSpecifications,
-                        comments,
-                        existing[0].id,
-                    ],
-                );
-                this.logger.log(`Updated testing requirement for product ${productId}: ${testMethod}`);
-            } else {
-                await manager.query(
-                    `INSERT INTO product_testing_requirements (
-                        product_id, test_method, test_description, test_specifications,
-                        is_required, testing_organization_id, comments,
-                        test_revision, test_validation, test_validation_approval_date
-                    )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                    [
-                        productId,
-                        testMethod,
-                        testDescription,
-                        testSpecifications,
-                        true, // is_required
-                        testerOrgId,
-                        comments,
-                        testRevision,
-                        testValidation,
-                        testValidationApprovalDate,
-                    ],
-                );
-                this.logger.log(`Created testing requirement for product ${productId}: ${testMethod}`);
-            }
-        }
-    }
     getDosageFormEnum(rawDosageString: string) {
         if (!rawDosageString || typeof rawDosageString !== 'string') {
             return 'OTHER';
@@ -4705,6 +4623,7 @@ export class ProductService {
                     ptr.last_extracted_at
              FROM product_testing_requirements ptr
              WHERE ptr.product_id = $1
+             AND ptr.status = 'Complete'
                AND ptr.deleted_at IS NULL`,
             [productId],
         );
