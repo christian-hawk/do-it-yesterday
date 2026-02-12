@@ -113,20 +113,20 @@ export interface TestingRequirementData {
 
                     <div class="grid grid-cols-2 gap-4">
                         <label class="flex items-center gap-2">
-                            <p-checkbox formControlName="isIdentity" [binary]="true" />
-                            <span>Identity</span>
-                        </label>
-                        <label class="flex items-center gap-2">
-                            <p-checkbox formControlName="isConfirmatory" [binary]="true" />
-                            <span>Confirmatory</span>
-                        </label>
-                        <label class="flex items-center gap-2">
                             <p-checkbox formControlName="isRelease" [binary]="true" />
                             <span>Release</span>
                         </label>
                         <label class="flex items-center gap-2">
                             <p-checkbox formControlName="isFull" [binary]="true" />
                             <span>Full</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isConfirmatory" [binary]="true" />
+                            <span>Confirmatory</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isIdentity" [binary]="true" />
+                            <span>Identity</span>
                         </label>
                     </div>
 

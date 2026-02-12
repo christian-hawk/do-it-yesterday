@@ -62,10 +62,10 @@ import {
                         <th>Test Method</th>
                         <th>Test Description</th>
                         <th>Test Specifications</th>
-                        <th>Identity</th>
-                        <th>Confirmatory</th>
                         <th>Release</th>
                         <th>Full</th>
+                        <th>Confirmatory</th>
+                        <th>Identity</th>
                         <th>Comments</th>
                         <th class="w-30">Actions</th>
                     </tr>
@@ -75,10 +75,10 @@ import {
                         <td>{{ item.testMethod || '-' }}</td>
                         <td>{{ item.testDescription || '-' }}</td>
                         <td>{{ getTestSpecifications(item) || '-' }}</td>
-                        <td class="text-center">{{ item.isIdentity ? 'Yes' : 'No' }}</td>
-                        <td class="text-center">{{ item.isConfirmatory ? 'Yes' : 'No' }}</td>
                         <td class="text-center">{{ item.isRelease ? 'Yes' : 'No' }}</td>
                         <td class="text-center">{{ item.isFull ? 'Yes' : 'No' }}</td>
+                        <td class="text-center">{{ item.isConfirmatory ? 'Yes' : 'No' }}</td>
+                        <td class="text-center">{{ item.isIdentity ? 'Yes' : 'No' }}</td>
                         <td>{{ item.comments || '-' }}</td>
                         <td>
                             <p-button

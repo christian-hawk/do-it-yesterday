@@ -100,38 +100,6 @@ interface EditableRequirement {
                                         </th>
                                         <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 100px;">
                                             <div class="flex flex-col items-center gap-2">
-                                                <span>Identity</span>
-                                                <div class="flex items-center gap-2 normal-case">
-                                                    <p-checkbox
-                                                        [binary]="true"
-                                                        [ngModel]="isAllChecked('isIdentity')"
-                                                        [indeterminate]="isSomeChecked('isIdentity')"
-                                                        (ngModelChange)="setAll('isIdentity', $event)"
-                                                        pTooltip="Check/uncheck Identity for all rows"
-                                                        tooltipPosition="top"
-                                                    />
-                                                    
-                                                </div>
-                                            </div>
-                                        </th>
-                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 120px;">
-                                            <div class="flex flex-col items-center gap-2">
-                                                <span>Confirmatory</span>
-                                                <div class="flex items-center gap-2 normal-case">
-                                                    <p-checkbox
-                                                        [binary]="true"
-                                                        [ngModel]="isAllChecked('isConfirmatory')"
-                                                        [indeterminate]="isSomeChecked('isConfirmatory')"
-                                                        (ngModelChange)="setAll('isConfirmatory', $event)"
-                                                        pTooltip="Check/uncheck Confirmatory for all rows"
-                                                        tooltipPosition="top"
-                                                    />
-                                                   
-                                                </div>
-                                            </div>
-                                        </th>
-                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 100px;">
-                                            <div class="flex flex-col items-center gap-2">
                                                 <span>Release</span>
                                                 <div class="flex items-center gap-2 normal-case">
                                                     <p-checkbox
@@ -142,7 +110,7 @@ interface EditableRequirement {
                                                         pTooltip="Check/uncheck Release for all rows"
                                                         tooltipPosition="top"
                                                     />
-                                                   
+
                                                 </div>
                                             </div>
                                         </th>
@@ -158,7 +126,39 @@ interface EditableRequirement {
                                                         pTooltip="Check/uncheck Full for all rows"
                                                         tooltipPosition="top"
                                                     />
-                                                   
+
+                                                </div>
+                                            </div>
+                                        </th>
+                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 120px;">
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span>Confirmatory</span>
+                                                <div class="flex items-center gap-2 normal-case">
+                                                    <p-checkbox
+                                                        [binary]="true"
+                                                        [ngModel]="isAllChecked('isConfirmatory')"
+                                                        [indeterminate]="isSomeChecked('isConfirmatory')"
+                                                        (ngModelChange)="setAll('isConfirmatory', $event)"
+                                                        pTooltip="Check/uncheck Confirmatory for all rows"
+                                                        tooltipPosition="top"
+                                                    />
+
+                                                </div>
+                                            </div>
+                                        </th>
+                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 100px;">
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span>Identity</span>
+                                                <div class="flex items-center gap-2 normal-case">
+                                                    <p-checkbox
+                                                        [binary]="true"
+                                                        [ngModel]="isAllChecked('isIdentity')"
+                                                        [indeterminate]="isSomeChecked('isIdentity')"
+                                                        (ngModelChange)="setAll('isIdentity', $event)"
+                                                        pTooltip="Check/uncheck Identity for all rows"
+                                                        tooltipPosition="top"
+                                                    />
+
                                                 </div>
                                             </div>
                                         </th>
@@ -219,16 +219,16 @@ interface EditableRequirement {
                                             />
                                         </td>
                                         <td class="px-3 py-3 text-center">
-                                            <p-checkbox [(ngModel)]="req.isIdentity" [binary]="true" />
+                                            <p-checkbox [(ngModel)]="req.isRelease" [binary]="true" />
+                                        </td>
+                                        <td class="px-3 py-3 text-center">
+                                            <p-checkbox [(ngModel)]="req.isFull" [binary]="true" />
                                         </td>
                                         <td class="px-3 py-3 text-center">
                                             <p-checkbox [(ngModel)]="req.isConfirmatory" [binary]="true" />
                                         </td>
                                         <td class="px-3 py-3 text-center">
-                                            <p-checkbox [(ngModel)]="req.isRelease" [binary]="true" />
-                                        </td>
-                                        <td class="px-3 py-3 text-center">
-                                            <p-checkbox [(ngModel)]="req.isFull" [binary]="true" />
+                                            <p-checkbox [(ngModel)]="req.isIdentity" [binary]="true" />
                                         </td>
                                         <td class="px-4 py-3 text-right">
                                             <button
@@ -378,7 +378,7 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
     versionMajor = signal(1);
     versionMinor = signal(0);
 
-    private readonly flagKeys = ['isIdentity', 'isConfirmatory', 'isRelease', 'isFull'] as const;
+    private readonly flagKeys = ['isRelease', 'isFull', 'isConfirmatory', 'isIdentity'] as const;
     private isFlagKey(value: string): value is (typeof this.flagKeys)[number] {
         return (this.flagKeys as readonly string[]).includes(value);
     }

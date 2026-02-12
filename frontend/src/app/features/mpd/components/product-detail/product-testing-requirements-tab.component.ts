@@ -40,16 +40,16 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                         Test Revision
                                     </th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Identity
+                                        Release
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Full
                                     </th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                         Confirmatory
                                     </th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Release
-                                    </th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Full
+                                        Identity
                                     </th>
                                    
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -79,16 +79,16 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                         <div class="text-sm text-gray-900">{{ requirement.testRevision || '—' }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900">{{ requirement.isIdentity ? 'Yes' : 'No' }}</div>
+                                        <div class="text-sm text-gray-900">{{ requirement.isRelease ? 'Yes' : 'No' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ requirement.isFull ? 'Yes' : 'No' }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm text-gray-900">{{ requirement.isConfirmatory ? 'Yes' : 'No' }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900">{{ requirement.isRelease ? 'Yes' : 'No' }}</div>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm text-gray-900">{{ requirement.isFull ? 'Yes' : 'No' }}</div>
+                                        <div class="text-sm text-gray-900">{{ requirement.isIdentity ? 'Yes' : 'No' }}</div>
                                     </td>
                                    
                                     <td class="px-6 py-4">
