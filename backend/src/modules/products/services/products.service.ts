@@ -2186,48 +2186,75 @@ export class ProductService {
                             continue;
                         }
 
-                        const existingRows = await manager.query(
-                            `SELECT id, test_method, test_description, test_specifications
+                        // ADDITIVE STRATEGY: Only update if the row was created from this same document and is still Pending
+                        // Never overwrite Complete rows or rows from other document imports
+                        const existingPendingFromSameDoc = await manager.query(
+                            `SELECT id, test_method, test_description, test_specifications, status
                              FROM product_testing_requirements
                              WHERE product_id = $1
                                AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
                                AND (LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, ''))))
+                               AND extracted_from_document_id = $4
+                               AND status = 'Pending'
                                AND deleted_at IS NULL
                              LIMIT 1`,
-                            [doc.productId, testMethod, testDescription],
+                            [doc.productId, testMethod, testDescription, documentId],
                         );
 
-                        if (existingRows && existingRows.length > 0) {
+                        if (existingPendingFromSameDoc && existingPendingFromSameDoc.length > 0) {
+                            // Update only if it's from the same document and still pending (re-import scenario)
                             await manager.query(
                                 `UPDATE product_testing_requirements
                                  SET test_specifications = $1,
                                      extraction_confidence = $2,
                                      extraction_notes = $3,
                                      last_extracted_at = NOW(),
-                                     extracted_from_document_id = $4,
-                                     status = 'Pending',
                                      updated_at = NOW()
-                                 WHERE id = $5`,
-                                [testSpecification, confidence, notes, documentId, existingRows[0].id],
+                                 WHERE id = $4`,
+                                [testSpecification, confidence, notes, existingPendingFromSameDoc[0].id],
                             );
                             updatedCount++;
                             this.logger.log(
-                                `Updated existing test_method="${testMethod}" with spec="${testSpecification}" → status=Pending`,
+                                `Updated pending test_method="${testMethod}" from same document → status=Pending`,
                             );
                         } else {
-                            // Create new test requirement with Pending status
+                            // Check if there's a matching Complete row (for highlighting in review)
+                            const matchingCompleteRow = await manager.query(
+                                `SELECT id, test_specifications
+                                 FROM product_testing_requirements
+                                 WHERE product_id = $1
+                                   AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
+                                   AND (LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, ''))))
+                                   AND status = 'Complete'
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [doc.productId, testMethod, testDescription],
+                            );
+
+                            const matchedCompleteId = matchingCompleteRow?.[0]?.id || null;
+
+                            // Always create new row (additive approach)
+                            // This ensures we never overwrite Complete rows or pending rows from other imports
                             await manager.query(
                                 `INSERT INTO product_testing_requirements
                                     (id, product_id, test_method, test_description, test_specifications,
                                      extraction_confidence, extraction_notes, last_extracted_at,
-                                     extracted_from_document_id, status, is_required, uic_required, created_at, updated_at)
-                                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, NOW(), $7, 'Pending', true, false, NOW(), NOW())`,
-                                [doc.productId, testMethod, testDescription, testSpecification, confidence, notes, documentId],
+                                     extracted_from_document_id, matched_complete_requirement_id,
+                                     status, is_required, uic_required, created_at, updated_at)
+                                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, NOW(), $7, $8, 'Pending', true, false, NOW(), NOW())`,
+                                [doc.productId, testMethod, testDescription, testSpecification, confidence, notes, documentId, matchedCompleteId],
                             );
                             createdCount++;
-                            this.logger.log(
-                                `Created new test_method="${testMethod}" desc="${testDescription}" spec="${testSpecification}" → status=Pending`,
-                            );
+
+                            if (matchedCompleteId) {
+                                this.logger.log(
+                                    `Created pending test_method="${testMethod}" (MATCHES existing Complete row ${matchedCompleteId})`,
+                                );
+                            } else {
+                                this.logger.log(
+                                    `Created new test_method="${testMethod}" desc="${testDescription}" (NEW requirement)`,
+                                );
+                            }
                         }
                     }
                 });
@@ -2394,18 +2421,71 @@ export class ProductService {
                 const matchingCompleteId: string | undefined = matchingCompleteRows?.[0]?.id;
 
                 if (req.id) {
-                    if (matchingCompleteId && matchingCompleteId !== req.id) {
-                        const currentRows = await manager.query(
-                            `SELECT id, status
-                             FROM product_testing_requirements
+                    // Check if this pending row has a matched Complete row
+                    const pendingRowData = await manager.query(
+                        `SELECT id, status, matched_complete_requirement_id
+                         FROM product_testing_requirements
+                         WHERE id = $1
+                           AND product_id = $2
+                           AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [req.id, productId],
+                    );
+
+                    const matchedCompleteRequirementId = pendingRowData?.[0]?.matched_complete_requirement_id;
+
+                    // If this pending row matches an existing Complete row, replace the Complete row
+                    if (matchedCompleteRequirementId && pendingRowData?.[0]?.status === 'Pending') {
+                        // Soft-delete the old Complete row
+                        await manager.query(
+                            `UPDATE product_testing_requirements
+                             SET deleted_at = NOW(), updated_at = NOW()
                              WHERE id = $1
                                AND product_id = $2
-                               AND deleted_at IS NULL
-                             LIMIT 1`,
-                            [req.id, productId],
+                               AND deleted_at IS NULL`,
+                            [matchedCompleteRequirementId, productId],
                         );
 
-                        if (currentRows?.[0]?.status === 'Pending') {
+                        // Upgrade the pending row to Complete with new values
+                        await manager.query(
+                            `UPDATE product_testing_requirements
+                             SET status = 'Complete',
+                                 test_method = $1,
+                                 test_description = $2,
+                                 test_specifications = $3,
+                                 test_revision = $4,
+                                 is_identity = $5,
+                                 is_confirmatory = $6,
+                                 is_release = $7,
+                                 is_full = $8,
+                                 matched_complete_requirement_id = NULL,
+                                 updated_at = NOW()
+                             WHERE id = $9
+                               AND product_id = $10
+                               AND deleted_at IS NULL`,
+                            [
+                                testMethod,
+                                testDescription,
+                                testSpecifications,
+                                testRevision,
+                                isIdentity,
+                                isConfirmatory,
+                                isRelease,
+                                isFull,
+                                req.id,
+                                productId,
+                            ],
+                        );
+
+                        this.logger.log(
+                            `Replaced Complete row ${matchedCompleteRequirementId} with Pending row ${req.id} for test "${testMethod}"`,
+                        );
+                        continue;
+                    }
+
+                    // Legacy duplicate detection logic (for rows without matchedCompleteRequirementId)
+                    if (matchingCompleteId && matchingCompleteId !== req.id) {
+                        if (pendingRowData?.[0]?.status === 'Pending') {
                             await manager.query(
                                 `UPDATE product_testing_requirements
                                  SET is_identity = $1,
@@ -2432,6 +2512,7 @@ export class ProductService {
                         }
                     }
 
+                    // Normal update for existing row
                     const updateFields: any = {
                         status: 'Complete',
                         updated_at: new Date(),
@@ -2547,6 +2628,33 @@ export class ProductService {
             status: 'success',
             message: `Testing requirements reviewed and version upgraded`,
         };
+    }
+
+    async rejectPendingTestingRequirements(
+        productId: string,
+        comment: string | undefined,
+        userId: string,
+    ): Promise<{ success: boolean; deletedCount: number }> {
+        await this.findOne(productId);
+
+        const result = await this.productRepository.manager.query(
+            `UPDATE product_testing_requirements
+             SET deleted_at = NOW(), updated_at = NOW()
+             WHERE product_id = $1 AND status = 'Pending' AND deleted_at IS NULL
+             RETURNING id`,
+            [productId],
+        );
+
+        const deletedCount = result?.length || 0;
+
+        // Log rejection for audit purposes
+        if (deletedCount > 0) {
+            this.logger.log(
+                `User ${userId} rejected ${deletedCount} pending testing requirements for product ${productId}${comment ? `: ${comment}` : ''}`,
+            );
+        }
+
+        return { success: true, deletedCount };
     }
 
     async handleApprovedCarrierMLCallback(documentId: string, payload: any): Promise<any> {

@@ -147,6 +147,14 @@ export class ProductTestingRequirementsEntity {
     @Column({ type: 'uuid', nullable: true, name: 'extracted_from_document_id' })
     extractedFromDocumentId: string | null;
 
+    @ApiProperty({
+        example: '550e8400-e29b-41d4-a716-446655440000',
+        description: 'Reference to the Complete requirement that this pending row would replace/update',
+        required: false,
+    })
+    @Column({ type: 'uuid', nullable: true, name: 'matched_complete_requirement_id' })
+    matchedCompleteRequirementId: string | null;
+
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;

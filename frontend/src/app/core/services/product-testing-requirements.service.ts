@@ -30,6 +30,7 @@ export interface ProductTestingRequirementsResponseDto {
     extractionNotes?: string;
     lastExtractedAt?: Date;
     extractedFromDocumentId?: string;
+    matchedCompleteRequirementId?: string;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -158,5 +159,15 @@ export class ProductTestingRequirementsService extends ApiService {
         },
     ): Observable<any> {
         return this.http.post(`${this.apiUrl}/products/${productId}/testing-requirements/review`, payload);
+    }
+
+    rejectPending(
+        productId: string,
+        payload: { comment?: string },
+    ): Observable<{ success: boolean; deletedCount: number }> {
+        return this.http.post<{ success: boolean; deletedCount: number }>(
+            `${this.apiUrl}/products/${productId}/testing-requirements/reject-pending`,
+            payload,
+        );
     }
 }

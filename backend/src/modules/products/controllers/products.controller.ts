@@ -863,6 +863,37 @@ export class ProductController {
         return await this.productService.reviewPendingTestingRequirements(id, body, userId);
     }
 
+    @Post(':id/testing-requirements/reject-pending')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Reject all pending testing requirements without version upgrade' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                comment: { type: 'string' },
+            },
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'Pending testing requirements rejected',
+        schema: {
+            type: 'object',
+            properties: {
+                success: { type: 'boolean' },
+                deletedCount: { type: 'number' },
+            },
+        },
+    })
+    async rejectPendingTestingRequirements(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: { comment?: string },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<{ success: boolean; deletedCount: number }> {
+        return await this.productService.rejectPendingTestingRequirements(id, body.comment, userId);
+    }
+
     @Post(':id/testing-requirements')
     @ApiOperation({ summary: 'Add testing requirement to a product' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })

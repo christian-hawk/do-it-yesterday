@@ -30,6 +30,15 @@ interface EditableRequirement {
     isConfirmatory: boolean;
     isRelease: boolean;
     isFull: boolean;
+    matchedCompleteRequirementId?: string;
+    matchedCompleteData?: {
+        testSpecifications?: string;
+        testRevision?: string;
+        isIdentity?: boolean;
+        isConfirmatory?: boolean;
+        isRelease?: boolean;
+        isFull?: boolean;
+    };
     original?: ProductTestingRequirementsResponseDto;
 }
 
@@ -60,6 +69,25 @@ interface EditableRequirement {
 
                 <!-- Step 1: Edit requirements -->
                 <div *ngIf="!loading() && step() === 1">
+                    <!-- Info banner for highlighting explanation -->
+                    <div
+                        *ngIf="hasMatchedRequirements()"
+                        class="mb-4 bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-start gap-2"
+                    >
+                        <span class="material-symbols-outlined text-yellow-600 text-lg mt-0.5">info</span>
+                        <div class="text-sm text-yellow-900">
+                            <p class="font-medium">Some rows will replace existing requirements</p>
+                            <p class="text-yellow-800 mt-1">
+                                <span class="inline-flex items-center gap-1">
+                                    <span class="w-3 h-3 bg-yellow-400 rounded"></span>
+                                    Yellow highlighted rows
+                                </span>
+                                match existing approved requirements. Approving them will replace the old values with new ones.
+                                Hover over the "Specification" field to see OLD vs NEW values.
+                            </p>
+                        </div>
+                    </div>
+
                     <div class="flex justify-between items-center mb-3">
                         <div class="text-sm text-gray-600">
                             Edit existing rows, add new ones, or delete any row.
@@ -166,9 +194,25 @@ interface EditableRequirement {
                                     </tr>
                                 </thead>
                                 <tbody class="bg-white divide-y divide-gray-200">
-                                    <tr *ngFor="let req of requirements(); let i = index; trackBy: trackByLocalId" class="hover:bg-gray-50">
+                                    <tr
+                                        *ngFor="let req of requirements(); let i = index; trackBy: trackByLocalId"
+                                        class="hover:bg-gray-50"
+                                        [ngClass]="{
+                                            'bg-yellow-50 border-l-4 border-yellow-400': req.matchedCompleteRequirementId
+                                        }"
+                                    >
                                         <td class="px-3 py-3 text-sm text-gray-500 whitespace-nowrap">
-                                            {{ i + 1 }}
+                                            <div class="flex items-center gap-2">
+                                                {{ i + 1 }}
+                                                <span
+                                                    *ngIf="req.matchedCompleteRequirementId"
+                                                    class="material-symbols-outlined text-yellow-600 text-base"
+                                                    pTooltip="This will replace an existing test requirement"
+                                                    tooltipPosition="right"
+                                                >
+                                                    sync_alt
+                                                </span>
+                                            </div>
                                         </td>
                                         <td class="px-4 py-3">
                                             <input
@@ -195,16 +239,28 @@ interface EditableRequirement {
                                             />
                                         </td>
                                         <td class="px-4 py-3">
-                                            <input
-                                                type="text"
-                                                pInputText
-                                                [(ngModel)]="req.testSpecifications"
-                                                class="w-full text-sm"
-                                                [pTooltip]="req.testSpecifications"
-                                                tooltipPosition="top"
-                                                style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
-                                                placeholder="Specification..."
-                                            />
+                                            <div class="relative">
+                                                <input
+                                                    type="text"
+                                                    pInputText
+                                                    [(ngModel)]="req.testSpecifications"
+                                                    class="w-full text-sm"
+                                                    [pTooltip]="
+                                                        req.matchedCompleteData
+                                                            ? 'OLD: ' + (req.matchedCompleteData.testSpecifications || '(empty)') + '\nNEW: ' + req.testSpecifications
+                                                            : req.testSpecifications
+                                                    "
+                                                    tooltipPosition="top"
+                                                    style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                                                    placeholder="Specification..."
+                                                />
+                                                <span
+                                                    *ngIf="req.matchedCompleteData && req.matchedCompleteData.testSpecifications !== req.testSpecifications"
+                                                    class="absolute right-2 top-1/2 transform -translate-y-1/2 text-xs bg-yellow-200 text-yellow-800 px-1.5 py-0.5 rounded font-medium"
+                                                >
+                                                    CHANGED
+                                                </span>
+                                            </div>
                                         </td>
                                         <td class="px-4 py-3">
                                             <input
@@ -322,35 +378,50 @@ interface EditableRequirement {
                 </div>
 
                 <!-- Actions -->
-                <div class="flex justify-end gap-2 mt-6" *ngIf="!loading()">
-                    <p-button
-                        *ngIf="step() === 2"
-                        label="Back"
-                        variant="outlined"
-                        severity="secondary"
-                        [disabled]="saving()"
-                        (onClick)="goBack()"
-                    />
-                    <p-button label="Cancel" variant="outlined" severity="secondary" (onClick)="onCancel()" />
-
+                <div class="flex justify-between items-center gap-2 mt-6" *ngIf="!loading()">
+                    <!-- Left side: Reject button -->
                     <p-button
                         *ngIf="step() === 1"
-                        label="Save Changes"
-                        icon="pi pi-arrow-right"
-                        severity="success"
-                        [disabled]="requirements().length === 0 && deletes().length === 0"
-                        (onClick)="goToVersionStep()"
+                        label="Reject All"
+                        icon="pi pi-times"
+                        severity="danger"
+                        [outlined]="true"
+                        [disabled]="requirements().length === 0 || rejecting()"
+                        [loading]="rejecting()"
+                        (onClick)="confirmReject()"
                     />
 
-                    <p-button
-                        *ngIf="step() === 2"
-                        label="Approve & Upgrade Version"
-                        icon="pi pi-check"
-                        severity="success"
-                        [disabled]="upgradeMajor() === null || !versionComment?.trim() || saving()"
-                        [loading]="saving()"
-                        (onClick)="submitReview()"
-                    />
+                    <!-- Right side: existing buttons -->
+                    <div class="flex gap-2 ml-auto">
+                        <p-button
+                            *ngIf="step() === 2"
+                            label="Back"
+                            variant="outlined"
+                            severity="secondary"
+                            [disabled]="saving()"
+                            (onClick)="goBack()"
+                        />
+                        <p-button label="Cancel" variant="outlined" severity="secondary" (onClick)="onCancel()" />
+
+                        <p-button
+                            *ngIf="step() === 1"
+                            label="Save Changes"
+                            icon="pi pi-arrow-right"
+                            severity="success"
+                            [disabled]="requirements().length === 0 && deletes().length === 0"
+                            (onClick)="goToVersionStep()"
+                        />
+
+                        <p-button
+                            *ngIf="step() === 2"
+                            label="Approve & Upgrade Version"
+                            icon="pi pi-check"
+                            severity="success"
+                            [disabled]="upgradeMajor() === null || !versionComment?.trim() || saving()"
+                            [loading]="saving()"
+                            (onClick)="submitReview()"
+                        />
+                    </div>
                 </div>
 
                 <p-toast position="bottom-right" />
@@ -367,6 +438,7 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
 
     loading = signal(true);
     saving = signal(false);
+    rejecting = signal(false);
     step = signal<1 | 2>(1);
     requirements = signal<EditableRequirement[]>([]);
     deletes = signal<string[]>([]);
@@ -422,37 +494,74 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
             },
         });
 
-        this.testingRequirementsService.getPendingByProductId(this.data.productId).subscribe({
-            next: (reqs) => {
-                this.requirements.set(
-                    reqs.map((r) => ({
-                        id: r.id,
-                        localId: r.id,
-                        testMethod: r.testMethod || '',
-                        testDescription: r.testDescription || '',
-                        testSpecifications: r.testSpecifications || '',
-                        testRevision: (r as any).testRevision || '',
-                        isIdentity: (r as any).isIdentity ?? false,
-                        isConfirmatory: (r as any).isConfirmatory ?? false,
-                        isRelease: (r as any).isRelease ?? false,
-                        isFull: (r as any).isFull ?? false,
-                        original: r,
-                    })),
-                );
-                this.deletes.set([]);
-                this.loading.set(false);
+        // Fetch both pending AND complete requirements to show matched data
+        this.testingRequirementsService.getByProductId(this.data.productId).subscribe({
+            next: (completeReqs) => {
+                const completeMap = new Map(completeReqs.map((r) => [r.id, r]));
+
+                this.testingRequirementsService.getPendingByProductId(this.data.productId).subscribe({
+                    next: (reqs) => {
+                        this.requirements.set(
+                            reqs.map((r) => {
+                                const matchedId = (r as any).matchedCompleteRequirementId;
+                                const matchedData = matchedId ? completeMap.get(matchedId) : undefined;
+
+                                return {
+                                    id: r.id,
+                                    localId: r.id,
+                                    testMethod: r.testMethod || '',
+                                    testDescription: r.testDescription || '',
+                                    testSpecifications: r.testSpecifications || '',
+                                    testRevision: (r as any).testRevision || '',
+                                    isIdentity: (r as any).isIdentity ?? false,
+                                    isConfirmatory: (r as any).isConfirmatory ?? false,
+                                    isRelease: (r as any).isRelease ?? false,
+                                    isFull: (r as any).isFull ?? false,
+                                    matchedCompleteRequirementId: matchedId,
+                                    matchedCompleteData: matchedData
+                                        ? {
+                                              testSpecifications: matchedData.testSpecifications,
+                                              testRevision: (matchedData as any).testRevision,
+                                              isIdentity: (matchedData as any).isIdentity,
+                                              isConfirmatory: (matchedData as any).isConfirmatory,
+                                              isRelease: (matchedData as any).isRelease,
+                                              isFull: (matchedData as any).isFull,
+                                          }
+                                        : undefined,
+                                    original: r,
+                                };
+                            }),
+                        );
+                        this.deletes.set([]);
+                        this.loading.set(false);
+                    },
+                    error: (err: any) => {
+                        console.error('Error loading pending requirements:', err);
+                        this.loading.set(false);
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to load pending requirements',
+                            life: 5000,
+                        });
+                    },
+                });
             },
-            error: (err) => {
-                console.error('Error loading pending requirements:', err);
+            error: (err: any) => {
+                console.error('Error loading complete requirements:', err);
                 this.loading.set(false);
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to load pending requirements',
+                    detail: 'Failed to load requirements',
                     life: 5000,
                 });
             },
         });
+    }
+
+    hasMatchedRequirements(): boolean {
+        return this.requirements().some((r) => r.matchedCompleteRequirementId);
     }
 
     goToVersionStep(): void {
@@ -577,6 +686,51 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
                         life: 5000,
                     });
                     this.saving.set(false);
+                },
+            });
+    }
+
+    confirmReject(): void {
+        const count = this.requirements().length;
+        if (count === 0) {
+            return;
+        }
+
+        const confirmed = confirm(
+            `Are you sure you want to reject all ${count} pending specification${count !== 1 ? 's' : ''}?\n\nThis action cannot be undone.`
+        );
+
+        if (confirmed) {
+            this.rejectAll();
+        }
+    }
+
+    rejectAll(): void {
+        this.rejecting.set(true);
+
+        this.testingRequirementsService
+            .rejectPending(this.data.productId, {
+                comment: 'User rejected ML-extracted specifications from review dialog',
+            })
+            .subscribe({
+                next: (result: { success: boolean; deletedCount: number }) => {
+                    this.messageService.add({
+                        severity: 'info',
+                        summary: 'Rejected',
+                        detail: `${result.deletedCount} pending specification${result.deletedCount !== 1 ? 's' : ''} rejected.`,
+                        life: 5000,
+                    });
+                    setTimeout(() => this.dialogRef.close(false), 500);
+                },
+                error: (err: any) => {
+                    console.error('Error rejecting requirements:', err);
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: err?.error?.message || 'Failed to reject specifications. Please try again.',
+                        life: 5000,
+                    });
+                    this.rejecting.set(false);
                 },
             });
     }
