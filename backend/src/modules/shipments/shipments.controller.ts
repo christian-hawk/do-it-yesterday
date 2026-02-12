@@ -35,7 +35,7 @@ import { Request, Response } from 'express';
 @UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class ShipmentsController {
-    constructor(private readonly shipmentsService: ShipmentsService) { }
+    constructor(private readonly shipmentsService: ShipmentsService) {}
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -946,12 +946,11 @@ export class ShipmentsController {
     ): Promise<void> {
         return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res, req?.user);
     }
-
-    @Post(':id/products/:productId/packaging-inspection-form/download')
+    @Post(':id/products/:productId/packaging-inspection-form/save')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Finalize Packaging Inspection PDF for download (signed + persisted)' })
+    @ApiOperation({ summary: 'Save Packaging Inspection PDF (signed + persisted) without downloading' })
     @ApiBody({
-        description: 'Packaging inspection form data (same payload as preview) used to finalize the PDF',
+        description: 'Packaging inspection form data (same payload as preview) used to finalize and persist the PDF',
         schema: {
             type: 'object',
             additionalProperties: true,
@@ -959,33 +958,29 @@ export class ShipmentsController {
     })
     @ApiResponse({
         status: 200,
-        description: 'Packaging inspection PDF finalized successfully',
-        content: {
-            'application/pdf': {
-                schema: {
-                    type: 'string',
-                    format: 'binary',
+        description: 'Packaging inspection PDF saved successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: {
+                    type: 'object',
+                    properties: {
+                        saved: { type: 'boolean' },
+                    },
                 },
             },
         },
     })
     @ApiResponse({ status: 404, description: 'Product, shipment, or inspection photos not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
-    async finalizePackagingInspectionPdfForDownload(
+    async finalizePackagingInspectionPdfForSave(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
         shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
-        @Res() res: Response,
         @Req() req?: any,
-    ): Promise<void> {
-        return this.shipmentsService.finalizePackagingInspectionPdfForDownload(
-            shipmentId,
-            productId,
-            formData,
-            res,
-            req?.user,
-        );
+    ): Promise<{ data: { saved: boolean } }> {
+        return this.shipmentsService.finalizePackagingInspectionPdfForSave(shipmentId, productId, formData, req?.user);
     }
     // ==================== DEVIATION DETECTION ENDPOINTS ====================
 

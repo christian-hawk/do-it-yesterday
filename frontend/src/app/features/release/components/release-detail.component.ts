@@ -3932,7 +3932,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         dialogRef.onClose.subscribe(async (result: boolean) => {
             if (result) {
-                this.dialogService.success('Packaging Inspection PDF generated successfully', 'Success');
+                this.dialogService.success('Packaging Inspection PDF saved successfully', 'Success');
             }
         });
     }
