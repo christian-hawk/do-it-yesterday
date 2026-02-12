@@ -17,6 +17,10 @@ export interface ProductTestingRequirementsResponseDto {
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
     testRevision?: string;
+    isIdentity?: boolean;
+    isConfirmatory?: boolean;
+    isRelease?: boolean;
+    isFull?: boolean;
     testValidation?: string;
     testValidationApprovalDate?: Date;
     exemptionNotes?: string;
@@ -43,6 +47,10 @@ export interface CreateProductTestingRequirementsRequestDto {
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
     testRevision?: string;
+    isIdentity?: boolean;
+    isConfirmatory?: boolean;
+    isRelease?: boolean;
+    isFull?: boolean;
     testValidation?: string;
     testValidationApprovalDate?: Date;
     exemptionNotes?: string;
@@ -61,6 +69,10 @@ export interface UpdateProductTestingRequirementsRequestDto {
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
     testRevision?: string;
+    isIdentity?: boolean;
+    isConfirmatory?: boolean;
+    isRelease?: boolean;
+    isFull?: boolean;
     testValidation?: string;
     testValidationApprovalDate?: Date;
     exemptionNotes?: string;
@@ -135,6 +147,10 @@ export class ProductTestingRequirementsService extends ApiService {
                 testDescription?: string;
                 testSpecifications?: string;
                 testRevision?: string;
+                isIdentity?: boolean;
+                isConfirmatory?: boolean;
+                isRelease?: boolean;
+                isFull?: boolean;
             }>;
             deletes: string[];
             upgradeMajor: boolean;

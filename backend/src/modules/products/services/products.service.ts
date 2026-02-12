@@ -2310,6 +2310,10 @@ export class ProductService {
                 testDescription?: string;
                 testSpecifications?: string;
                 testRevision?: string;
+                isIdentity?: boolean;
+                isConfirmatory?: boolean;
+                isRelease?: boolean;
+                isFull?: boolean;
             }>;
             deletes: string[];
             upgradeMajor: boolean;
@@ -2371,6 +2375,10 @@ export class ProductService {
                 const testDescription = req?.testDescription ?? '';
                 const testSpecifications = req?.testSpecifications ?? '';
                 const testRevision = req?.testRevision ?? '';
+                const isIdentity = req?.isIdentity ?? false;
+                const isConfirmatory = req?.isConfirmatory ?? false;
+                const isRelease = req?.isRelease ?? false;
+                const isFull = req?.isFull ?? false;
 
                 if (req.id) {
                     const updateFields: any = {
@@ -2380,6 +2388,10 @@ export class ProductService {
                         test_description: testDescription,
                         test_specifications: testSpecifications,
                         test_revision: testRevision,
+                        is_identity: isIdentity,
+                        is_confirmatory: isConfirmatory,
+                        is_release: isRelease,
+                        is_full: isFull,
                     };
 
                     const setClauses = Object.keys(updateFields)
@@ -2407,9 +2419,21 @@ export class ProductService {
                 } else {
                     await manager.query(
                         `INSERT INTO product_testing_requirements
-                            (id, product_id, test_method, test_description, test_specifications, test_revision, status, is_required, uic_required, created_at, updated_at)
-                         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, 'Complete', true, false, NOW(), NOW())`,
-                        [productId, testMethod, testDescription, testSpecifications, testRevision],
+                            (id, product_id, test_method, test_description, test_specifications, test_revision,
+                             is_identity, is_confirmatory, is_release, is_full,
+                             status, is_required, uic_required, created_at, updated_at)
+                         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, 'Complete', true, false, NOW(), NOW())`,
+                        [
+                            productId,
+                            testMethod,
+                            testDescription,
+                            testSpecifications,
+                            testRevision,
+                            isIdentity,
+                            isConfirmatory,
+                            isRelease,
+                            isFull,
+                        ],
                     );
                 }
             }
@@ -4670,6 +4694,10 @@ export class ProductService {
                     ptr.test_description,
                     ptr.test_specifications,
                     ptr.test_revision,
+                    ptr.is_identity,
+                    ptr.is_confirmatory,
+                    ptr.is_release,
+                    ptr.is_full,
                     ptr.test_validation,
                     ptr.test_validation_approval_date,
                     ptr.extraction_confidence,

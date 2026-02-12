@@ -824,6 +824,10 @@ export class ProductController {
                             testDescription: { type: 'string' },
                             testSpecifications: { type: 'string' },
                             testRevision: { type: 'string' },
+                            isIdentity: { type: 'boolean' },
+                            isConfirmatory: { type: 'boolean' },
+                            isRelease: { type: 'boolean' },
+                            isFull: { type: 'boolean' },
                         },
                     },
                 },
@@ -845,6 +849,10 @@ export class ProductController {
                 testDescription?: string;
                 testSpecifications?: string;
                 testRevision?: string;
+                isIdentity?: boolean;
+                isConfirmatory?: boolean;
+                isRelease?: boolean;
+                isFull?: boolean;
             }>;
             deletes: string[];
             upgradeMajor: boolean;

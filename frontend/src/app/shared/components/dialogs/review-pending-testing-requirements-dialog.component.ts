@@ -8,6 +8,7 @@ import { ToastModule } from 'primeng/toast';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { TooltipModule } from 'primeng/tooltip';
+import { CheckboxModule } from 'primeng/checkbox';
 import {
     ProductTestingRequirementsService,
     ProductTestingRequirementsResponseDto,
@@ -25,13 +26,17 @@ interface EditableRequirement {
     testDescription: string;
     testSpecifications: string;
     testRevision: string;
+    isIdentity: boolean;
+    isConfirmatory: boolean;
+    isRelease: boolean;
+    isFull: boolean;
     original?: ProductTestingRequirementsResponseDto;
 }
 
 @Component({
     selector: 'qc-review-pending-testing-requirements-dialog',
     standalone: true,
-    imports: [CommonModule, FormsModule, ButtonModule, ToastModule, InputTextModule, TextareaModule, TooltipModule],
+    imports: [CommonModule, FormsModule, ButtonModule, ToastModule, InputTextModule, TextareaModule, TooltipModule, CheckboxModule],
     providers: [MessageService],
     template: `
         <div class="bg-white rounded-lg shadow-lg" style="min-width: 900px; max-width: 1100px;">
@@ -75,32 +80,105 @@ interface EditableRequirement {
 
                     <div *ngIf="requirements().length > 0" class="space-y-4">
                         <div class="overflow-x-auto" style="max-height: 450px; overflow-y: auto;">
-                            <table class="min-w-full divide-y divide-gray-200">
+                            <table class="min-w-[1400px] divide-y divide-gray-200 table-fixed">
                                 <thead class="bg-gray-50 sticky top-0 z-10">
                                     <tr>
+                                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 60px;">
+                                            #
+                                        </th>
                                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 200px;">
                                             Test Method
                                         </th>
-                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 250px;">
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 350px;">
                                             Parameter (Description)
                                         </th>
-                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 400px;">
                                             Specification
                                         </th>
                                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 140px;">
                                             Revision
+                                        </th>
+                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 100px;">
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span>Identity</span>
+                                                <div class="flex items-center gap-2 normal-case">
+                                                    <p-checkbox
+                                                        [binary]="true"
+                                                        [ngModel]="isAllChecked('isIdentity')"
+                                                        [indeterminate]="isSomeChecked('isIdentity')"
+                                                        (ngModelChange)="setAll('isIdentity', $event)"
+                                                        pTooltip="Check/uncheck Identity for all rows"
+                                                        tooltipPosition="top"
+                                                    />
+                                                    
+                                                </div>
+                                            </div>
+                                        </th>
+                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 120px;">
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span>Confirmatory</span>
+                                                <div class="flex items-center gap-2 normal-case">
+                                                    <p-checkbox
+                                                        [binary]="true"
+                                                        [ngModel]="isAllChecked('isConfirmatory')"
+                                                        [indeterminate]="isSomeChecked('isConfirmatory')"
+                                                        (ngModelChange)="setAll('isConfirmatory', $event)"
+                                                        pTooltip="Check/uncheck Confirmatory for all rows"
+                                                        tooltipPosition="top"
+                                                    />
+                                                   
+                                                </div>
+                                            </div>
+                                        </th>
+                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 100px;">
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span>Release</span>
+                                                <div class="flex items-center gap-2 normal-case">
+                                                    <p-checkbox
+                                                        [binary]="true"
+                                                        [ngModel]="isAllChecked('isRelease')"
+                                                        [indeterminate]="isSomeChecked('isRelease')"
+                                                        (ngModelChange)="setAll('isRelease', $event)"
+                                                        pTooltip="Check/uncheck Release for all rows"
+                                                        tooltipPosition="top"
+                                                    />
+                                                   
+                                                </div>
+                                            </div>
+                                        </th>
+                                        <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style="width: 90px;">
+                                            <div class="flex flex-col items-center gap-2">
+                                                <span>Full</span>
+                                                <div class="flex items-center gap-2 normal-case">
+                                                    <p-checkbox
+                                                        [binary]="true"
+                                                        [ngModel]="isAllChecked('isFull')"
+                                                        [indeterminate]="isSomeChecked('isFull')"
+                                                        (ngModelChange)="setAll('isFull', $event)"
+                                                        pTooltip="Check/uncheck Full for all rows"
+                                                        tooltipPosition="top"
+                                                    />
+                                                   
+                                                </div>
+                                            </div>
                                         </th>
                                         <th class="px-4 py-3"></th>
                                     </tr>
                                 </thead>
                                 <tbody class="bg-white divide-y divide-gray-200">
                                     <tr *ngFor="let req of requirements(); let i = index; trackBy: trackByLocalId" class="hover:bg-gray-50">
+                                        <td class="px-3 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                            {{ i + 1 }}
+                                        </td>
                                         <td class="px-4 py-3">
                                             <input
                                                 type="text"
                                                 pInputText
                                                 [(ngModel)]="req.testMethod"
                                                 class="w-full text-sm"
+                                                [pTooltip]="req.testMethod"
+                                                tooltipPosition="top"
+                                                style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                                                 placeholder="Test method..."
                                             />
                                         </td>
@@ -110,6 +188,9 @@ interface EditableRequirement {
                                                 pInputText
                                                 [(ngModel)]="req.testDescription"
                                                 class="w-full text-sm"
+                                                [pTooltip]="req.testDescription"
+                                                tooltipPosition="top"
+                                                style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                                                 placeholder="Description..."
                                             />
                                         </td>
@@ -119,6 +200,9 @@ interface EditableRequirement {
                                                 pInputText
                                                 [(ngModel)]="req.testSpecifications"
                                                 class="w-full text-sm"
+                                                [pTooltip]="req.testSpecifications"
+                                                tooltipPosition="top"
+                                                style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                                                 placeholder="Specification..."
                                             />
                                         </td>
@@ -128,8 +212,23 @@ interface EditableRequirement {
                                                 pInputText
                                                 [(ngModel)]="req.testRevision"
                                                 class="w-full text-sm"
+                                                [pTooltip]="req.testRevision"
+                                                tooltipPosition="top"
+                                                style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                                                 placeholder="Rev..."
                                             />
+                                        </td>
+                                        <td class="px-3 py-3 text-center">
+                                            <p-checkbox [(ngModel)]="req.isIdentity" [binary]="true" />
+                                        </td>
+                                        <td class="px-3 py-3 text-center">
+                                            <p-checkbox [(ngModel)]="req.isConfirmatory" [binary]="true" />
+                                        </td>
+                                        <td class="px-3 py-3 text-center">
+                                            <p-checkbox [(ngModel)]="req.isRelease" [binary]="true" />
+                                        </td>
+                                        <td class="px-3 py-3 text-center">
+                                            <p-checkbox [(ngModel)]="req.isFull" [binary]="true" />
                                         </td>
                                         <td class="px-4 py-3 text-right">
                                             <button
@@ -279,6 +378,35 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
     versionMajor = signal(1);
     versionMinor = signal(0);
 
+    private readonly flagKeys = ['isIdentity', 'isConfirmatory', 'isRelease', 'isFull'] as const;
+    private isFlagKey(value: string): value is (typeof this.flagKeys)[number] {
+        return (this.flagKeys as readonly string[]).includes(value);
+    }
+
+    isAllChecked(flag: string): boolean {
+        if (!this.isFlagKey(flag)) {
+            return false;
+        }
+        const rows = this.requirements();
+        return rows.length > 0 && rows.every((r) => (r as any)[flag] === true);
+    }
+
+    isSomeChecked(flag: string): boolean {
+        if (!this.isFlagKey(flag)) {
+            return false;
+        }
+        const rows = this.requirements();
+        const anyChecked = rows.some((r) => (r as any)[flag] === true);
+        return anyChecked && !this.isAllChecked(flag);
+    }
+
+    setAll(flag: string, value: boolean): void {
+        if (!this.isFlagKey(flag)) {
+            return;
+        }
+        this.requirements.set(this.requirements().map((r) => ({ ...r, [flag]: value } as any)));
+    }
+
     ngOnInit(): void {
         this.loadData();
     }
@@ -304,6 +432,10 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
                         testDescription: r.testDescription || '',
                         testSpecifications: r.testSpecifications || '',
                         testRevision: (r as any).testRevision || '',
+                        isIdentity: (r as any).isIdentity ?? false,
+                        isConfirmatory: (r as any).isConfirmatory ?? false,
+                        isRelease: (r as any).isRelease ?? false,
+                        isFull: (r as any).isFull ?? false,
                         original: r,
                     })),
                 );
@@ -345,6 +477,10 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
             testDescription: '',
             testSpecifications: '',
             testRevision: '',
+            isIdentity: false,
+            isConfirmatory: false,
+            isRelease: false,
+            isFull: false,
         };
         this.requirements.set([...this.requirements(), row]);
     }
@@ -385,6 +521,10 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
             testDescription: r.testDescription,
             testSpecifications: r.testSpecifications,
             testRevision: r.testRevision,
+            isIdentity: r.isIdentity,
+            isConfirmatory: r.isConfirmatory,
+            isRelease: r.isRelease,
+            isFull: r.isFull,
         }));
 
         if (upserts.length === 0 && this.deletes().length === 0) {

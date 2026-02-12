@@ -47,6 +47,22 @@ export class ProductTestingRequirementsEntity {
     @Column({ type: 'text', nullable: true, name: 'test_revision' })
     testRevision?: string;
 
+    @ApiProperty({ example: false, description: 'Is identity testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_identity' })
+    isIdentity: boolean;
+
+    @ApiProperty({ example: false, description: 'Is confirmatory testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_confirmatory' })
+    isConfirmatory: boolean;
+
+    @ApiProperty({ example: false, description: 'Is release testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_release' })
+    isRelease: boolean;
+
+    @ApiProperty({ example: false, description: 'Is full testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_full' })
+    isFull: boolean;
+
     @ApiProperty({ example: 'Validated', description: 'Test method validation status', required: false })
     @Column({ type: 'text', nullable: true, name: 'test_validation' })
     testValidation?: string;
