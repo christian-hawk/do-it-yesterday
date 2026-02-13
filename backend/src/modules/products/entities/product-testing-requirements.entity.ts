@@ -28,7 +28,7 @@ export class ProductTestingRequirementsEntity {
     product: ProductEntity;
 
     @ApiProperty({ example: 'WSM#4', description: 'Test method identifier/name' })
-    @Column({ type: 'varchar', length: 100, name: 'test_method' })
+    @Column({ type: 'varchar', length: 256, name: 'test_method' })
     testMethod: string;
 
     @ApiProperty({ example: 'Appearance', description: 'Test method description', required: false })

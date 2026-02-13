@@ -2194,11 +2194,12 @@ export class ProductService {
                              WHERE product_id = $1
                                AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
                                AND (LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, ''))))
-                               AND extracted_from_document_id = $4
+                               AND (LOWER(TRIM(COALESCE(test_specifications, ''))) = LOWER(TRIM(COALESCE($4, ''))))
+                               AND extracted_from_document_id = $5
                                AND status = 'Pending'
                                AND deleted_at IS NULL
                              LIMIT 1`,
-                            [doc.productId, testMethod, testDescription, documentId],
+                            [doc.productId, testMethod, testDescription, testSpecification, documentId],
                         );
 
                         if (existingPendingFromSameDoc && existingPendingFromSameDoc.length > 0) {
@@ -2225,10 +2226,11 @@ export class ProductService {
                                  WHERE product_id = $1
                                    AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
                                    AND (LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, ''))))
+                                   AND (LOWER(TRIM(COALESCE(test_specifications, ''))) = LOWER(TRIM(COALESCE($4, ''))))
                                    AND status = 'Complete'
                                    AND deleted_at IS NULL
                                  LIMIT 1`,
-                                [doc.productId, testMethod, testDescription],
+                                [doc.productId, testMethod, testDescription, testSpecification],
                             );
 
                             const matchedCompleteId = matchingCompleteRow?.[0]?.id || null;
