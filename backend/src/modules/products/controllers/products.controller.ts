@@ -802,6 +802,9 @@ export class ProductController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiResponse({ status: 200, description: 'Pending count retrieved successfully' })
     async getPendingTestingRequirementsCount(@Param('id', ParseUUIDPipe) id: string): Promise<{ count: number }> {
+        // Verify product exists and user has access
+        await this.productService.findOne(id);
+
         const count = await this.productTestingRequirementsService.countByProductIdAndStatus(id, 'Pending');
         return { count };
     }
