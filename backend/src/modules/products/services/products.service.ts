@@ -2572,16 +2572,28 @@ export class ProductService {
                 const normalizedTestSpecifications = this.normalizeTestString(testSpecifications);
                 const normalizedTestRevision = this.normalizeTestString(testRevision);
 
+                // SQL normalization logic mirrors the normalizeTestString TypeScript function to ensure consistent matching:
+                // 1. LOWER() - convert to lowercase
+                // 2. TRIM() - remove leading/trailing whitespace
+                // 3. REPLACE(..., ',', '') - remove commas
+                // 4. REPLACE(..., ';', '') - remove semicolons
+                // 5. REPLACE(..., ':', '') - remove colons
+                // 6. REPLACE(..., '.', '') - remove periods
+                // 7. REPLACE(..., '≥', '') - remove greater-than-or-equal symbol
+                // 8. REPLACE(..., '≤', '') - remove less-than-or-equal symbol
+                // 9. REPLACE(..., '±', '') - remove plus-minus symbol
+                // 10. REPLACE(..., 'µ', 'm') - replace micro symbol with 'm'
+                // 11. REGEXP_REPLACE(..., '\\s+', ' ', 'g') - normalize multiple spaces to single space
                 const matchingCompleteRows = await manager.query(
                     `SELECT id
                      FROM product_testing_requirements
                      WHERE product_id = $1
                        AND status = 'Complete'
                        AND deleted_at IS NULL
-                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $2
-                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $3
-                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_specifications, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $4
-                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_revision, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $5
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(test_method)), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $2
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $3
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(COALESCE(test_specifications, ''))), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $4
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(COALESCE(test_revision, ''))), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $5
                      LIMIT 1`,
                     [productId, normalizedTestMethod, normalizedTestDescription, normalizedTestSpecifications, normalizedTestRevision],
                 );
