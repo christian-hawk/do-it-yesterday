@@ -10,9 +10,22 @@
         "strictBindCallApply": false,
         "noFallthroughCasesInSwitch": false,
         "paths": {
-            "@qc/*": ["./src/*"],
-            "@qc/shared": ["../libs/shared/dist/backend"],
-            "@qc/shared/*": ["../libs/shared/dist/backend/*"]
-        }
+            "@qc/*": [
+                "./src/*"
+            ],
+            "@qc/shared": [
+                "../libs/shared/dist/backend"
+            ],
+            "@qc/shared/*": [
+                "../libs/shared/dist/backend/*"
+            ]
+        },
+        "types": [
+            "node",
+            "jest",
+            "express",
+            "multer",
+            "supertest"
+        ]
     }
 }

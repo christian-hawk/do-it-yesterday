@@ -55,7 +55,7 @@
                     },
                     "test_method": {
                         "type": "string",
-                        "description": "The test method reference code (WSM #4, PF001_06_01), usually found under finidhed product, Analytical Procedure,",
+                        "description": "The test method reference code (WSM #4, PF001_06_01), usually found under finished product, Analytical Procedure,",
                         "aliases": [
                             "Finished Product",
                             "Analytical Procedure"
