@@ -95,6 +95,13 @@ export class ProductService extends ApiService {
         return this.http.delete<void>(url);
     }
 
+    getLatestFPSDocument(productId: string): Observable<any> {
+        const url = `${this.apiUrl}/products/${productId}/finished-product-specification-document`;
+        return this.http.get<any>(url).pipe(
+            map((response) => response?.data || response || null)
+        );
+    }
+
     // Cache for individual products
     private productsCache = new Map<string, Observable<Product>>();
 

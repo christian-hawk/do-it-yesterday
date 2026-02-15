@@ -68,6 +68,15 @@ export class FinishedProductSpecificationDocumentEntity {
     @Column({ type: 'jsonb', nullable: true, name: 'ml_extraction_context' })
     mlExtractionContext: any | null;
 
+    @Column({ type: 'text', nullable: true, name: 'document_title' })
+    documentTitle: string | null;
+
+    @Column({ type: 'text', nullable: true, name: 'document_version' })
+    documentVersion: string | null;
+
+    @Column({ type: 'text', nullable: true, name: 'document_number' })
+    documentNumber: string | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 

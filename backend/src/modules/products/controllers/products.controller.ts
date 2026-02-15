@@ -385,6 +385,26 @@ export class ProductController {
         return await this.mlJobStatusService.getInProcessDocuments('FINISHED_PRODUCT_SPECIFICATION');
     }
 
+    @Get(':productId/finished-product-specification-document')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get the latest Finished Product Specification document for a product' })
+    @ApiParam({ name: 'productId', description: 'Product ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Latest FPS document metadata' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Product or document not found' })
+    async getLatestFPSDocumentForProduct(
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<any> {
+        const product = await this.productService.findOne(productId);
+        if (!product) {
+            throw new NotFoundException('Product not found');
+        }
+
+        const document = await this.productService.getLatestFinishedProductSpecificationByProductId(productId);
+        return document;
+    }
+
     @Post('finished-product-specifications/documents/:documentId/sync-status')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Manually sync ML job status for a Finished Product Specification document' })
@@ -837,6 +857,14 @@ export class ProductController {
                 deletes: { type: 'array', items: { type: 'string', format: 'uuid' } },
                 upgradeMajor: { type: 'boolean' },
                 comment: { type: 'string' },
+                fpsDocumentMetadata: {
+                    type: 'object',
+                    properties: {
+                        documentTitle: { type: 'string' },
+                        documentVersion: { type: 'string' },
+                        documentNumber: { type: 'string' },
+                    },
+                },
             },
             required: ['upserts', 'deletes', 'upgradeMajor', 'comment'],
         },
@@ -860,6 +888,11 @@ export class ProductController {
             deletes: string[];
             upgradeMajor: boolean;
             comment: string;
+            fpsDocumentMetadata?: {
+                documentTitle?: string;
+                documentVersion?: string;
+                documentNumber?: string;
+            };
         },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {

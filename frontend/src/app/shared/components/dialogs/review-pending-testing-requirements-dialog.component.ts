@@ -9,14 +9,31 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { TooltipModule } from 'primeng/tooltip';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import {
     ProductTestingRequirementsService,
     ProductTestingRequirementsResponseDto,
 } from '@/app/core/services/product-testing-requirements.service';
 import { ProductService } from '@/app/core/services/product.service';
+import {
+    ProductVersionUpgradeDialogComponent,
+    ProductVersionUpgradeDialogData,
+    ProductVersionUpgradeDialogResult,
+} from '@/app/features/mpd/components/product-version-upgrade-dialog.component';
 
 interface ReviewDialogData {
     productId: string;
+}
+
+interface FPSDocumentMetadata {
+    id: string;
+    filename: string;
+    documentTitle?: string | null;
+    documentVersion?: string | null;
+    documentNumber?: string | null;
+    uploadedAt?: string;
+    parseStatus?: string;
+    mlJobStatus?: string;
 }
 
 interface EditableRequirement {
@@ -46,7 +63,7 @@ interface EditableRequirement {
     selector: 'qc-review-pending-testing-requirements-dialog',
     standalone: true,
     imports: [CommonModule, FormsModule, ButtonModule, ToastModule, InputTextModule, TextareaModule, TooltipModule, CheckboxModule],
-    providers: [MessageService],
+    providers: [MessageService, DialogService],
     template: `
         <div class="bg-white rounded-lg shadow-lg" style="min-width: 900px; max-width: 1100px;">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
@@ -67,8 +84,83 @@ interface EditableRequirement {
                     <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
                 </div>
 
-                <!-- Step 1: Edit requirements -->
-                <div *ngIf="!loading() && step() === 1">
+                <!-- Edit requirements -->
+                <div *ngIf="!loading()">
+                    <!-- FPS Document Metadata Section (at top) -->
+                    <div *ngIf="fpsDocument()" class="mb-4 border border-purple-200 rounded-lg p-4 bg-gradient-to-r from-purple-50 to-pink-50">
+                        <div class="flex items-start gap-2 mb-3">
+                            <span class="material-symbols-outlined text-purple-600 text-xl">description</span>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h3 class="text-sm font-semibold text-gray-900">FPS Document Information</h3>
+                                    <span class="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded font-semibold">FPS</span>
+                                </div>
+                                <p class="text-xs text-gray-600">{{ fpsDocument()?.filename }}</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                    Document Title <span class="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    pInputText
+                                    [(ngModel)]="documentTitle"
+                                    class="w-full text-sm"
+                                    [class.border-red-500]="showDocumentMetadataError() && !documentTitle?.trim()"
+                                    placeholder="Enter document title..."
+                                />
+                                <p *ngIf="!fpsDocument()?.documentTitle" class="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-xs">warning</span>
+                                    Not extracted - please enter manually
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                    Document Version <span class="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    pInputText
+                                    [(ngModel)]="documentVersion"
+                                    class="w-full text-sm"
+                                    [class.border-red-500]="showDocumentMetadataError() && !documentVersion?.trim()"
+                                    placeholder="e.g., Rev 1.0"
+                                />
+                                <p *ngIf="!fpsDocument()?.documentVersion" class="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-xs">warning</span>
+                                    Not extracted
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">
+                                    Document Number <span class="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    pInputText
+                                    [(ngModel)]="documentNumber"
+                                    class="w-full text-sm"
+                                    [class.border-red-500]="showDocumentMetadataError() && !documentNumber?.trim()"
+                                    placeholder="e.g., FPS-12345"
+                                />
+                                <p *ngIf="!fpsDocument()?.documentNumber" class="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-xs">warning</span>
+                                    Not extracted
+                                </p>
+                            </div>
+                        </div>
+
+                        <div *ngIf="showDocumentMetadataError() && (!documentTitle?.trim() || !documentVersion?.trim() || !documentNumber?.trim())" class="mt-3 text-red-500 text-sm flex items-center gap-1">
+                            <span class="material-symbols-outlined text-sm">error</span>
+                            <span>All document metadata fields are required</span>
+                        </div>
+                    </div>
+
                     <!-- Info banner for highlighting explanation -->
                     <div
                         *ngIf="hasMatchedRequirements()"
@@ -304,84 +396,10 @@ interface EditableRequirement {
                     </div>
                 </div>
 
-                <!-- Step 2: Version upgrade -->
-                <div *ngIf="step() === 2" class="space-y-6">
-                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                        <div class="flex items-start gap-2">
-                            <span class="material-symbols-outlined text-blue-600 text-sm mt-0.5">info</span>
-                            <div class="text-sm text-blue-900">
-                                <p class="font-medium mb-1">Confirm version upgrade</p>
-                                <p class="text-blue-800">
-                                    Product: <span class="font-medium">{{ productName() || 'Loading...' }}</span>
-                                    <span class="ml-2">
-                                        Current Version:
-                                        <span class="font-mono bg-blue-100 px-2 py-0.5 rounded">v{{ versionMajor() }}.{{ versionMinor() }}</span>
-                                    </span>
-                                </p>
-                                <p class="text-blue-700 mt-1">
-                                    Approving {{ requirements().length }} testing requirement{{ requirements().length !== 1 ? 's' : '' }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Comment <span class="text-red-500">*</span></label>
-                        <textarea
-                            [(ngModel)]="versionComment"
-                            rows="3"
-                            class="w-full border rounded-lg p-3 text-sm"
-                            [class.border-red-500]="showCommentError()"
-                            [class.border-gray-300]="!showCommentError()"
-                            placeholder="Add a comment describing what changed in this version..."
-                        ></textarea>
-                        <div *ngIf="showCommentError()" class="text-red-500 text-sm mt-1 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-sm">error</span>
-                            <span>Comment is required</span>
-                        </div>
-                    </div>
-
-                    <div>
-                        <p class="text-sm font-medium text-gray-700 mb-3">Select upgrade type:</p>
-                        <div class="grid grid-cols-2 gap-4">
-                            <button
-                                type="button"
-                                (click)="selectUpgrade(true)"
-                                class="border-2 rounded-lg bg-white hover:border-lime-500 hover:bg-lime-50 transition-all"
-                                [ngClass]="{
-                                    'border-lime-500': upgradeMajor() === true,
-                                    'border-gray-200': upgradeMajor() !== true
-                                }"
-                            >
-                                <div class="p-6 text-center">
-                                    <div class="text-lg font-semibold text-gray-900 mb-1">Major Update</div>
-                                    <div class="text-sm text-gray-600">Increment major version and reset minor to 0</div>
-                                </div>
-                            </button>
-
-                            <button
-                                type="button"
-                                (click)="selectUpgrade(false)"
-                                class="border-2 rounded-lg bg-white hover:border-blue-500 hover:bg-blue-50 transition-all"
-                                [ngClass]="{
-                                    'border-blue-500': upgradeMajor() === false,
-                                    'border-gray-200': upgradeMajor() !== false
-                                }"
-                            >
-                                <div class="p-6 text-center">
-                                    <div class="text-lg font-semibold text-gray-900 mb-1">Minor Update</div>
-                                    <div class="text-sm text-gray-600">Increment minor version</div>
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Actions -->
                 <div class="flex justify-between items-center gap-2 mt-6" *ngIf="!loading()">
                     <!-- Left side: Reject button -->
                     <p-button
-                        *ngIf="step() === 1"
                         label="Reject All"
                         icon="pi pi-times"
                         severity="danger"
@@ -393,33 +411,15 @@ interface EditableRequirement {
 
                     <!-- Right side: existing buttons -->
                     <div class="flex gap-2 ml-auto">
-                        <p-button
-                            *ngIf="step() === 2"
-                            label="Back"
-                            variant="outlined"
-                            severity="secondary"
-                            [disabled]="saving()"
-                            (onClick)="goBack()"
-                        />
                         <p-button label="Cancel" variant="outlined" severity="secondary" (onClick)="onCancel()" />
 
                         <p-button
-                            *ngIf="step() === 1"
-                            label="Save Changes"
-                            icon="pi pi-arrow-right"
-                            severity="success"
-                            [disabled]="requirements().length === 0 && deletes().length === 0"
-                            (onClick)="goToVersionStep()"
-                        />
-
-                        <p-button
-                            *ngIf="step() === 2"
                             label="Approve & Upgrade Version"
                             icon="pi pi-check"
                             severity="success"
-                            [disabled]="upgradeMajor() === null || !versionComment?.trim() || saving()"
+                            [disabled]="requirements().length === 0 && deletes().length === 0 || saving()"
                             [loading]="saving()"
-                            (onClick)="submitReview()"
+                            (onClick)="openVersionUpgradeDialog()"
                         />
                     </div>
                 </div>
@@ -435,20 +435,24 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private productService = inject(ProductService);
     private messageService = inject(MessageService);
+    private dialogService = inject(DialogService);
 
     loading = signal(true);
     saving = signal(false);
     rejecting = signal(false);
-    step = signal<1 | 2>(1);
     requirements = signal<EditableRequirement[]>([]);
     deletes = signal<string[]>([]);
-    upgradeMajor = signal<boolean | null>(null);
-    versionComment = '';
-    showCommentError = signal(false);
 
     productName = signal('');
     versionMajor = signal(1);
     versionMinor = signal(0);
+    fpsDocument = signal<FPSDocumentMetadata | null>(null);
+
+    // Editable document metadata (for manual entry if not extracted)
+    documentTitle = '';
+    documentVersion = '';
+    documentNumber = '';
+    showDocumentMetadataError = signal(false);
 
     private readonly flagKeys = ['isRelease', 'isFull', 'isConfirmatory', 'isIdentity'] as const;
     private isFlagKey(value: string): value is (typeof this.flagKeys)[number] {
@@ -491,6 +495,23 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
                 this.productName.set(p?.productName || '');
                 this.versionMajor.set(p?.versionMajor ?? 1);
                 this.versionMinor.set(p?.versionMinor ?? 0);
+            },
+        });
+
+        // Load latest FPS document metadata
+        this.productService.getLatestFPSDocument(this.data.productId).subscribe({
+            next: (doc: FPSDocumentMetadata | null) => {
+                if (doc) {
+                    this.fpsDocument.set(doc);
+                    // Pre-populate editable fields with extracted values
+                    this.documentTitle = doc.documentTitle || '';
+                    this.documentVersion = doc.documentVersion || '';
+                    this.documentNumber = doc.documentNumber || '';
+                }
+            },
+            error: (err: any) => {
+                console.error('Error loading FPS document:', err);
+                // Continue even if FPS document is not found
             },
         });
 
@@ -564,19 +585,56 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
         return this.requirements().some((r) => r.matchedCompleteRequirementId);
     }
 
-    goToVersionStep(): void {
-        this.upgradeMajor.set(null);
-        this.versionComment = '';
-        this.showCommentError.set(false);
-        this.step.set(2);
-    }
+    openVersionUpgradeDialog(): void {
+        // Validate FPS document metadata if FPS document exists
+        if (this.fpsDocument()) {
+            const hasTitle = this.documentTitle?.trim();
+            const hasVersion = this.documentVersion?.trim();
+            const hasNumber = this.documentNumber?.trim();
 
-    goBack(): void {
-        this.step.set(1);
-    }
+            if (!hasTitle || !hasVersion || !hasNumber) {
+                this.showDocumentMetadataError.set(true);
+                this.messageService.add({
+                    severity: 'warn',
+                    summary: 'Missing Document Metadata',
+                    detail: 'Please provide all FPS document metadata fields (title, version, and number) before proceeding.',
+                    life: 5000,
+                });
+                return;
+            }
+        }
+        this.showDocumentMetadataError.set(false);
 
-    selectUpgrade(isMajor: boolean): void {
-        this.upgradeMajor.set(isMajor);
+        // Basic validation: test method is required for any upsert row
+        const invalidRow = this.requirements().find((r) => (r.testMethod ?? '').trim().length === 0);
+        if (invalidRow) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Validation error',
+                detail: 'Test method is required for all rows.',
+                life: 5000,
+            });
+            return;
+        }
+
+        const dialogRef = this.dialogService.open(ProductVersionUpgradeDialogComponent, {
+            data: {
+                productName: this.productName(),
+                currentVersion: `${this.versionMajor()}.${this.versionMinor()}`,
+                versionMajor: this.versionMajor(),
+                versionMinor: this.versionMinor(),
+            } as ProductVersionUpgradeDialogData,
+            header: 'Confirm Version Upgrade',
+            width: '700px',
+            modal: true,
+            dismissableMask: false,
+        });
+
+        dialogRef.onClose.subscribe((result: ProductVersionUpgradeDialogResult) => {
+            if (result && !result.cancelled && result.upgradeMajor !== undefined && result.comment) {
+                this.submitReview(result.upgradeMajor, result.comment);
+            }
+        });
     }
 
     addRow(): void {
@@ -613,15 +671,7 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
 
     trackByLocalId = (_: number, item: EditableRequirement) => item.localId;
 
-    submitReview(): void {
-        if (this.upgradeMajor() === null) {
-            return;
-        }
-        if (!this.versionComment?.trim()) {
-            this.showCommentError.set(true);
-            return;
-        }
-        this.showCommentError.set(false);
+    submitReview(upgradeMajor: boolean, versionComment: string): void {
         this.saving.set(true);
 
         const upserts = this.requirements().map((r) => ({
@@ -636,37 +686,24 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
             isFull: r.isFull,
         }));
 
-        if (upserts.length === 0 && this.deletes().length === 0) {
-            this.messageService.add({
-                severity: 'warn',
-                summary: 'Nothing to save',
-                detail: 'Add, edit, or delete at least one row before submitting.',
-                life: 4000,
-            });
-            this.saving.set(false);
-            return;
-        }
+        const reviewPayload: any = {
+            upserts,
+            deletes: this.deletes(),
+            upgradeMajor: upgradeMajor,
+            comment: versionComment.trim(),
+        };
 
-        // Basic validation: test method is required for any upsert row
-        const invalidRow = upserts.find((r) => (r.testMethod ?? '').trim().length === 0);
-        if (invalidRow) {
-            this.messageService.add({
-                severity: 'warn',
-                summary: 'Validation error',
-                detail: 'Test method is required for all rows.',
-                life: 5000,
-            });
-            this.saving.set(false);
-            return;
+        // Include FPS document metadata if FPS document exists
+        if (this.fpsDocument()) {
+            reviewPayload.fpsDocumentMetadata = {
+                documentTitle: this.documentTitle.trim(),
+                documentVersion: this.documentVersion.trim(),
+                documentNumber: this.documentNumber.trim(),
+            };
         }
 
         this.testingRequirementsService
-            .reviewPending(this.data.productId, {
-                upserts,
-                deletes: this.deletes(),
-                upgradeMajor: this.upgradeMajor()!,
-                comment: this.versionComment.trim(),
-            })
+            .reviewPending(this.data.productId, reviewPayload)
             .subscribe({
                 next: () => {
                     this.messageService.add({

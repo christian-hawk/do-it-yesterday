@@ -2078,6 +2078,29 @@ export class ProductService {
         return await this.finishedProductSpecificationDocumentsRepository.findOne({ where: { id: documentId } as any });
     }
 
+    async getLatestFinishedProductSpecificationByProductId(productId: string): Promise<any> {
+        const documents = await this.finishedProductSpecificationDocumentsRepository.find({
+            where: { productId } as any,
+            order: { uploadedAt: 'DESC' } as any,
+        });
+
+        if (!documents || documents.length === 0) {
+            return null;
+        }
+
+        const latestDoc = documents[0];
+        return {
+            id: latestDoc.id,
+            filename: latestDoc.filename,
+            documentTitle: latestDoc.documentTitle,
+            documentVersion: latestDoc.documentVersion,
+            documentNumber: latestDoc.documentNumber,
+            uploadedAt: latestDoc.uploadedAt,
+            parseStatus: latestDoc.parseStatus,
+            mlJobStatus: latestDoc.mlJobStatus,
+        };
+    }
+
     async handleFinishedProductSpecificationMLCallback(documentId: string, payload: any): Promise<any> {
         this.logger.log(
             `Received ML callback for Finished Product Specification document ${documentId}: ${JSON.stringify(payload)}`,
@@ -2160,6 +2183,16 @@ export class ProductService {
                 }
 
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+
+                // Extract document metadata from the response
+                const metadata = extractedData?.metadata || {};
+                const documentTitle = metadata?.document_title || null;
+                const documentVersion = metadata?.document_version || null;
+                const documentNumber = metadata?.document_number || null;
+
+                this.logger.log(
+                    `Extracted FPS document metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
+                );
 
                 // Extract raw test specifications from LLM response (new schema format)
                 const testSpecifications = extractedData?.test_specifications || extractedData?.extracted_specifications || [];
@@ -2274,6 +2307,9 @@ export class ProductService {
                         mlJobStatus: 'COMPLETED',
                         mlProcessingCompletedAt: new Date(),
                         mlValidationStatus: payload.validationResult?.validation_status || null,
+                        documentTitle,
+                        documentVersion,
+                        documentNumber,
                     } as any,
                 );
 
@@ -2345,6 +2381,11 @@ export class ProductService {
             deletes: string[];
             upgradeMajor: boolean;
             comment: string;
+            fpsDocumentMetadata?: {
+                documentTitle?: string;
+                documentVersion?: string;
+                documentNumber?: string;
+            };
         },
         userId: string,
     ): Promise<any> {
@@ -2588,6 +2629,42 @@ export class ProductService {
                 }
             }
 
+            // Update FPS document metadata if provided
+            if (payload.fpsDocumentMetadata) {
+                const { documentTitle, documentVersion, documentNumber } = payload.fpsDocumentMetadata;
+
+                if (documentTitle || documentVersion || documentNumber) {
+                    // Find the latest FPS document for this product
+                    const latestFpsDoc = await manager.query(
+                        `SELECT id FROM finished_product_specification_documents
+                         WHERE product_id = $1
+                         AND deleted_at IS NULL
+                         ORDER BY uploaded_at DESC
+                         LIMIT 1`,
+                        [productId],
+                    );
+
+                    if (latestFpsDoc && latestFpsDoc.length > 0) {
+                        const fpsDocId = latestFpsDoc[0].id;
+
+                        // Update the FPS document with the metadata
+                        await manager.query(
+                            `UPDATE finished_product_specification_documents
+                             SET document_title = COALESCE($1, document_title),
+                                 document_version = COALESCE($2, document_version),
+                                 document_number = COALESCE($3, document_number),
+                                 updated_at = NOW()
+                             WHERE id = $4`,
+                            [documentTitle, documentVersion, documentNumber, fpsDocId],
+                        );
+
+                        this.logger.log(
+                            `Updated FPS document ${fpsDocId} metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
+                        );
+                    }
+                }
+            }
+
             // Upgrade version
             const currentRows = await manager.query(
                 `SELECT version_major, version_minor FROM products WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
@@ -2614,6 +2691,21 @@ export class ProductService {
             const versionMajor = versionRows?.[0]?.version_major ?? 1;
             const versionMinor = versionRows?.[0]?.version_minor ?? 0;
 
+            // Get the ml_job_id from the latest FPS document (if exists) to track document metadata in version history
+            let mlJobId: string | undefined = undefined;
+            const latestFpsDocForTracking = await manager.query(
+                `SELECT ml_job_id FROM finished_product_specification_documents
+                 WHERE product_id = $1
+                 AND deleted_at IS NULL
+                 AND ml_job_id IS NOT NULL
+                 ORDER BY uploaded_at DESC
+                 LIMIT 1`,
+                [productId],
+            );
+            if (latestFpsDocForTracking && latestFpsDocForTracking.length > 0) {
+                mlJobId = latestFpsDocForTracking[0].ml_job_id;
+            }
+
             await this.trackProductVersionChanges(
                 productId,
                 versionMajor,
@@ -2621,7 +2713,7 @@ export class ProductService {
                 manager,
                 oldProductData,
                 userId,
-                undefined,
+                mlJobId,
                 effectiveComment,
             );
         });
@@ -4605,19 +4697,19 @@ export class ProductService {
 
     private async fetchDocumentByMlJobId(mlJobId: string, manager: any): Promise<any> {
         const documents = await manager.query(
-            `SELECT filename, storage_uri, created_at
+            `SELECT filename, storage_uri, created_at, document_title, document_version, document_number, document_type
              FROM (
-                 SELECT filename, storage_uri, created_at
+                 SELECT filename, storage_uri, created_at, NULL as document_title, NULL as document_version, NULL as document_number, 'MPD' as document_type
                  FROM mpd_documents
                  WHERE ml_job_id = $1
                    AND deleted_at IS NULL
                  UNION ALL
-                 SELECT filename, storage_uri, created_at
+                 SELECT filename, storage_uri, created_at, NULL as document_title, NULL as document_version, NULL as document_number, 'CARRIER' as document_type
                  FROM approved_carrier_documents
                  WHERE ml_job_id = $1
                    AND deleted_at IS NULL
                  UNION ALL
-                 SELECT filename, storage_uri, created_at
+                 SELECT filename, storage_uri, created_at, document_title, document_version, document_number, 'FPS' as document_type
                  FROM finished_product_specification_documents
                  WHERE ml_job_id = $1
                    AND deleted_at IS NULL
@@ -4631,6 +4723,10 @@ export class ProductService {
             return {
                 filename: documents[0].filename,
                 storageUri: documents[0].storage_uri,
+                documentTitle: documents[0].document_title,
+                documentVersion: documents[0].document_version,
+                documentNumber: documents[0].document_number,
+                documentType: documents[0].document_type,
             };
         }
 

@@ -20,6 +20,18 @@
                 "din_number": {
                     "type": "string",
                     "description": "The specific din identifier."
+                },
+                "document_title": {
+                    "type": "string",
+                    "description": "The title of the Finished Product Specification document."
+                },
+                "document_version": {
+                    "type": "string",
+                    "description": "The version or revision number of the document (e.g., 'Rev 1.0', 'Version 2.3')."
+                },
+                "document_number": {
+                    "type": "string",
+                    "description": "The unique document number or identifier."
                 }
             },
             "required": [

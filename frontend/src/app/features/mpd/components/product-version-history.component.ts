@@ -109,13 +109,35 @@ interface VersionChange {
 
                         <!-- Document Upload Section -->
                         <div *ngIf="!loadingChanges() && getDocumentUpload(version.id)" class="document-upload-section">
-                            <div class="document-upload-card">
-                                <div class="flex items-center gap-3">
+                            <div class="document-upload-card" [class.fps-document]="getDocumentType(version.id) === 'FPS'">
+                                <div class="flex items-start gap-3">
                                     <span class="material-symbols-outlined text-2xl text-blue-600">description</span>
                                     <div class="flex-1">
-                                        <div class="text-sm font-medium text-gray-700 mb-1">Document uploaded:</div>
-                                        <a 
-                                            [href]="getDocumentDownloadUrl(version.id)" 
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <div class="text-sm font-medium text-gray-700">Document uploaded:</div>
+                                            <span *ngIf="getDocumentType(version.id) === 'FPS'" class="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded font-semibold">
+                                                FPS
+                                            </span>
+                                            <span *ngIf="getDocumentType(version.id) === 'MPD'" class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-semibold">
+                                                MPD
+                                            </span>
+                                        </div>
+
+                                        <!-- FPS Document Metadata -->
+                                        <div *ngIf="getDocumentType(version.id) === 'FPS' && (getFPSDocumentTitle(version.id) || getFPSDocumentVersion(version.id) || getFPSDocumentNumber(version.id))" class="mb-3 space-y-1">
+                                            <div *ngIf="getFPSDocumentTitle(version.id)" class="text-xs text-white/90">
+                                                <span class="font-semibold">Title:</span> {{ getFPSDocumentTitle(version.id) }}
+                                            </div>
+                                            <div *ngIf="getFPSDocumentVersion(version.id)" class="text-xs text-white/90">
+                                                <span class="font-semibold">Version:</span> {{ getFPSDocumentVersion(version.id) }}
+                                            </div>
+                                            <div *ngIf="getFPSDocumentNumber(version.id)" class="text-xs text-white/90">
+                                                <span class="font-semibold">Number:</span> {{ getFPSDocumentNumber(version.id) }}
+                                            </div>
+                                        </div>
+
+                                        <a
+                                            [href]="getDocumentDownloadUrl(version.id)"
                                             target="_blank"
                                             class="document-link"
                                         >
@@ -334,6 +356,11 @@ interface VersionChange {
                 box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
             }
 
+            .document-upload-card.fps-document {
+                background: linear-gradient(135deg, #9333ea 0%, #c026d3 100%);
+                box-shadow: 0 4px 12px rgba(147, 51, 234, 0.3);
+            }
+
             .document-link {
                 display: inline-flex;
                 align-items: center;
@@ -490,10 +517,53 @@ export class ProductVersionHistoryComponent implements OnInit {
     }
 
     /**
+     * Get document type (FPS, MPD, CARRIER)
+     */
+    getDocumentType(versionId: string): string | null {
+        const changes = this.getVersionChanges(versionId);
+        const documentTypeChange = changes.find(c => c.fieldName === 'document_type');
+        return documentTypeChange?.newValue || null;
+    }
+
+    /**
+     * Get FPS document title
+     */
+    getFPSDocumentTitle(versionId: string): string | null {
+        const changes = this.getVersionChanges(versionId);
+        const titleChange = changes.find(c => c.fieldName === 'fps_document_title');
+        return titleChange?.newValue || null;
+    }
+
+    /**
+     * Get FPS document version
+     */
+    getFPSDocumentVersion(versionId: string): string | null {
+        const changes = this.getVersionChanges(versionId);
+        const versionChange = changes.find(c => c.fieldName === 'fps_document_version');
+        return versionChange?.newValue || null;
+    }
+
+    /**
+     * Get FPS document number
+     */
+    getFPSDocumentNumber(versionId: string): string | null {
+        const changes = this.getVersionChanges(versionId);
+        const numberChange = changes.find(c => c.fieldName === 'fps_document_number');
+        return numberChange?.newValue || null;
+    }
+
+    /**
      * Get all changes except document-related ones
      */
     getNonDocumentChanges(versionId: string): VersionChange[] {
         const changes = this.getVersionChanges(versionId);
-        return changes.filter(c => c.fieldName !== 'document_filename' && c.fieldName !== 'document_storage_uri');
+        return changes.filter(c =>
+            c.fieldName !== 'document_filename' &&
+            c.fieldName !== 'document_storage_uri' &&
+            c.fieldName !== 'document_type' &&
+            c.fieldName !== 'fps_document_title' &&
+            c.fieldName !== 'fps_document_version' &&
+            c.fieldName !== 'fps_document_number'
+        );
     }
 }
