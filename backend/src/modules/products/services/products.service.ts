@@ -70,6 +70,34 @@ export class ProductService {
     ) { }
 
     /**
+     * Normalizes a test description or test method string for comparison.
+     * Removes punctuation, extra spaces, and special characters to enable
+     * more forgiving matching of test requirements.
+     *
+     * Example:
+     * - "Particulate Matter In Injections, Particles ≥ 10µm"
+     * - "Particulate Matter In Injections Particles ≥ 10µm"
+     * Both normalize to: "particulate matter in injections particles 10m"
+     *
+     * @param str The string to normalize
+     * @returns Normalized string suitable for comparison
+     */
+    private normalizeTestString(str: string): string {
+        if (!str) return '';
+        return str
+            .toLowerCase()
+            .trim()
+            // Remove common punctuation: commas, periods, semicolons, colons
+            .replace(/[,;:.]/g, '')
+            // Normalize special characters and symbols to basic ASCII
+            .replace(/[≥≤±]/g, '')
+            .replace(/µ/g, 'm')  // micro symbol to 'm'
+            // Replace multiple spaces with single space
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    /**
      * Creates a new product record.
      *
      * @param data - Partial product entity data to create the product
@@ -1145,6 +1173,10 @@ export class ProductService {
                 testValidation: r.testValidation,
                 testValidationApprovalDate: this.toDate(r.testValidationApprovalDate),
                 comments: r.comments,
+                isRelease: r.isRelease ?? false,
+                isConfirmatory: r.isConfirmatory ?? false,
+                isIdentity: r.isIdentity ?? false,
+                isFull: r.isFull ?? false,
             };
 
             if (this.isUuid(r.id)) {
@@ -2078,6 +2110,73 @@ export class ProductService {
         return await this.finishedProductSpecificationDocumentsRepository.findOne({ where: { id: documentId } as any });
     }
 
+    /**
+     * Checks if an FPS document is stuck in processing and marks it as failed if needed.
+     * A document is considered stuck if it's been in PENDING or RUNNING state for more than 30 minutes.
+     * @param doc The FPS document to check
+     * @returns true if document was marked as failed, false otherwise
+     */
+    private async checkAndMarkStuckFPSDocument(doc: any): Promise<boolean> {
+        const TIMEOUT_MINUTES = 30;
+
+        if (!doc || !doc.mlJobStatus || !doc.mlProcessingStartedAt) {
+            return false;
+        }
+
+        // Only check documents in PENDING or RUNNING state
+        if (doc.mlJobStatus !== 'PENDING' && doc.mlJobStatus !== 'RUNNING') {
+            return false;
+        }
+
+        const timeStuck = Math.round(
+            (Date.now() - new Date(doc.mlProcessingStartedAt).getTime()) / (1000 * 60)
+        );
+
+        // If not stuck yet, return false
+        if (timeStuck < TIMEOUT_MINUTES) {
+            return false;
+        }
+
+        this.logger.warn(
+            `Marking FPS document ${doc.id} as FAILED (stuck in ${doc.mlJobStatus} for ${timeStuck} minutes)`
+        );
+
+        // Update document to FAILED status
+        await this.finishedProductSpecificationDocumentsRepository.update(
+            { id: doc.id } as any,
+            {
+                parseStatus: 'Failed',
+                mlJobStatus: 'FAILED',
+                mlProcessingCompletedAt: new Date(),
+                mlErrorMessage: `Processing timed out after ${timeStuck} minutes. The ML pipeline may have failed to process this document or send a callback. Please try uploading again.`,
+            } as any
+        );
+
+        // Send notification to the uploader if available
+        if (doc.uploadedBy) {
+            try {
+                await this.createNotification(doc.uploadedBy, {
+                    type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: 'Document processing timed out',
+                    message: `${doc.filename} • Processing timed out after ${timeStuck} minutes. Please try uploading again.`,
+                    actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
+                    metadata: {
+                        entityType: 'FINISHED_PRODUCT_SPECIFICATION',
+                        documentId: doc.id,
+                        mlJobId: doc.mlJobId,
+                        status: 'TIMEOUT',
+                        productId: doc.productId,
+                        timeStuckMinutes: timeStuck,
+                    },
+                });
+            } catch (notificationError) {
+                this.logger.debug(`Failed to send timeout notification: ${notificationError.message}`);
+            }
+        }
+
+        return true;
+    }
+
     async getLatestFinishedProductSpecificationByProductId(productId: string): Promise<any> {
         const documents = await this.finishedProductSpecificationDocumentsRepository.find({
             where: { productId } as any,
@@ -2089,6 +2188,10 @@ export class ProductService {
         }
 
         const latestDoc = documents[0];
+
+        // Check if document is stuck and mark as failed if needed
+        const wasMarkedFailed = await this.checkAndMarkStuckFPSDocument(latestDoc);
+
         return {
             id: latestDoc.id,
             filename: latestDoc.filename,
@@ -2096,8 +2199,8 @@ export class ProductService {
             documentVersion: latestDoc.documentVersion,
             documentNumber: latestDoc.documentNumber,
             uploadedAt: latestDoc.uploadedAt,
-            parseStatus: latestDoc.parseStatus,
-            mlJobStatus: latestDoc.mlJobStatus,
+            parseStatus: wasMarkedFailed ? 'Failed' : latestDoc.parseStatus,
+            mlJobStatus: wasMarkedFailed ? 'FAILED' : latestDoc.mlJobStatus,
         };
     }
 
@@ -2221,18 +2324,23 @@ export class ProductService {
 
                         // ADDITIVE STRATEGY: Only update if the row was created from this same document and is still Pending
                         // Never overwrite Complete rows or rows from other document imports
+                        // Match based on test_method and test_description only (not test_specifications or test_revision)
+                        // This allows detecting when specifications or revisions have changed
+                        // Normalize test strings to handle minor formatting differences (spaces, commas, special chars)
+                        const normalizedTestMethod = this.normalizeTestString(testMethod);
+                        const normalizedTestDescription = this.normalizeTestString(testDescription);
+
                         const existingPendingFromSameDoc = await manager.query(
                             `SELECT id, test_method, test_description, test_specifications, status
                              FROM product_testing_requirements
                              WHERE product_id = $1
-                               AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
-                               AND (LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, ''))))
-                               AND (LOWER(TRIM(COALESCE(test_specifications, ''))) = LOWER(TRIM(COALESCE($4, ''))))
-                               AND extracted_from_document_id = $5
+                               AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $2
+                               AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $3
+                               AND extracted_from_document_id = $4
                                AND status = 'Pending'
                                AND deleted_at IS NULL
                              LIMIT 1`,
-                            [doc.productId, testMethod, testDescription, testSpecification, documentId],
+                            [doc.productId, normalizedTestMethod, normalizedTestDescription, documentId],
                         );
 
                         if (existingPendingFromSameDoc && existingPendingFromSameDoc.length > 0) {
@@ -2253,17 +2361,19 @@ export class ProductService {
                             );
                         } else {
                             // Check if there's a matching Complete row (for highlighting in review)
+                            // Match based on test_method and test_description only (not test_specifications or test_revision)
+                            // This allows catching when specifications or revisions have changed
+                            // Use normalized strings to handle minor formatting differences
                             const matchingCompleteRow = await manager.query(
                                 `SELECT id, test_specifications
                                  FROM product_testing_requirements
                                  WHERE product_id = $1
-                                   AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
-                                   AND (LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, ''))))
-                                   AND (LOWER(TRIM(COALESCE(test_specifications, ''))) = LOWER(TRIM(COALESCE($4, ''))))
+                                   AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $2
+                                   AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $3
                                    AND status = 'Complete'
                                    AND deleted_at IS NULL
                                  LIMIT 1`,
-                                [doc.productId, testMethod, testDescription, testSpecification],
+                                [doc.productId, normalizedTestMethod, normalizedTestDescription],
                             );
 
                             const matchedCompleteId = matchingCompleteRow?.[0]?.id || null;
@@ -2448,18 +2558,24 @@ export class ProductService {
                 const isRelease = req?.isRelease ?? false;
                 const isFull = req?.isFull ?? false;
 
+                // Normalize for comparison to handle minor formatting differences
+                const normalizedTestMethod = this.normalizeTestString(testMethod);
+                const normalizedTestDescription = this.normalizeTestString(testDescription);
+                const normalizedTestSpecifications = this.normalizeTestString(testSpecifications);
+                const normalizedTestRevision = this.normalizeTestString(testRevision);
+
                 const matchingCompleteRows = await manager.query(
                     `SELECT id
                      FROM product_testing_requirements
                      WHERE product_id = $1
                        AND status = 'Complete'
                        AND deleted_at IS NULL
-                       AND LOWER(TRIM(test_method)) = LOWER(TRIM($2))
-                       AND LOWER(TRIM(COALESCE(test_description, ''))) = LOWER(TRIM(COALESCE($3, '')))
-                       AND LOWER(TRIM(COALESCE(test_specifications, ''))) = LOWER(TRIM(COALESCE($4, '')))
-                       AND LOWER(TRIM(COALESCE(test_revision, ''))) = LOWER(TRIM(COALESCE($5, '')))
+                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $2
+                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $3
+                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_specifications, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $4
+                       AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_revision, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $5
                      LIMIT 1`,
-                    [productId, testMethod, testDescription, testSpecifications, testRevision],
+                    [productId, normalizedTestMethod, normalizedTestDescription, normalizedTestSpecifications, normalizedTestRevision],
                 );
                 const matchingCompleteId: string | undefined = matchingCompleteRows?.[0]?.id;
 
@@ -2477,52 +2593,97 @@ export class ProductService {
 
                     const matchedCompleteRequirementId = pendingRowData?.[0]?.matched_complete_requirement_id;
 
-                    // If this pending row matches an existing Complete row, replace the Complete row
+                    // If this pending row matches an existing Complete row
                     if (matchedCompleteRequirementId && pendingRowData?.[0]?.status === 'Pending') {
-                        // Soft-delete the old Complete row
-                        await manager.query(
-                            `UPDATE product_testing_requirements
-                             SET deleted_at = NOW(), updated_at = NOW()
+                        // First, fetch the matched Complete row to check if there are any changes
+                        const matchedCompleteRow = await manager.query(
+                            `SELECT test_method, test_description, test_specifications, test_revision,
+                                    is_identity, is_confirmatory, is_release, is_full
+                             FROM product_testing_requirements
                              WHERE id = $1
                                AND product_id = $2
-                               AND deleted_at IS NULL`,
+                               AND deleted_at IS NULL
+                             LIMIT 1`,
                             [matchedCompleteRequirementId, productId],
                         );
 
-                        // Upgrade the pending row to Complete with new values
-                        await manager.query(
-                            `UPDATE product_testing_requirements
-                             SET status = 'Complete',
-                                 test_method = $1,
-                                 test_description = $2,
-                                 test_specifications = $3,
-                                 test_revision = $4,
-                                 is_identity = $5,
-                                 is_confirmatory = $6,
-                                 is_release = $7,
-                                 is_full = $8,
-                                 matched_complete_requirement_id = NULL,
-                                 updated_at = NOW()
-                             WHERE id = $9
-                               AND product_id = $10
-                               AND deleted_at IS NULL`,
-                            [
-                                testMethod,
-                                testDescription,
-                                testSpecifications,
-                                testRevision,
-                                isIdentity,
-                                isConfirmatory,
-                                isRelease,
-                                isFull,
-                                req.id,
-                                productId,
-                            ],
-                        );
+                        if (matchedCompleteRow && matchedCompleteRow.length > 0) {
+                            const oldRow = matchedCompleteRow[0];
 
-                        this.logger.log(
-                            `Replaced Complete row ${matchedCompleteRequirementId} with Pending row ${req.id} for test "${testMethod}"`,
-                        );
+                            // Compare all relevant fields to check if anything actually changed
+                            // Use normalized comparison for text fields to ignore minor formatting differences
+                            const hasChanges =
+                                this.normalizeTestString(oldRow.test_method || '') !== normalizedTestMethod ||
+                                this.normalizeTestString(oldRow.test_description || '') !== normalizedTestDescription ||
+                                this.normalizeTestString(oldRow.test_specifications || '') !== normalizedTestSpecifications ||
+                                this.normalizeTestString(oldRow.test_revision || '') !== normalizedTestRevision ||
+                                oldRow.is_identity !== isIdentity ||
+                                oldRow.is_confirmatory !== isConfirmatory ||
+                                oldRow.is_release !== isRelease ||
+                                oldRow.is_full !== isFull;
+
+                            if (hasChanges) {
+                                // Only replace if there are actual changes
+                                // Soft-delete the old Complete row
+                                await manager.query(
+                                    `UPDATE product_testing_requirements
+                                     SET deleted_at = NOW(), updated_at = NOW()
+                                     WHERE id = $1
+                                       AND product_id = $2
+                                       AND deleted_at IS NULL`,
+                                    [matchedCompleteRequirementId, productId],
+                                );
+
+                                // Upgrade the pending row to Complete with new values
+                                await manager.query(
+                                    `UPDATE product_testing_requirements
+                                     SET status = 'Complete',
+                                         test_method = $1,
+                                         test_description = $2,
+                                         test_specifications = $3,
+                                         test_revision = $4,
+                                         is_identity = $5,
+                                         is_confirmatory = $6,
+                                         is_release = $7,
+                                         is_full = $8,
+                                         matched_complete_requirement_id = NULL,
+                                         updated_at = NOW()
+                                     WHERE id = $9
+                                       AND product_id = $10
+                                       AND deleted_at IS NULL`,
+                                    [
+                                        testMethod,
+                                        testDescription,
+                                        testSpecifications,
+                                        testRevision,
+                                        isIdentity,
+                                        isConfirmatory,
+                                        isRelease,
+                                        isFull,
+                                        req.id,
+                                        productId,
+                                    ],
+                                );
+
+                                this.logger.log(
+                                    `Replaced Complete row ${matchedCompleteRequirementId} with Pending row ${req.id} for test "${testMethod}" (changes detected)`,
+                                );
+                            } else {
+                                // No changes - just delete the pending row and keep the Complete row as-is
+                                await manager.query(
+                                    `UPDATE product_testing_requirements
+                                     SET deleted_at = NOW(), updated_at = NOW()
+                                     WHERE id = $1
+                                       AND product_id = $2
+                                       AND deleted_at IS NULL`,
+                                    [req.id, productId],
+                                );
+
+                                this.logger.log(
+                                    `No changes detected for matched row ${matchedCompleteRequirementId}, deleted pending row ${req.id} for test "${testMethod}"`,
+                                );
+                            }
+                        }
                         continue;
                     }
 

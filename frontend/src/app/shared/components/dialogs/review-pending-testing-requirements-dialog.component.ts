@@ -163,20 +163,36 @@ interface EditableRequirement {
 
                     <!-- Info banner for highlighting explanation -->
                     <div
-                        *ngIf="hasMatchedRequirements()"
-                        class="mb-4 bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-start gap-2"
+                        *ngIf="hasMatchedRequirements() || hasNewRequirements() || hasUnmatchedRequirements()"
+                        class="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2"
                     >
-                        <span class="material-symbols-outlined text-yellow-600 text-lg mt-0.5">info</span>
-                        <div class="text-sm text-yellow-900">
-                            <p class="font-medium">Some rows will replace existing requirements</p>
-                            <p class="text-yellow-800 mt-1">
-                                <span class="inline-flex items-center gap-1">
-                                    <span class="w-3 h-3 bg-yellow-400 rounded"></span>
-                                    Yellow highlighted rows
-                                </span>
-                                match existing approved requirements. Approving them will replace the old values with new ones.
-                                Hover over the "Specification" field to see OLD vs NEW values.
-                            </p>
+                        <span class="material-symbols-outlined text-blue-600 text-lg mt-0.5">info</span>
+                        <div class="text-sm text-blue-900 space-y-2">
+                            <p class="font-medium">Row Color Legend:</p>
+
+                            <div *ngIf="hasMatchedRequirements()" class="flex items-start gap-2">
+                                <span class="w-4 h-4 bg-yellow-400 rounded mt-0.5 flex-shrink-0"></span>
+                                <div>
+                                    <span class="font-medium text-yellow-900">Yellow:</span>
+                                    <span class="text-yellow-800"> Will replace existing requirements. Hover over "Specification" to see OLD vs NEW values.</span>
+                                </div>
+                            </div>
+
+                            <div *ngIf="hasNewRequirements()" class="flex items-start gap-2">
+                                <span class="w-4 h-4 bg-green-400 rounded mt-0.5 flex-shrink-0"></span>
+                                <div>
+                                    <span class="font-medium text-green-900">Green:</span>
+                                    <span class="text-green-800"> New requirements extracted from document. Will be added to the product.</span>
+                                </div>
+                            </div>
+
+                            <div *ngIf="hasUnmatchedRequirements()" class="flex items-start gap-2">
+                                <span class="w-4 h-4 bg-blue-400 rounded mt-0.5 flex-shrink-0"></span>
+                                <div>
+                                    <span class="font-medium text-blue-900">Blue:</span>
+                                    <span class="text-blue-800"> Existing in database but not found in new document. Review and decide to keep or remove.</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -290,7 +306,9 @@ interface EditableRequirement {
                                         *ngFor="let req of requirements(); let i = index; trackBy: trackByLocalId"
                                         class="hover:bg-gray-50"
                                         [ngClass]="{
-                                            'bg-yellow-50 border-l-4 border-yellow-400': req.matchedCompleteRequirementId
+                                            'bg-yellow-50 border-l-4 border-yellow-400': req.matchedCompleteRequirementId,
+                                            'bg-green-50 border-l-4 border-green-400': isNewRow(req),
+                                            'bg-blue-50 border-l-4 border-blue-400': isUnmatchedExistingRow(req)
                                         }"
                                     >
                                         <td class="px-3 py-3 text-sm text-gray-500 whitespace-nowrap">
@@ -299,10 +317,26 @@ interface EditableRequirement {
                                                 <span
                                                     *ngIf="req.matchedCompleteRequirementId"
                                                     class="material-symbols-outlined text-yellow-600 text-base"
-                                                    pTooltip="This will replace an existing test requirement"
+                                                    pTooltip="Will replace existing requirement"
                                                     tooltipPosition="right"
                                                 >
                                                     sync_alt
+                                                </span>
+                                                <span
+                                                    *ngIf="isNewRow(req)"
+                                                    class="material-symbols-outlined text-green-600 text-base"
+                                                    pTooltip="New requirement - will be added"
+                                                    tooltipPosition="right"
+                                                >
+                                                    add_circle
+                                                </span>
+                                                <span
+                                                    *ngIf="isUnmatchedExistingRow(req)"
+                                                    class="material-symbols-outlined text-blue-600 text-base"
+                                                    pTooltip="In database but not in new document"
+                                                    tooltipPosition="right"
+                                                >
+                                                    info
                                                 </span>
                                             </div>
                                         </td>
@@ -516,43 +550,87 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
         });
 
         // Fetch both pending AND complete requirements to show matched data
+        // IMPORTANT: Only fetch Complete status requirements (not deleted ones)
         this.testingRequirementsService.getByProductId(this.data.productId).subscribe({
-            next: (completeReqs) => {
+            next: (allReqs) => {
+                // Filter to only include Complete status requirements (excludes Pending and soft-deleted records)
+                const completeReqs = allReqs.filter((r) => (r as any).status === 'Complete');
                 const completeMap = new Map(completeReqs.map((r) => [r.id, r]));
 
                 this.testingRequirementsService.getPendingByProductId(this.data.productId).subscribe({
                     next: (reqs) => {
-                        this.requirements.set(
-                            reqs.map((r) => {
-                                const matchedId = (r as any).matchedCompleteRequirementId;
-                                const matchedData = matchedId ? completeMap.get(matchedId) : undefined;
+                        // Track which Complete requirements have been matched by Pending requirements
+                        const matchedCompleteIds = new Set<string>();
 
-                                return {
-                                    id: r.id,
-                                    localId: r.id,
-                                    testMethod: r.testMethod || '',
-                                    testDescription: r.testDescription || '',
-                                    testSpecifications: r.testSpecifications || '',
-                                    testRevision: (r as any).testRevision || '',
-                                    isIdentity: (r as any).isIdentity ?? false,
-                                    isConfirmatory: (r as any).isConfirmatory ?? false,
-                                    isRelease: (r as any).isRelease ?? false,
-                                    isFull: (r as any).isFull ?? false,
-                                    matchedCompleteRequirementId: matchedId,
-                                    matchedCompleteData: matchedData
-                                        ? {
-                                              testSpecifications: matchedData.testSpecifications,
-                                              testRevision: (matchedData as any).testRevision,
-                                              isIdentity: (matchedData as any).isIdentity,
-                                              isConfirmatory: (matchedData as any).isConfirmatory,
-                                              isRelease: (matchedData as any).isRelease,
-                                              isFull: (matchedData as any).isFull,
-                                          }
-                                        : undefined,
-                                    original: r,
-                                };
-                            }),
-                        );
+                        // Map pending requirements with their matched complete data
+                        const pendingRequirements = reqs.map((r) => {
+                            const matchedId = (r as any).matchedCompleteRequirementId;
+                            const matchedData = matchedId ? completeMap.get(matchedId) : undefined;
+
+                            // Track that this Complete requirement has been matched
+                            if (matchedId) {
+                                matchedCompleteIds.add(matchedId);
+                            }
+
+                            // If matched, use the Complete row's flags; otherwise use pending row's flags
+                            const flags = matchedData
+                                ? {
+                                      isIdentity: (matchedData as any).isIdentity ?? false,
+                                      isConfirmatory: (matchedData as any).isConfirmatory ?? false,
+                                      isRelease: (matchedData as any).isRelease ?? false,
+                                      isFull: (matchedData as any).isFull ?? false,
+                                  }
+                                : {
+                                      isIdentity: (r as any).isIdentity ?? false,
+                                      isConfirmatory: (r as any).isConfirmatory ?? false,
+                                      isRelease: (r as any).isRelease ?? false,
+                                      isFull: (r as any).isFull ?? false,
+                                  };
+
+                            return {
+                                id: r.id,
+                                localId: r.id,
+                                testMethod: r.testMethod || '',
+                                testDescription: r.testDescription || '',
+                                testSpecifications: r.testSpecifications || '',
+                                testRevision: (r as any).testRevision || '',
+                                ...flags,
+                                matchedCompleteRequirementId: matchedId,
+                                matchedCompleteData: matchedData
+                                    ? {
+                                          testSpecifications: matchedData.testSpecifications,
+                                          testRevision: (matchedData as any).testRevision,
+                                          isIdentity: (matchedData as any).isIdentity,
+                                          isConfirmatory: (matchedData as any).isConfirmatory,
+                                          isRelease: (matchedData as any).isRelease,
+                                          isFull: (matchedData as any).isFull,
+                                      }
+                                    : undefined,
+                                original: r,
+                            };
+                        });
+
+                        // Find unmatched Complete requirements (exist in DB but not in new document)
+                        const unmatchedCompleteRequirements = completeReqs
+                            .filter((cr) => !matchedCompleteIds.has(cr.id))
+                            .map((cr) => ({
+                                id: cr.id,
+                                localId: cr.id,
+                                testMethod: cr.testMethod || '',
+                                testDescription: cr.testDescription || '',
+                                testSpecifications: cr.testSpecifications || '',
+                                testRevision: (cr as any).testRevision || '',
+                                isIdentity: (cr as any).isIdentity ?? false,
+                                isConfirmatory: (cr as any).isConfirmatory ?? false,
+                                isRelease: (cr as any).isRelease ?? false,
+                                isFull: (cr as any).isFull ?? false,
+                                matchedCompleteRequirementId: undefined, // Not matched
+                                matchedCompleteData: undefined,
+                                original: cr,
+                            }));
+
+                        // Combine: pending requirements first, then unmatched complete requirements
+                        this.requirements.set([...pendingRequirements, ...unmatchedCompleteRequirements]);
                         this.deletes.set([]);
                         this.loading.set(false);
                     },
@@ -583,6 +661,22 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
 
     hasMatchedRequirements(): boolean {
         return this.requirements().some((r) => r.matchedCompleteRequirementId);
+    }
+
+    hasNewRequirements(): boolean {
+        return this.requirements().some((r) => r.localId.startsWith('new_'));
+    }
+
+    hasUnmatchedRequirements(): boolean {
+        return this.requirements().some((r) => r.id && !r.matchedCompleteRequirementId && !r.localId.startsWith('new_'));
+    }
+
+    isNewRow(req: EditableRequirement): boolean {
+        return req.localId.startsWith('new_');
+    }
+
+    isUnmatchedExistingRow(req: EditableRequirement): boolean {
+        return !!req.id && !req.matchedCompleteRequirementId && !req.localId.startsWith('new_');
     }
 
     openVersionUpgradeDialog(): void {
