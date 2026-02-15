@@ -95,7 +95,7 @@ export class ProductTestingRequirementsService extends ApiService {
                 data: ProductTestingRequirementsResponseDto[];
                 meta: any;
             }>(url)
-            .pipe(map((response) => response.data || []));
+            .pipe(map((response) => response?.data || []));
     }
 
     create(
@@ -128,7 +128,7 @@ export class ProductTestingRequirementsService extends ApiService {
             .get<{ data: ProductTestingRequirementsResponseDto[]; meta: any }>(
                 `${this.apiUrl}/products/${productId}/testing-requirements/pending`,
             )
-            .pipe(map((response) => response.data || []));
+            .pipe(map((response) => response?.data || []));
     }
 
     getPendingCount(productId: string): Observable<number> {

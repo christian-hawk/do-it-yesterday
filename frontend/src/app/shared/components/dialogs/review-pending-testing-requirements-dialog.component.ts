@@ -56,6 +56,7 @@ interface EditableRequirement {
         isRelease?: boolean;
         isFull?: boolean;
     };
+    isPendingFromDocument?: boolean; // True if this is a pending requirement from the document
     original?: ProductTestingRequirementsResponseDto;
 }
 
@@ -575,17 +576,17 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
                             // If matched, use the Complete row's flags; otherwise use pending row's flags
                             const flags = matchedData
                                 ? {
-                                      isIdentity: (matchedData as any).isIdentity ?? false,
-                                      isConfirmatory: (matchedData as any).isConfirmatory ?? false,
-                                      isRelease: (matchedData as any).isRelease ?? false,
-                                      isFull: (matchedData as any).isFull ?? false,
-                                  }
+                                    isIdentity: (matchedData as any).isIdentity ?? false,
+                                    isConfirmatory: (matchedData as any).isConfirmatory ?? false,
+                                    isRelease: (matchedData as any).isRelease ?? false,
+                                    isFull: (matchedData as any).isFull ?? false,
+                                }
                                 : {
-                                      isIdentity: (r as any).isIdentity ?? false,
-                                      isConfirmatory: (r as any).isConfirmatory ?? false,
-                                      isRelease: (r as any).isRelease ?? false,
-                                      isFull: (r as any).isFull ?? false,
-                                  };
+                                    isIdentity: (r as any).isIdentity ?? false,
+                                    isConfirmatory: (r as any).isConfirmatory ?? false,
+                                    isRelease: (r as any).isRelease ?? false,
+                                    isFull: (r as any).isFull ?? false,
+                                };
 
                             return {
                                 id: r.id,
@@ -598,14 +599,15 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
                                 matchedCompleteRequirementId: matchedId,
                                 matchedCompleteData: matchedData
                                     ? {
-                                          testSpecifications: matchedData.testSpecifications,
-                                          testRevision: (matchedData as any).testRevision,
-                                          isIdentity: (matchedData as any).isIdentity,
-                                          isConfirmatory: (matchedData as any).isConfirmatory,
-                                          isRelease: (matchedData as any).isRelease,
-                                          isFull: (matchedData as any).isFull,
-                                      }
+                                        testSpecifications: matchedData.testSpecifications,
+                                        testRevision: (matchedData as any).testRevision,
+                                        isIdentity: (matchedData as any).isIdentity,
+                                        isConfirmatory: (matchedData as any).isConfirmatory,
+                                        isRelease: (matchedData as any).isRelease,
+                                        isFull: (matchedData as any).isFull,
+                                    }
                                     : undefined,
+                                isPendingFromDocument: true, // Mark as pending from document
                                 original: r,
                             };
                         });
@@ -672,11 +674,16 @@ export class ReviewPendingTestingRequirementsDialogComponent implements OnInit {
     }
 
     isNewRow(req: EditableRequirement): boolean {
-        return req.localId.startsWith('new_');
+        // A row is "new" if:
+        // 1. It's a manually added row (localId starts with 'new_'), OR
+        // 2. It's a pending requirement from the document that doesn't match any existing complete requirement
+        return req.localId.startsWith('new_') || ((req.isPendingFromDocument ?? false) && !req.matchedCompleteRequirementId);
     }
 
     isUnmatchedExistingRow(req: EditableRequirement): boolean {
-        return !!req.id && !req.matchedCompleteRequirementId && !req.localId.startsWith('new_');
+        // A row is "unmatched existing" if it's a complete requirement (not from pending document)
+        // that doesn't have a matching pending requirement
+        return !!req.id && !req.isPendingFromDocument && !req.matchedCompleteRequirementId && !req.localId.startsWith('new_');
     }
 
     openVersionUpgradeDialog(): void {

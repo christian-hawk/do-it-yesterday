@@ -98,7 +98,18 @@ export class ProductService extends ApiService {
     getLatestFPSDocument(productId: string): Observable<any> {
         const url = `${this.apiUrl}/products/${productId}/finished-product-specification-document`;
         return this.http.get<any>(url).pipe(
-            map((response) => response?.data || response || null)
+            map((response) => {
+                // Check if response has 'data' property (even if null)
+                if (response && 'data' in response) {
+                    return response.data;
+                }
+                // If response is an object with an 'id' property, it's a valid document
+                if (response && typeof response === 'object' && 'id' in response) {
+                    return response;
+                }
+                // Otherwise return null (handles empty objects, null, undefined, etc.)
+                return null;
+            })
         );
     }
 

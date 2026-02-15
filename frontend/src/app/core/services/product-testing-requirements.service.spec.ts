@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { ProductTestingRequirementsService, ProductTestingRequirementsResponseDto } from './product-testing-requirements.service';
-import { environment } from '../../../environments/environment';
+import { APP_CONFIG } from '../../../environments/environment';
 
 describe('ProductTestingRequirementsService - FPS Review Feature', () => {
     let service: ProductTestingRequirementsService;
     let httpMock: HttpTestingController;
-    const apiUrl = environment.apiUrl;
+    const apiUrl = APP_CONFIG.apiUrl;
 
     const mockRequirement: ProductTestingRequirementsResponseDto = {
         id: 'req-1',
@@ -40,7 +40,7 @@ describe('ProductTestingRequirementsService - FPS Review Feature', () => {
             testDescription: 'pH',
             testSpecifications: '3.9 to 5.9',
             status: 'Pending',
-            matchedCompleteRequirementId: null,
+            matchedCompleteRequirementId: undefined,
         },
     ];
 
@@ -121,7 +121,7 @@ describe('ProductTestingRequirementsService - FPS Review Feature', () => {
 
             service.getPendingByProductId(productId).subscribe((requirements) => {
                 expect(requirements[0].matchedCompleteRequirementId).toBe('req-complete-1');
-                expect(requirements[1].matchedCompleteRequirementId).toBeNull();
+                expect(requirements[1].matchedCompleteRequirementId).toBeUndefined();
             });
 
             const req = httpMock.expectOne(`${apiUrl}/products/${productId}/testing-requirements/pending`);

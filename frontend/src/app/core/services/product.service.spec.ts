@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { ProductService } from './product.service';
-import { environment } from '../../../environments/environment';
+import { APP_CONFIG } from '../../../environments/environment';
 
 describe('ProductService - FPS Review Feature', () => {
     let service: ProductService;
     let httpMock: HttpTestingController;
-    const apiUrl = environment.apiUrl;
+    const apiUrl = APP_CONFIG.apiUrl;
 
     const mockFPSDocument = {
         id: 'fps-1',
