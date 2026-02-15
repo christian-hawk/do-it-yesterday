@@ -2330,12 +2330,20 @@ export class ProductService {
                         const normalizedTestMethod = this.normalizeTestString(testMethod);
                         const normalizedTestDescription = this.normalizeTestString(testDescription);
 
+                        // SQL normalization below mirrors normalizeTestString() TypeScript function:
+                        // 1. LOWER(TRIM()) - lowercase and trim
+                        // 2. REGEXP_REPLACE(..., '[,;:.]', '', 'g') - remove punctuation
+                        // 3. REGEXP_REPLACE(..., '[≥≤±]', '', 'g') - remove special chars
+                        // 4. REPLACE(..., 'µ', 'm') - replace micro symbol with 'm'
+                        // 5. REGEXP_REPLACE(..., '\\s+', ' ', 'g') - normalize multiple spaces to single space
+                        // 6. TRIM() - final trim
+
                         const existingPendingFromSameDoc = await manager.query(
                             `SELECT id, test_method, test_description, test_specifications, status
                              FROM product_testing_requirements
                              WHERE product_id = $1
-                               AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $2
-                               AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $3
+                               AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $2
+                               AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $3
                                AND extracted_from_document_id = $4
                                AND status = 'Pending'
                                AND deleted_at IS NULL
@@ -2368,8 +2376,8 @@ export class ProductService {
                                 `SELECT id, test_specifications
                                  FROM product_testing_requirements
                                  WHERE product_id = $1
-                                   AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $2
-                                   AND REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±µ]', '', 'g') = $3
+                                   AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $2
+                                   AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $3
                                    AND status = 'Complete'
                                    AND deleted_at IS NULL
                                  LIMIT 1`,
