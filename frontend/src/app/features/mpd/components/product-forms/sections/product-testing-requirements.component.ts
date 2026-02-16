@@ -62,8 +62,10 @@ import {
                         <th>Test Method</th>
                         <th>Test Description</th>
                         <th>Test Specifications</th>
-                        <th>Test Revision</th>
-                        <th>Test Validation</th>
+                        <th>Release</th>
+                        <th>Full</th>
+                        <th>Confirmatory</th>
+                        <th>Identity</th>
                         <th>Comments</th>
                         <th class="w-30">Actions</th>
                     </tr>
@@ -73,8 +75,10 @@ import {
                         <td>{{ item.testMethod || '-' }}</td>
                         <td>{{ item.testDescription || '-' }}</td>
                         <td>{{ getTestSpecifications(item) || '-' }}</td>
-                        <td>{{ item.testRevision || '-' }}</td>
-                        <td>{{ item.testValidation || '-' }}</td>
+                        <td class="text-center">{{ item.isRelease ? 'Yes' : 'No' }}</td>
+                        <td class="text-center">{{ item.isFull ? 'Yes' : 'No' }}</td>
+                        <td class="text-center">{{ item.isConfirmatory ? 'Yes' : 'No' }}</td>
+                        <td class="text-center">{{ item.isIdentity ? 'Yes' : 'No' }}</td>
                         <td>{{ item.comments || '-' }}</td>
                         <td>
                             <p-button
@@ -174,6 +178,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     isRequired: true,
                     uicRequired: false,
                     testRevision: data.testRevision || undefined,
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
@@ -195,6 +203,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     isRequired: true,
                     uicRequired: false,
                     testRevision: data.testRevision || undefined,
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || undefined,
@@ -210,6 +222,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
                     testRevision: data.testRevision || undefined,
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || undefined,
@@ -260,6 +276,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testDescription: data.testDescription || '',
                     testSpecifications: data.testSpecifications || '',
                     testRevision: data.testRevision || '',
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
@@ -280,6 +300,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testDescription: data.testDescription || '',
                     testSpecifications: data.testSpecifications || '',
                     testRevision: data.testRevision || '',
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
@@ -301,6 +325,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testDescription: data.testDescription || '',
                     testSpecifications: data.testSpecifications || '',
                     testRevision: data.testRevision || '',
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
@@ -316,6 +344,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testDescription: data.testDescription || '',
                     testSpecifications: data.testSpecifications || '',
                     testRevision: data.testRevision || '',
+                    isIdentity: data.isIdentity ?? false,
+                    isConfirmatory: data.isConfirmatory ?? false,
+                    isRelease: data.isRelease ?? false,
+                    isFull: data.isFull ?? false,
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',

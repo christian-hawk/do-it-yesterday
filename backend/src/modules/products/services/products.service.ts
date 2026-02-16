@@ -70,6 +70,34 @@ export class ProductService {
     ) { }
 
     /**
+     * Normalizes a test description or test method string for comparison.
+     * Removes punctuation, extra spaces, and special characters to enable
+     * more forgiving matching of test requirements.
+     *
+     * Example:
+     * - "Particulate Matter In Injections, Particles ≥ 10µm"
+     * - "Particulate Matter In Injections Particles ≥ 10µm"
+     * Both normalize to: "particulate matter in injections particles 10m"
+     *
+     * @param str The string to normalize
+     * @returns Normalized string suitable for comparison
+     */
+    private normalizeTestString(str: string): string {
+        if (!str) return '';
+        return str
+            .toLowerCase()
+            .trim()
+            // Remove common punctuation: commas, periods, semicolons, colons
+            .replace(/[,;:.]/g, '')
+            // Normalize special characters and symbols to basic ASCII
+            .replace(/[≥≤±]/g, '')
+            .replace(/µ/g, 'm')  // micro symbol to 'm'
+            // Replace multiple spaces with single space
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    /**
      * Creates a new product record.
      *
      * @param data - Partial product entity data to create the product
@@ -1145,6 +1173,10 @@ export class ProductService {
                 testValidation: r.testValidation,
                 testValidationApprovalDate: this.toDate(r.testValidationApprovalDate),
                 comments: r.comments,
+                isRelease: r.isRelease ?? false,
+                isConfirmatory: r.isConfirmatory ?? false,
+                isIdentity: r.isIdentity ?? false,
+                isFull: r.isFull ?? false,
             };
 
             if (this.isUuid(r.id)) {
@@ -2025,49 +2057,14 @@ export class ProductService {
                 } as any,
             );
 
-            // Fetch existing test methods for this product to provide as context
-            const existingTestMethods: Array<{
-                test_method: string;
-                test_description: string | null;
-                test_specifications: string | null;
-            }> = await this.productRepository.manager.query(
-                `SELECT
-                    test_method,
-                    test_description,
-                    test_specifications
-                 FROM product_testing_requirements
-                 WHERE product_id = $1
-                   AND deleted_at IS NULL
-                 ORDER BY test_method`,
-                [productId],
-            );
-
-            // Build extraction context for ML pipeline
-            const extractionContext = {
-                product_id: productId,
-                expected_test_methods: existingTestMethods.map((tm) => ({
-                    test_method: tm.test_method,
-                    test_description: tm.test_description || '',
-                    current_specification: tm.test_specifications || '',
-                })),
-            };
-
-            this.logger.log(
-                `Sending ${existingTestMethods.length} expected test methods as context for document ${String(doc.id)}`,
-            );
-
             const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/finished-product-specifications/documents/${doc.id}/ml-callback`;
 
-            // Load base schema and enrich it with expected test methods
-            const schemaWithContext = await this.mlPipelineService.loadAndEnrichSchema('FinishedProductSpecification', {
-                expected_test_methods: extractionContext.expected_test_methods,
-            });
+            // Load base schema (no context enrichment - LLM extracts raw data)
+            const schema = await this.mlPipelineService.loadAndEnrichSchema('FinishedProductSpecification', {});
 
-            this.logger.log(
-                `Injected ${extractionContext.expected_test_methods.length} test methods into extraction schema`,
-            );
+            this.logger.log(`Sending document ${String(doc.id)} to ML pipeline with plain schema (no test method context)`);
 
-            // Send document to ML pipeline with custom schema
+            // Send document to ML pipeline with schema
             const mlResponse = await this.mlPipelineService.processDocumentWithCustomSchema(
                 {
                     documentId: doc.id,
@@ -2075,7 +2072,7 @@ export class ProductService {
                     documentType: 'FinishedProductSpecification',
                     callbackUrl,
                 },
-                schemaWithContext,
+                schema,
             );
 
             await this.finishedProductSpecificationDocumentsRepository.update(
@@ -2094,8 +2091,7 @@ export class ProductService {
                 documentType: 'FinishedProductSpecification',
                 status: 'processing',
                 mlJobId: mlResponse.jobId,
-                expectedTestMethodsCount: existingTestMethods.length,
-                message: 'Document uploaded and sent to ML pipeline for processing with test method context',
+                message: 'Document uploaded and sent to ML pipeline for processing',
             };
         } catch (error) {
             await this.finishedProductSpecificationDocumentsRepository.update(
@@ -2112,6 +2108,100 @@ export class ProductService {
 
     async getFinishedProductSpecificationDocumentById(documentId: string) {
         return await this.finishedProductSpecificationDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    /**
+     * Checks if an FPS document is stuck in processing and marks it as failed if needed.
+     * A document is considered stuck if it's been in PENDING or RUNNING state for more than 30 minutes.
+     * @param doc The FPS document to check
+     * @returns true if document was marked as failed, false otherwise
+     */
+    private async checkAndMarkStuckFPSDocument(doc: any): Promise<boolean> {
+        const TIMEOUT_MINUTES = 30;
+
+        if (!doc || !doc.mlJobStatus || !doc.mlProcessingStartedAt) {
+            return false;
+        }
+
+        // Only check documents in PENDING or RUNNING state
+        if (doc.mlJobStatus !== 'PENDING' && doc.mlJobStatus !== 'RUNNING') {
+            return false;
+        }
+
+        const timeStuck = Math.round(
+            (Date.now() - new Date(doc.mlProcessingStartedAt).getTime()) / (1000 * 60)
+        );
+
+        // If not stuck yet, return false
+        if (timeStuck < TIMEOUT_MINUTES) {
+            return false;
+        }
+
+        this.logger.warn(
+            `Marking FPS document ${doc.id} as FAILED (stuck in ${doc.mlJobStatus} for ${timeStuck} minutes)`
+        );
+
+        // Update document to FAILED status
+        await this.finishedProductSpecificationDocumentsRepository.update(
+            { id: doc.id } as any,
+            {
+                parseStatus: 'Failed',
+                mlJobStatus: 'FAILED',
+                mlProcessingCompletedAt: new Date(),
+                mlErrorMessage: `Processing timed out after ${timeStuck} minutes. The ML pipeline may have failed to process this document or send a callback. Please try uploading again.`,
+            } as any
+        );
+
+        // Send notification to the uploader if available
+        if (doc.uploadedBy) {
+            try {
+                await this.createNotification(doc.uploadedBy, {
+                    type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: 'Document processing timed out',
+                    message: `${doc.filename} • Processing timed out after ${timeStuck} minutes. Please try uploading again.`,
+                    actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
+                    metadata: {
+                        entityType: 'FINISHED_PRODUCT_SPECIFICATION',
+                        documentId: doc.id,
+                        mlJobId: doc.mlJobId,
+                        status: 'TIMEOUT',
+                        productId: doc.productId,
+                        timeStuckMinutes: timeStuck,
+                    },
+                });
+            } catch (notificationError) {
+                this.logger.debug(`Failed to send timeout notification: ${notificationError.message}`);
+            }
+        }
+
+        return true;
+    }
+
+    async getLatestFinishedProductSpecificationByProductId(productId: string): Promise<any> {
+        const documents = await this.finishedProductSpecificationDocumentsRepository.find({
+            where: { productId } as any,
+            order: { uploadedAt: 'DESC' } as any,
+        });
+
+        if (!documents || documents.length === 0) {
+            return null;
+        }
+
+        const latestDoc = documents[0];
+
+        // Check if document is stuck and mark as failed if needed
+        const wasMarkedFailed = await this.checkAndMarkStuckFPSDocument(latestDoc);
+
+        return {
+            id: latestDoc.id,
+            filename: latestDoc.filename,
+            documentTitle: latestDoc.documentTitle,
+            documentVersion: latestDoc.documentVersion,
+            documentNumber: latestDoc.documentNumber,
+            uploadedAt: latestDoc.uploadedAt,
+            parseStatus: wasMarkedFailed ? 'Failed' : latestDoc.parseStatus,
+            mlJobStatus: wasMarkedFailed ? 'FAILED' : latestDoc.mlJobStatus,
+        };
     }
 
     async handleFinishedProductSpecificationMLCallback(documentId: string, payload: any): Promise<any> {
@@ -2197,141 +2287,133 @@ export class ProductService {
 
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
-                // Use new context-aware extraction format
-                const extractedSpecs = extractedData?.extracted_specifications || [];
-                const unmatchedRows = extractedData?.unmatched_rows || [];
-                const extractionNotes = extractedData?.metadata?.extraction_notes;
+                // Extract document metadata from the response
+                const metadata = extractedData?.metadata || {};
+                const documentTitle = metadata?.document_title || null;
+                const documentVersion = metadata?.document_version || null;
+                const documentNumber = metadata?.document_number || null;
 
                 this.logger.log(
-                    `Processing ${extractedSpecs.length} matched specifications and ${unmatchedRows.length} unmatched rows`,
+                    `Extracted FPS document metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
+                );
+
+                // Extract raw test specifications from LLM response (new schema format)
+                const testSpecifications = extractedData?.test_specifications || extractedData?.extracted_specifications || [];
+
+                this.logger.log(
+                    `Processing ${testSpecifications.length} extracted test specifications for product ${doc.productId}`,
                 );
 
                 let updatedCount = 0;
+                let createdCount = 0;
                 let skippedCount = 0;
 
                 await this.productRepository.manager.transaction(async (manager) => {
-                    const oldProductData = await this.fetchCompleteProductData(doc.productId, manager);
+                    for (const spec of testSpecifications) {
+                        const testMethod = spec?.test_method || spec?.matched_test_method || '';
+                        const testDescription = spec?.parameter || spec?.matched_test_description || '';
+                        const testSpecification = spec?.specification || '';
+                        const confidence = spec?.confidence || 1.0;
+                        const notes = spec?.notes || '';
 
-                    const upgradeMajor = (doc as any)?.mlExtractionContext?.upgradeMajor;
-                    const versionComment = (doc as any)?.mlExtractionContext?.comment;
-                    if (typeof upgradeMajor === 'boolean') {
-                        const currentRows = await manager.query(
-                            `SELECT version_major, version_minor
-                             FROM products
-                             WHERE id = $1
+                        if (!testMethod) {
+                            this.logger.warn('Skipping spec with missing test_method');
+                            skippedCount++;
+                            continue;
+                        }
+
+                        // ADDITIVE STRATEGY: Only update if the row was created from this same document and is still Pending
+                        // Never overwrite Complete rows or rows from other document imports
+                        // Match based on test_method and test_description only (not test_specifications or test_revision)
+                        // This allows detecting when specifications or revisions have changed
+                        // Normalize test strings to handle minor formatting differences (spaces, commas, special chars)
+                        const normalizedTestMethod = this.normalizeTestString(testMethod);
+                        const normalizedTestDescription = this.normalizeTestString(testDescription);
+
+                        // SQL normalization below mirrors normalizeTestString() TypeScript function:
+                        // 1. LOWER(TRIM()) - lowercase and trim
+                        // 2. REGEXP_REPLACE(..., '[,;:.]', '', 'g') - remove punctuation
+                        // 3. REGEXP_REPLACE(..., '[≥≤±]', '', 'g') - remove special chars
+                        // 4. REPLACE(..., 'µ', 'm') - replace micro symbol with 'm'
+                        // 5. REGEXP_REPLACE(..., '\\s+', ' ', 'g') - normalize multiple spaces to single space
+                        // 6. TRIM() - final trim
+
+                        const existingPendingFromSameDoc = await manager.query(
+                            `SELECT id, test_method, test_description, test_specifications, status
+                             FROM product_testing_requirements
+                             WHERE product_id = $1
+                               AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $2
+                               AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $3
+                               AND extracted_from_document_id = $4
+                               AND status = 'Pending'
                                AND deleted_at IS NULL
                              LIMIT 1`,
-                            [doc.productId],
+                            [doc.productId, normalizedTestMethod, normalizedTestDescription, documentId],
                         );
 
-                        if (currentRows && currentRows.length > 0) {
-                            const currentMajor = currentRows[0].version_major ?? 1;
-                            const currentMinor = currentRows[0].version_minor ?? 0;
-                            const nextMajor = upgradeMajor ? currentMajor + 1 : currentMajor;
-                            const nextMinor = upgradeMajor ? 0 : currentMinor + 1;
-
+                        if (existingPendingFromSameDoc && existingPendingFromSameDoc.length > 0) {
+                            // Update only if it's from the same document and still pending (re-import scenario)
                             await manager.query(
-                                `UPDATE products
-                                 SET version_major = $1,
-                                     version_minor = $2,
-                                     version_created_at = NOW(),
-                                     updated_at = NOW()
-                                 WHERE id = $3`,
-                                [nextMajor, nextMinor, doc.productId],
-                            );
-                        }
-                    }
-
-                    if (Array.isArray(extractedSpecs) && extractedSpecs.length > 0) {
-                        for (const spec of extractedSpecs) {
-                            const matchedTestMethod = spec?.matched_test_method;
-                            const matchedTestDescription = spec?.matched_test_description;
-                            const specification = spec?.specification;
-                            const confidence = spec?.confidence || 1.0;
-                            const notes = spec?.notes;
-                            const extractedMethodText = spec?.extracted_test_method_text;
-                            const extractedParameterText = spec?.extracted_parameter_text;
-
-                            if (!matchedTestMethod || !specification) {
-                                this.logger.warn('Skipping spec with missing matched_test_method or specification');
-                                skippedCount++;
-                                continue;
-                            }
-
-                            // Direct update using the matched_test_method (LLM already did the matching)
-                            const result = await manager.query(
                                 `UPDATE product_testing_requirements
                                  SET test_specifications = $1,
                                      extraction_confidence = $2,
                                      extraction_notes = $3,
                                      last_extracted_at = NOW(),
-                                     extracted_from_document_id = $4,
                                      updated_at = NOW()
-                                 WHERE product_id = $5
-                                   AND test_method = $6
-                                   AND (COALESCE(test_description, '') = COALESCE($7, ''))
+                                 WHERE id = $4`,
+                                [testSpecification, confidence, notes, existingPendingFromSameDoc[0].id],
+                            );
+                            updatedCount++;
+                            this.logger.log(
+                                `Updated pending test_method="${testMethod}" from same document → status=Pending`,
+                            );
+                        } else {
+                            // Check if there's a matching Complete row (for highlighting in review)
+                            // Match based on test_method and test_description only (not test_specifications or test_revision)
+                            // This allows catching when specifications or revisions have changed
+                            // Use normalized strings to handle minor formatting differences
+                            const matchingCompleteRow = await manager.query(
+                                `SELECT id, test_specifications
+                                 FROM product_testing_requirements
+                                 WHERE product_id = $1
+                                   AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(test_method)), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $2
+                                   AND TRIM(REGEXP_REPLACE(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), '[,;:.]', '', 'g'), '[≥≤±]', '', 'g'), 'µ', 'm'), '\\s+', ' ', 'g')) = $3
+                                   AND status = 'Complete'
                                    AND deleted_at IS NULL
-                                 RETURNING id`,
-                                [
-                                    specification,
-                                    confidence,
-                                    notes,
-                                    documentId,
-                                    doc.productId,
-                                    matchedTestMethod,
-                                    matchedTestDescription,
-                                ],
+                                 LIMIT 1`,
+                                [doc.productId, normalizedTestMethod, normalizedTestDescription],
                             );
 
-                            if (result && result.length > 0) {
-                                updatedCount++;
+                            const matchedCompleteId = matchingCompleteRow?.[0]?.id || null;
+
+                            // Always create new row (additive approach)
+                            // This ensures we never overwrite Complete rows or pending rows from other imports
+                            await manager.query(
+                                `INSERT INTO product_testing_requirements
+                                    (id, product_id, test_method, test_description, test_specifications,
+                                     extraction_confidence, extraction_notes, last_extracted_at,
+                                     extracted_from_document_id, matched_complete_requirement_id,
+                                     status, is_required, uic_required, created_at, updated_at)
+                                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, NOW(), $7, $8, 'Pending', true, false, NOW(), NOW())`,
+                                [doc.productId, testMethod, testDescription, testSpecification, confidence, notes, documentId, matchedCompleteId],
+                            );
+                            createdCount++;
+
+                            if (matchedCompleteId) {
                                 this.logger.log(
-                                    `Updated test_method="${matchedTestMethod}" test_description="${matchedTestDescription}" with spec="${specification}" (confidence: ${confidence})`,
+                                    `Created pending test_method="${testMethod}" (MATCHES existing Complete row ${matchedCompleteId})`,
                                 );
                             } else {
-                                skippedCount++;
-                                this.logger.warn(
-                                    `Could not find test_method="${matchedTestMethod}" test_description="${matchedTestDescription}" for product=${doc.productId}. Extracted from: "${extractedMethodText}"`,
+                                this.logger.log(
+                                    `Created new test_method="${testMethod}" desc="${testDescription}" (NEW requirement)`,
                                 );
                             }
-
-                            void extractedParameterText;
                         }
                     }
-
-                    const versionRows = await manager.query(
-                        `SELECT version_major, version_minor
-                         FROM products
-                         WHERE id = $1
-                           AND deleted_at IS NULL
-                         LIMIT 1`,
-                        [doc.productId],
-                    );
-
-                    const versionMajor = versionRows?.[0]?.version_major ?? 1;
-                    const versionMinor = versionRows?.[0]?.version_minor ?? 0;
-
-                    await this.trackProductVersionChanges(
-                        doc.productId,
-                        versionMajor,
-                        versionMinor,
-                        manager,
-                        oldProductData,
-                        (doc as any).uploadedBy || undefined,
-                        (doc as any).mlJobId || undefined,
-                        versionComment,
-                    );
                 });
 
-                // Log unmatched rows for manual review
-                if (Array.isArray(unmatchedRows) && unmatchedRows.length > 0) {
-                    this.logger.warn(
-                        `Found ${unmatchedRows.length} test methods in PDF not in database: ${JSON.stringify(unmatchedRows)}`,
-                    );
-                }
-
                 this.logger.log(
-                    `Extraction complete: ${updatedCount} updated, ${skippedCount} skipped, ${unmatchedRows.length} unmatched`,
+                    `Extraction complete: ${updatedCount} updated, ${createdCount} created, ${skippedCount} skipped (all set to Pending)`,
                 );
 
                 await this.finishedProductSpecificationDocumentsRepository.update(
@@ -2343,22 +2425,35 @@ export class ProductService {
                         mlJobStatus: 'COMPLETED',
                         mlProcessingCompletedAt: new Date(),
                         mlValidationStatus: payload.validationResult?.validation_status || null,
+                        documentTitle,
+                        documentVersion,
+                        documentNumber,
                     } as any,
                 );
 
-                if ((doc as any).uploadedBy) {
+                const pendingCount = updatedCount + createdCount;
+                if ((doc as any).uploadedBy && pendingCount > 0) {
                     await this.createNotification((doc as any).uploadedBy, {
-                        type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
-                        title: 'Document processing completed (Finished Product Specification)',
-                        message: `${doc.filename}`,
-                        actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
-                        metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: 'COMPLETED', confidence: payload.confidence, productId: doc.productId },
+                        type: NotificationType.PENDING_TESTING_REQUIREMENTS,
+                        title: 'Pending testing requirements need review',
+                        message: `${doc.filename} • ${pendingCount} testing requirement${pendingCount > 1 ? 's' : ''} extracted and awaiting your review.`,
+                        actionUrl: `/mpd/products/${doc.productId}`,
+                        metadata: {
+                            entityType: 'FINISHED_PRODUCT_SPECIFICATION',
+                            documentId,
+                            mlJobId: doc.mlJobId,
+                            status: 'COMPLETED',
+                            confidence: payload.confidence,
+                            productId: doc.productId,
+                            pendingCount,
+                        },
                     });
                 }
 
                 return {
                     status: 'success',
                     confidence: payload.confidence,
+                    pendingCount,
                 };
             } catch (error) {
                 await this.finishedProductSpecificationDocumentsRepository.update(
@@ -2376,7 +2471,7 @@ export class ProductService {
                         type: NotificationType.DOCUMENT_PROCESSING_FAILED,
                         title: 'Document processing failed (Finished Product Specification)',
                         message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
-                        actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
+                        actionUrl: `/mpd/products/${doc.productId}`,
                         metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message, productId: doc.productId },
                     });
                 }
@@ -2385,6 +2480,456 @@ export class ProductService {
         }
 
         return { status: 'unknown' };
+    }
+
+    async reviewPendingTestingRequirements(
+        productId: string,
+        payload: {
+            upserts: Array<{
+                id?: string;
+                testMethod?: string;
+                testDescription?: string;
+                testSpecifications?: string;
+                testRevision?: string;
+                isIdentity?: boolean;
+                isConfirmatory?: boolean;
+                isRelease?: boolean;
+                isFull?: boolean;
+            }>;
+            deletes: string[];
+            upgradeMajor: boolean;
+            comment: string;
+            fpsDocumentMetadata?: {
+                documentTitle?: string;
+                documentVersion?: string;
+                documentNumber?: string;
+            };
+        },
+        userId: string,
+    ): Promise<any> {
+        await this.findOne(productId);
+
+        const upserts = payload?.upserts || [];
+        const deletes = payload?.deletes || [];
+        const effectiveUpgradeMajor = payload?.upgradeMajor;
+        const effectiveComment = payload?.comment;
+
+        if (upserts.length === 0 && deletes.length === 0) {
+            throw new BadRequestException('At least one change (upsert or delete) is required');
+        }
+        if (!effectiveComment?.trim()) {
+            throw new BadRequestException('Comment is required');
+        }
+
+        const invalidUpsert = upserts.find((r) => !String(r?.testMethod || '').trim());
+        if (invalidUpsert) {
+            throw new BadRequestException('testMethod is required for all upsert rows');
+        }
+
+        await this.productRepository.manager.transaction(async (manager) => {
+            const oldProductData = await this.fetchCompleteProductData(productId, manager);
+
+            // Deletes (soft delete)
+            for (const id of deletes) {
+                if (!id) {
+                    continue;
+                }
+
+                const res = await manager.query(
+                    `UPDATE product_testing_requirements
+                     SET deleted_at = NOW(), updated_at = NOW()
+                     WHERE id = $1 AND product_id = $2 AND deleted_at IS NULL
+                     RETURNING id`,
+                    [id, productId],
+                );
+
+
+                if (!res || res.length === 0) {
+                    const exists = await manager.query(
+                        `SELECT id FROM product_testing_requirements WHERE id = $1 AND product_id = $2 LIMIT 1`,
+                        [id, productId],
+                    );
+                    if (!exists || exists.length === 0) {
+                        throw new BadRequestException(`Testing requirement ${id} not found for this product`);
+                    }
+                }
+            }
+
+            // Upserts: update existing or create new
+            for (const req of upserts) {
+                const testMethod = String(req?.testMethod || '').trim();
+                const testDescription = String(req?.testDescription ?? '').trim();
+                const testSpecifications = String(req?.testSpecifications ?? '').trim();
+                const testRevision = String(req?.testRevision ?? '').trim();
+                const isIdentity = req?.isIdentity ?? false;
+                const isConfirmatory = req?.isConfirmatory ?? false;
+                const isRelease = req?.isRelease ?? false;
+                const isFull = req?.isFull ?? false;
+
+                // Normalize for comparison to handle minor formatting differences
+                const normalizedTestMethod = this.normalizeTestString(testMethod);
+                const normalizedTestDescription = this.normalizeTestString(testDescription);
+                const normalizedTestSpecifications = this.normalizeTestString(testSpecifications);
+                const normalizedTestRevision = this.normalizeTestString(testRevision);
+
+                // SQL normalization logic mirrors the normalizeTestString TypeScript function to ensure consistent matching:
+                // 1. LOWER() - convert to lowercase
+                // 2. TRIM() - remove leading/trailing whitespace
+                // 3. REPLACE(..., ',', '') - remove commas
+                // 4. REPLACE(..., ';', '') - remove semicolons
+                // 5. REPLACE(..., ':', '') - remove colons
+                // 6. REPLACE(..., '.', '') - remove periods
+                // 7. REPLACE(..., '≥', '') - remove greater-than-or-equal symbol
+                // 8. REPLACE(..., '≤', '') - remove less-than-or-equal symbol
+                // 9. REPLACE(..., '±', '') - remove plus-minus symbol
+                // 10. REPLACE(..., 'µ', 'm') - replace micro symbol with 'm'
+                // 11. REGEXP_REPLACE(..., '\\s+', ' ', 'g') - normalize multiple spaces to single space
+                const matchingCompleteRows = await manager.query(
+                    `SELECT id
+                     FROM product_testing_requirements
+                     WHERE product_id = $1
+                       AND status = 'Complete'
+                       AND deleted_at IS NULL
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(test_method)), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $2
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(COALESCE(test_description, ''))), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $3
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(COALESCE(test_specifications, ''))), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $4
+                       AND REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(COALESCE(test_revision, ''))), ',', ''), ';', ''), ':', ''), '.', ''), '≥', ''), '≤', ''), '±', ''), 'µ', 'm'), '\\s+', ' ', 'g') = $5
+                     LIMIT 1`,
+                    [productId, normalizedTestMethod, normalizedTestDescription, normalizedTestSpecifications, normalizedTestRevision],
+                );
+                const matchingCompleteId: string | undefined = matchingCompleteRows?.[0]?.id;
+
+                if (req.id) {
+                    // Check if this pending row has a matched Complete row
+                    const pendingRowData = await manager.query(
+                        `SELECT id, status, matched_complete_requirement_id
+                         FROM product_testing_requirements
+                         WHERE id = $1
+                           AND product_id = $2
+                           AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [req.id, productId],
+                    );
+
+                    const matchedCompleteRequirementId = pendingRowData?.[0]?.matched_complete_requirement_id;
+
+                    // If this pending row matches an existing Complete row
+                    if (matchedCompleteRequirementId && pendingRowData?.[0]?.status === 'Pending') {
+                        // First, fetch the matched Complete row to check if there are any changes
+                        const matchedCompleteRow = await manager.query(
+                            `SELECT test_method, test_description, test_specifications, test_revision,
+                                    is_identity, is_confirmatory, is_release, is_full
+                             FROM product_testing_requirements
+                             WHERE id = $1
+                               AND product_id = $2
+                               AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [matchedCompleteRequirementId, productId],
+                        );
+
+                        if (matchedCompleteRow && matchedCompleteRow.length > 0) {
+                            const oldRow = matchedCompleteRow[0];
+
+                            // Compare all relevant fields to check if anything actually changed
+                            // Use normalized comparison for text fields to ignore minor formatting differences
+                            const hasChanges =
+                                this.normalizeTestString(oldRow.test_method || '') !== normalizedTestMethod ||
+                                this.normalizeTestString(oldRow.test_description || '') !== normalizedTestDescription ||
+                                this.normalizeTestString(oldRow.test_specifications || '') !== normalizedTestSpecifications ||
+                                this.normalizeTestString(oldRow.test_revision || '') !== normalizedTestRevision ||
+                                oldRow.is_identity !== isIdentity ||
+                                oldRow.is_confirmatory !== isConfirmatory ||
+                                oldRow.is_release !== isRelease ||
+                                oldRow.is_full !== isFull;
+
+                            if (hasChanges) {
+                                // Only replace if there are actual changes
+                                // Soft-delete the old Complete row
+                                await manager.query(
+                                    `UPDATE product_testing_requirements
+                                     SET deleted_at = NOW(), updated_at = NOW()
+                                     WHERE id = $1
+                                       AND product_id = $2
+                                       AND deleted_at IS NULL`,
+                                    [matchedCompleteRequirementId, productId],
+                                );
+
+                                // Upgrade the pending row to Complete with new values
+                                await manager.query(
+                                    `UPDATE product_testing_requirements
+                                     SET status = 'Complete',
+                                         test_method = $1,
+                                         test_description = $2,
+                                         test_specifications = $3,
+                                         test_revision = $4,
+                                         is_identity = $5,
+                                         is_confirmatory = $6,
+                                         is_release = $7,
+                                         is_full = $8,
+                                         matched_complete_requirement_id = NULL,
+                                         updated_at = NOW()
+                                     WHERE id = $9
+                                       AND product_id = $10
+                                       AND deleted_at IS NULL`,
+                                    [
+                                        testMethod,
+                                        testDescription,
+                                        testSpecifications,
+                                        testRevision,
+                                        isIdentity,
+                                        isConfirmatory,
+                                        isRelease,
+                                        isFull,
+                                        req.id,
+                                        productId,
+                                    ],
+                                );
+
+                                this.logger.log(
+                                    `Replaced Complete row ${matchedCompleteRequirementId} with Pending row ${req.id} for test "${testMethod}" (changes detected)`,
+                                );
+                            } else {
+                                // No changes - just delete the pending row and keep the Complete row as-is
+                                await manager.query(
+                                    `UPDATE product_testing_requirements
+                                     SET deleted_at = NOW(), updated_at = NOW()
+                                     WHERE id = $1
+                                       AND product_id = $2
+                                       AND deleted_at IS NULL`,
+                                    [req.id, productId],
+                                );
+
+                                this.logger.log(
+                                    `No changes detected for matched row ${matchedCompleteRequirementId}, deleted pending row ${req.id} for test "${testMethod}"`,
+                                );
+                            }
+                        }
+                        continue;
+                    }
+
+                    // Legacy duplicate detection logic (for rows without matchedCompleteRequirementId)
+                    if (matchingCompleteId && matchingCompleteId !== req.id) {
+                        if (pendingRowData?.[0]?.status === 'Pending') {
+                            await manager.query(
+                                `UPDATE product_testing_requirements
+                                 SET is_identity = $1,
+                                     is_confirmatory = $2,
+                                     is_release = $3,
+                                     is_full = $4,
+                                     updated_at = NOW()
+                                 WHERE id = $5
+                                   AND product_id = $6
+                                   AND deleted_at IS NULL`,
+                                [isIdentity, isConfirmatory, isRelease, isFull, matchingCompleteId, productId],
+                            );
+
+                            await manager.query(
+                                `UPDATE product_testing_requirements
+                                 SET deleted_at = NOW(), updated_at = NOW()
+                                 WHERE id = $1
+                                   AND product_id = $2
+                                   AND deleted_at IS NULL`,
+                                [req.id, productId],
+                            );
+
+                            continue;
+                        }
+                    }
+
+                    // Normal update for existing row
+                    const updateFields: any = {
+                        status: 'Complete',
+                        updated_at: new Date(),
+                        test_method: testMethod,
+                        test_description: testDescription,
+                        test_specifications: testSpecifications,
+                        test_revision: testRevision,
+                        is_identity: isIdentity,
+                        is_confirmatory: isConfirmatory,
+                        is_release: isRelease,
+                        is_full: isFull,
+                    };
+
+                    const setClauses = Object.keys(updateFields)
+                        .map((key, i) => `"${key}" = $${i + 3}`)
+                        .join(', ');
+                    const values = Object.values(updateFields);
+
+                    const result = await manager.query(
+                        `UPDATE product_testing_requirements
+                         SET ${setClauses}
+                         WHERE id = $1 AND product_id = $2 AND deleted_at IS NULL
+                         RETURNING id`,
+                        [req.id, productId, ...values],
+                    );
+
+                    if (!result || result.length === 0) {
+                        const exists = await manager.query(
+                            `SELECT id FROM product_testing_requirements WHERE id = $1 AND product_id = $2 AND deleted_at IS NULL LIMIT 1`,
+                            [req.id, productId],
+                        );
+                        if (!exists || exists.length === 0) {
+                            throw new BadRequestException(`Testing requirement ${req.id} not found for this product`);
+                        }
+                    }
+                } else {
+                    if (matchingCompleteId) {
+                        await manager.query(
+                            `UPDATE product_testing_requirements
+                             SET is_identity = $1,
+                                 is_confirmatory = $2,
+                                 is_release = $3,
+                                 is_full = $4,
+                                 updated_at = NOW()
+                             WHERE id = $5
+                               AND product_id = $6
+                               AND deleted_at IS NULL`,
+                            [isIdentity, isConfirmatory, isRelease, isFull, matchingCompleteId, productId],
+                        );
+                        continue;
+                    }
+
+                    await manager.query(
+                        `INSERT INTO product_testing_requirements
+                            (id, product_id, test_method, test_description, test_specifications, test_revision,
+                             is_identity, is_confirmatory, is_release, is_full,
+                             status, is_required, uic_required, created_at, updated_at)
+                         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, 'Complete', true, false, NOW(), NOW())`,
+                        [
+                            productId,
+                            testMethod,
+                            testDescription,
+                            testSpecifications,
+                            testRevision,
+                            isIdentity,
+                            isConfirmatory,
+                            isRelease,
+                            isFull,
+                        ],
+                    );
+                }
+            }
+
+            // Update FPS document metadata if provided
+            if (payload.fpsDocumentMetadata) {
+                const { documentTitle, documentVersion, documentNumber } = payload.fpsDocumentMetadata;
+
+                if (documentTitle || documentVersion || documentNumber) {
+                    // Find the latest FPS document for this product
+                    const latestFpsDoc = await manager.query(
+                        `SELECT id FROM finished_product_specification_documents
+                         WHERE product_id = $1
+                         AND deleted_at IS NULL
+                         ORDER BY uploaded_at DESC
+                         LIMIT 1`,
+                        [productId],
+                    );
+
+                    if (latestFpsDoc && latestFpsDoc.length > 0) {
+                        const fpsDocId = latestFpsDoc[0].id;
+
+                        // Update the FPS document with the metadata
+                        await manager.query(
+                            `UPDATE finished_product_specification_documents
+                             SET document_title = COALESCE($1, document_title),
+                                 document_version = COALESCE($2, document_version),
+                                 document_number = COALESCE($3, document_number),
+                                 updated_at = NOW()
+                             WHERE id = $4`,
+                            [documentTitle, documentVersion, documentNumber, fpsDocId],
+                        );
+
+                        this.logger.log(
+                            `Updated FPS document ${fpsDocId} metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
+                        );
+                    }
+                }
+            }
+
+            // Upgrade version
+            const currentRows = await manager.query(
+                `SELECT version_major, version_minor FROM products WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+                [productId],
+            );
+
+            if (currentRows && currentRows.length > 0) {
+                const currentMajor = currentRows[0].version_major ?? 1;
+                const currentMinor = currentRows[0].version_minor ?? 0;
+                const nextMajor = effectiveUpgradeMajor ? currentMajor + 1 : currentMajor;
+                const nextMinor = effectiveUpgradeMajor ? 0 : currentMinor + 1;
+
+                await manager.query(
+                    `UPDATE products SET version_major = $1, version_minor = $2, version_created_at = NOW(), updated_at = NOW() WHERE id = $3`,
+                    [nextMajor, nextMinor, productId],
+                );
+            }
+
+            // Track version changes
+            const versionRows = await manager.query(
+                `SELECT version_major, version_minor FROM products WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+                [productId],
+            );
+            const versionMajor = versionRows?.[0]?.version_major ?? 1;
+            const versionMinor = versionRows?.[0]?.version_minor ?? 0;
+
+            // Get the ml_job_id from the latest FPS document (if exists) to track document metadata in version history
+            let mlJobId: string | undefined = undefined;
+            const latestFpsDocForTracking = await manager.query(
+                `SELECT ml_job_id FROM finished_product_specification_documents
+                 WHERE product_id = $1
+                 AND deleted_at IS NULL
+                 AND ml_job_id IS NOT NULL
+                 ORDER BY uploaded_at DESC
+                 LIMIT 1`,
+                [productId],
+            );
+            if (latestFpsDocForTracking && latestFpsDocForTracking.length > 0) {
+                mlJobId = latestFpsDocForTracking[0].ml_job_id;
+            }
+
+            await this.trackProductVersionChanges(
+                productId,
+                versionMajor,
+                versionMinor,
+                manager,
+                oldProductData,
+                userId,
+                mlJobId,
+                effectiveComment,
+            );
+        });
+
+        return {
+            status: 'success',
+            message: `Testing requirements reviewed and version upgraded`,
+        };
+    }
+
+    async rejectPendingTestingRequirements(
+        productId: string,
+        comment: string | undefined,
+        userId: string,
+    ): Promise<{ success: boolean; deletedCount: number }> {
+        await this.findOne(productId);
+
+        const result = await this.productRepository.manager.query(
+            `UPDATE product_testing_requirements
+             SET deleted_at = NOW(), updated_at = NOW()
+             WHERE product_id = $1 AND status = 'Pending' AND deleted_at IS NULL
+             RETURNING id`,
+            [productId],
+        );
+
+        const deletedCount = result?.length || 0;
+
+        // Log rejection for audit purposes
+        if (deletedCount > 0) {
+            this.logger.log(
+                `User ${userId} rejected ${deletedCount} pending testing requirements for product ${productId}${comment ? `: ${comment}` : ''}`,
+            );
+        }
+
+        return { success: true, deletedCount };
     }
 
     async handleApprovedCarrierMLCallback(documentId: string, payload: any): Promise<any> {
@@ -2990,14 +3535,6 @@ export class ProductService {
 
         if (packagingComponentsToProcess.length > 0) {
             await this.processPackagingComponents(packagingComponentsToProcess, productId, manager);
-        }
-
-        if (variant.specifications && variant.specifications.tests && Array.isArray(variant.specifications.tests)) {
-            await this.processTestingRequirements(variant.specifications.tests, productId, organizationMap, manager);
-        }
-
-        if (variant.test_specifications && Array.isArray(variant.test_specifications)) {
-            await this.processTestingRequirements(variant.test_specifications, productId, organizationMap, manager);
         }
 
         if (variant.preservatives && Array.isArray(variant.preservatives)) {
@@ -4028,147 +4565,6 @@ export class ProductService {
         return withoutLabel.trim();
     }
 
-    /**
-     * Helper: Process testing requirements from test methods
-     */
-    private async processTestingRequirements(
-        tests: any[],
-        productId: string,
-        organizationMap: Map<string, string>,
-        manager: any,
-    ): Promise<void> {
-        for (const test of tests) {
-            const rawTestMethod = test.test_method_name || test.test_name || test.testType;
-            if (!rawTestMethod) {
-                continue;
-            }
-
-            let testMethod: string = String(rawTestMethod).trim();
-            let testDescription: string | null =
-                typeof test.test_method_description === 'string' && test.test_method_description.trim()
-                    ? test.test_method_description.trim()
-                    : null;
-
-            // If description is missing, try to infer it from the method name (e.g., "WSM#4 Appearance")
-            if (!testDescription && testMethod.includes(' ')) {
-                const [firstToken, ...rest] = testMethod.split(' ');
-                const restText = rest.join(' ').trim();
-                // Only split when the first token looks like a method identifier (contains digit/#)
-                if (firstToken && restText && /[0-9#]/.test(firstToken)) {
-                    testMethod = firstToken.trim();
-                    testDescription = restText;
-                }
-            }
-
-            let testSpecifications: string | null = null;
-            const rawSpecs =
-                test.test_specifications ||
-                test.test_specification ||
-                test.specifications ||
-                test.specification ||
-                null;
-            if (typeof rawSpecs === 'string') {
-                testSpecifications = rawSpecs.trim() || null;
-            } else if (rawSpecs && typeof rawSpecs === 'object') {
-                try {
-                    testSpecifications = JSON.stringify(rawSpecs);
-                } catch {
-                    testSpecifications = null;
-                }
-            }
-
-            const testRevision = test.test_revision || test.test_method_revision_number || null;
-            const testValidation = test.test_validation || test.test_method_validation || null;
-
-            const approvalDateRaw =
-                test.test_validation_approval_date ||
-                test.validation_approved_date ||
-                test.validationApprovalDate ||
-                null;
-            let testValidationApprovalDate: Date | null = null;
-            if (approvalDateRaw instanceof Date) {
-                testValidationApprovalDate = isNaN(approvalDateRaw.getTime()) ? null : approvalDateRaw;
-            } else if (typeof approvalDateRaw === 'string') {
-                testValidationApprovalDate = this.parseDate(approvalDateRaw);
-            }
-
-            let testerOrgId: string | null = null;
-            if (test.tester_details) {
-                for (const [orgName, orgId] of organizationMap.entries()) {
-                    if (test.tester_details.toLowerCase().includes(orgName.toLowerCase())) {
-                        testerOrgId = orgId;
-                        break;
-                    }
-                }
-            }
-
-            const comments =
-                test.method || test.assigned_number
-                    ? `Method: ${test.method || ''}${test.assigned_number ? ` (Assigned #: ${test.assigned_number})` : ''}${test.tester_details ? ` | Tester: ${test.tester_details}` : ''}`
-                    : null;
-
-            const existing = await manager.query(
-                `SELECT id FROM product_testing_requirements
-                 WHERE product_id = $1
-                 AND test_method = $2
-                 AND (COALESCE(test_description, '') = COALESCE($3, ''))
-                 AND (COALESCE(test_specifications, '') = COALESCE($4, ''))
-                 AND deleted_at IS NULL
-                 LIMIT 1`,
-                [productId, testMethod, testDescription, testSpecifications],
-            );
-
-            if (existing && existing.length > 0) {
-                await manager.query(
-                    `UPDATE product_testing_requirements
-                     SET is_required = $1,
-                         testing_organization_id = COALESCE($2, testing_organization_id),
-                         test_revision = COALESCE($3, test_revision),
-                         test_validation = COALESCE($4, test_validation),
-                         test_validation_approval_date = COALESCE($5, test_validation_approval_date),
-                         test_description = COALESCE($6, test_description),
-                         test_specifications = COALESCE($7, test_specifications),
-                         comments = COALESCE($8, comments),
-                         updated_at = NOW()
-                     WHERE id = $9`,
-                    [
-                        true,
-                        testerOrgId,
-                        testRevision,
-                        testValidation,
-                        testValidationApprovalDate,
-                        testDescription,
-                        testSpecifications,
-                        comments,
-                        existing[0].id,
-                    ],
-                );
-                this.logger.log(`Updated testing requirement for product ${productId}: ${testMethod}`);
-            } else {
-                await manager.query(
-                    `INSERT INTO product_testing_requirements (
-                        product_id, test_method, test_description, test_specifications,
-                        is_required, testing_organization_id, comments,
-                        test_revision, test_validation, test_validation_approval_date
-                    )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                    [
-                        productId,
-                        testMethod,
-                        testDescription,
-                        testSpecifications,
-                        true, // is_required
-                        testerOrgId,
-                        comments,
-                        testRevision,
-                        testValidation,
-                        testValidationApprovalDate,
-                    ],
-                );
-                this.logger.log(`Created testing requirement for product ${productId}: ${testMethod}`);
-            }
-        }
-    }
     getDosageFormEnum(rawDosageString: string) {
         if (!rawDosageString || typeof rawDosageString !== 'string') {
             return 'OTHER';
@@ -4482,19 +4878,19 @@ export class ProductService {
 
     private async fetchDocumentByMlJobId(mlJobId: string, manager: any): Promise<any> {
         const documents = await manager.query(
-            `SELECT filename, storage_uri, created_at
+            `SELECT filename, storage_uri, created_at, document_title, document_version, document_number, document_type
              FROM (
-                 SELECT filename, storage_uri, created_at
+                 SELECT filename, storage_uri, created_at, NULL as document_title, NULL as document_version, NULL as document_number, 'MPD' as document_type
                  FROM mpd_documents
                  WHERE ml_job_id = $1
                    AND deleted_at IS NULL
                  UNION ALL
-                 SELECT filename, storage_uri, created_at
+                 SELECT filename, storage_uri, created_at, NULL as document_title, NULL as document_version, NULL as document_number, 'CARRIER' as document_type
                  FROM approved_carrier_documents
                  WHERE ml_job_id = $1
                    AND deleted_at IS NULL
                  UNION ALL
-                 SELECT filename, storage_uri, created_at
+                 SELECT filename, storage_uri, created_at, document_title, document_version, document_number, 'FPS' as document_type
                  FROM finished_product_specification_documents
                  WHERE ml_job_id = $1
                    AND deleted_at IS NULL
@@ -4508,6 +4904,10 @@ export class ProductService {
             return {
                 filename: documents[0].filename,
                 storageUri: documents[0].storage_uri,
+                documentTitle: documents[0].document_title,
+                documentVersion: documents[0].document_version,
+                documentNumber: documents[0].document_number,
+                documentType: documents[0].document_type,
             };
         }
 
@@ -4599,6 +4999,10 @@ export class ProductService {
                     ptr.test_description,
                     ptr.test_specifications,
                     ptr.test_revision,
+                    ptr.is_identity,
+                    ptr.is_confirmatory,
+                    ptr.is_release,
+                    ptr.is_full,
                     ptr.test_validation,
                     ptr.test_validation_approval_date,
                     ptr.extraction_confidence,
@@ -4606,6 +5010,7 @@ export class ProductService {
                     ptr.last_extracted_at
              FROM product_testing_requirements ptr
              WHERE ptr.product_id = $1
+             AND ptr.status = 'Complete'
                AND ptr.deleted_at IS NULL`,
             [productId],
         );

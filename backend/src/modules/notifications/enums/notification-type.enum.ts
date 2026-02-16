@@ -83,6 +83,11 @@ export enum NotificationType {
     MPD_DUPLICATE_PRODUCT_ERROR = 'MPD_DUPLICATE_PRODUCT_ERROR',
 
     // ============================================
+    // PRODUCT TESTING REQUIREMENTS
+    // ============================================
+    PENDING_TESTING_REQUIREMENTS = 'PENDING_TESTING_REQUIREMENTS',
+
+    // ============================================
     // SAMPLE MANAGEMENT
     // ============================================
     SAMPLE_REQUEST_CREATED = 'SAMPLE_REQUEST_CREATED',

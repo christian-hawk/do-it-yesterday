@@ -28,7 +28,7 @@ export class ProductTestingRequirementsEntity {
     product: ProductEntity;
 
     @ApiProperty({ example: 'WSM#4', description: 'Test method identifier/name' })
-    @Column({ type: 'varchar', length: 100, name: 'test_method' })
+    @Column({ type: 'varchar', length: 256, name: 'test_method' })
     testMethod: string;
 
     @ApiProperty({ example: 'Appearance', description: 'Test method description', required: false })
@@ -46,6 +46,22 @@ export class ProductTestingRequirementsEntity {
     @ApiProperty({ example: 'Rev 2', description: 'Test method revision', required: false })
     @Column({ type: 'text', nullable: true, name: 'test_revision' })
     testRevision?: string;
+
+    @ApiProperty({ example: false, description: 'Is identity testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_identity' })
+    isIdentity: boolean;
+
+    @ApiProperty({ example: false, description: 'Is confirmatory testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_confirmatory' })
+    isConfirmatory: boolean;
+
+    @ApiProperty({ example: false, description: 'Is release testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_release' })
+    isRelease: boolean;
+
+    @ApiProperty({ example: false, description: 'Is full testing?' })
+    @Column({ type: 'boolean', default: false, name: 'is_full' })
+    isFull: boolean;
 
     @ApiProperty({ example: 'Validated', description: 'Test method validation status', required: false })
     @Column({ type: 'text', nullable: true, name: 'test_validation' })
@@ -99,6 +115,10 @@ export class ProductTestingRequirementsEntity {
     @Column({ type: 'text', nullable: true, name: 'comments' })
     comments: string;
 
+    @ApiProperty({ example: 'Complete', description: 'Status of the testing requirement (Pending or Complete)', required: false })
+    @Column({ type: 'varchar', length: 20, default: 'Complete', name: 'status' })
+    status: string;
+
     @ApiProperty({ example: 0.95, description: 'ML extraction confidence score (0.0 to 1.0)', required: false })
     @Column({ type: 'decimal', precision: 5, scale: 4, nullable: true, name: 'extraction_confidence' })
     extractionConfidence: number | null;
@@ -126,6 +146,14 @@ export class ProductTestingRequirementsEntity {
     })
     @Column({ type: 'uuid', nullable: true, name: 'extracted_from_document_id' })
     extractedFromDocumentId: string | null;
+
+    @ApiProperty({
+        example: '550e8400-e29b-41d4-a716-446655440000',
+        description: 'Reference to the Complete requirement that this pending row would replace/update',
+        required: false,
+    })
+    @Column({ type: 'uuid', nullable: true, name: 'matched_complete_requirement_id' })
+    matchedCompleteRequirementId: string | null;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })

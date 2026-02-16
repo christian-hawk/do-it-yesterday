@@ -853,6 +853,68 @@ export class ProductVersioningService {
             createdBy: userId,
         } as Partial<ProductVersionChangeEntity>);
 
+        // Track document type (FPS vs MPD)
+        if (newDocument?.documentType) {
+            changes.push({
+                productId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.CREATED,
+                fieldName: 'document_type',
+                fieldLabel: 'Document Type',
+                oldValue: undefined,
+                newValue: newDocument.documentType,
+                changeCategory: ChangeCategory.BASIC_INFO,
+                createdBy: userId,
+            } as Partial<ProductVersionChangeEntity>);
+        }
+
+        // Track FPS document metadata (title, version, number)
+        if (newDocument?.documentTitle) {
+            changes.push({
+                productId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.CREATED,
+                fieldName: 'fps_document_title',
+                fieldLabel: 'FPS Document Title',
+                oldValue: undefined,
+                newValue: newDocument.documentTitle,
+                changeCategory: ChangeCategory.BASIC_INFO,
+                createdBy: userId,
+            } as Partial<ProductVersionChangeEntity>);
+        }
+
+        if (newDocument?.documentVersion) {
+            changes.push({
+                productId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.CREATED,
+                fieldName: 'fps_document_version',
+                fieldLabel: 'FPS Document Version',
+                oldValue: undefined,
+                newValue: newDocument.documentVersion,
+                changeCategory: ChangeCategory.BASIC_INFO,
+                createdBy: userId,
+            } as Partial<ProductVersionChangeEntity>);
+        }
+
+        if (newDocument?.documentNumber) {
+            changes.push({
+                productId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.CREATED,
+                fieldName: 'fps_document_number',
+                fieldLabel: 'FPS Document Number',
+                oldValue: undefined,
+                newValue: newDocument.documentNumber,
+                changeCategory: ChangeCategory.BASIC_INFO,
+                createdBy: userId,
+            } as Partial<ProductVersionChangeEntity>);
+        }
+
     }
 
 

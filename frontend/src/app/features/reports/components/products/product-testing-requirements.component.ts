@@ -12,7 +12,9 @@ import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { HeaderComponent } from '@/app/shared/components';
 import { ProductService } from '@/app/core/services';
+import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
 import { ProductResponseDto } from '@qc/shared';
+import { firstValueFrom } from 'rxjs';
 
 interface ProductWithTestingInfo extends ProductResponseDto {
     testingOrganizations?: any[];
@@ -240,25 +242,43 @@ interface ProductWithTestingInfo extends ProductResponseDto {
                                                         Testing Requirements
                                                     </h4>
                                                     @if (product.testingRequirements && product.testingRequirements.length > 0) {
-                                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                            @for (req of product.testingRequirements; track req.id) {
-                                                                <div class="p-3 bg-gray-50 rounded border border-gray-100">
-                                                                    <div class="flex items-center justify-between">
-                                                                        <span class="font-medium text-sm">{{ req.testName || 'Test' }}</span>
-                                                                        <p-tag
-                                                                            [value]="req.isRequired ? 'Required' : 'Optional'"
-                                                                            [severity]="req.isRequired ? 'info' : 'secondary'"
-                                                                            styleClass="text-xs"
-                                                                        />
-                                                                    </div>
-                                                                    @if (req.testingMethod) {
-                                                                        <div class="text-xs text-gray-500 mt-1">Method: {{ req.testingMethod }}</div>
+                                                        <div class="overflow-x-auto">
+                                                            <table class="w-full text-sm">
+                                                                <thead>
+                                                                    <tr class="border-b">
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Method</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Description</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Specification</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Revision</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Identity</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Confirmatory</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Release</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Full</th>
+                                                                        <th class="text-left py-2 text-gray-500 font-medium">Required</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    @for (req of product.testingRequirements; track req.id) {
+                                                                        <tr class="border-b border-gray-50 align-top">
+                                                                            <td class="py-2 pr-4 font-medium">{{ req.testMethod || '—' }}</td>
+                                                                            <td class="py-2 pr-4">{{ req.testDescription || '—' }}</td>
+                                                                            <td class="py-2 pr-4 text-xs text-gray-600 whitespace-pre-wrap">{{ req.testSpecifications || '—' }}</td>
+                                                                            <td class="py-2 pr-4">{{ req.testRevision || '—' }}</td>
+                                                                            <td class="py-2 pr-4">{{ req.isIdentity ? 'Yes' : 'No' }}</td>
+                                                                            <td class="py-2 pr-4">{{ req.isConfirmatory ? 'Yes' : 'No' }}</td>
+                                                                            <td class="py-2 pr-4">{{ req.isRelease ? 'Yes' : 'No' }}</td>
+                                                                            <td class="py-2 pr-4">{{ req.isFull ? 'Yes' : 'No' }}</td>
+                                                                            <td class="py-2">
+                                                                                <p-tag
+                                                                                    [value]="req.isRequired ? 'Required' : 'Optional'"
+                                                                                    [severity]="req.isRequired ? 'info' : 'secondary'"
+                                                                                    styleClass="text-xs"
+                                                                                />
+                                                                            </td>
+                                                                        </tr>
                                                                     }
-                                                                    @if (req.specifications) {
-                                                                        <div class="text-xs text-gray-400 mt-1">Spec: {{ req.specifications }}</div>
-                                                                    }
-                                                                </div>
-                                                            }
+                                                                </tbody>
+                                                            </table>
                                                         </div>
                                                     } @else {
                                                         <p class="text-gray-400 text-sm">No testing requirements configured</p>
@@ -292,6 +312,7 @@ interface ProductWithTestingInfo extends ProductResponseDto {
 })
 export class ProductTestingRequirementsComponent implements OnInit {
     private productService = inject(ProductService);
+    private productTestingRequirementsService = inject(ProductTestingRequirementsService);
     private messageService = inject(MessageService);
     private fb = inject(FormBuilder);
 
@@ -347,13 +368,15 @@ export class ProductTestingRequirementsComponent implements OnInit {
         product.loadingDetails = true;
 
         try {
-            const [testers] = await Promise.all([
+            const [testers, testingRequirements] = await Promise.all([
                 this.productService.getTesterOrganizationsForProduct(product.id),
+                firstValueFrom(this.productTestingRequirementsService.getByProductId(product.id)),
             ]);
 
             product.testingOrganizations = testers || [];
             product.sampleRequirements = []; // Would need API endpoint
-            product.testingRequirements = []; // Would need API endpoint
+            const arr = Array.isArray(testingRequirements) ? testingRequirements : [];
+            product.testingRequirements = arr.filter((r: any) => !r.status || r.status === 'Complete');
         } catch (error) {
             console.error('Error loading product details:', error);
             product.testingOrganizations = [];

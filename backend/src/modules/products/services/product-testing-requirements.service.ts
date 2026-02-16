@@ -54,6 +54,20 @@ export class ProductTestingRequirementsService {
         });
     }
 
+    async findByProductIdAndStatus(productId: string, status: string): Promise<ProductTestingRequirementsEntity[]> {
+        return await this.productTestingRequirementsRepository.findAllExtended({
+            where: { productId, status },
+            orderBy: { field: 'testMethod', direction: 'ASC' },
+        });
+    }
+
+    async countByProductIdAndStatus(productId: string, status: string): Promise<number> {
+        const items = await this.productTestingRequirementsRepository.findAllExtended({
+            where: { productId, status },
+        });
+        return items.length;
+    }
+
     async update(
         id: string,
         data: Partial<ProductTestingRequirementsEntity>,

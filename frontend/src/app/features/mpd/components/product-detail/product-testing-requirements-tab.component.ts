@@ -40,11 +40,18 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                         Test Revision
                                     </th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Test Validation
+                                        Release
                                     </th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Validation Approval Date
+                                        Full
                                     </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Confirmatory
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Identity
+                                    </th>
+                                   
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                         Comments
                                     </th>
@@ -71,14 +78,19 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                     <td class="px-6 py-4">
                                         <div class="text-sm text-gray-900">{{ requirement.testRevision || '—' }}</div>
                                     </td>
-                                    <td class="px-6 py-4">
-                                        <div class="text-sm text-gray-900">{{ requirement.testValidation || '—' }}</div>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ requirement.isRelease ? 'Yes' : 'No' }}</div>
                                     </td>
-                                    <td class="px-6 py-4">
-                                        <div class="text-sm text-gray-900">
-                                            {{ requirement.testValidationApprovalDate ? (requirement.testValidationApprovalDate | date: 'mediumDate') : '—' }}
-                                        </div>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ requirement.isFull ? 'Yes' : 'No' }}</div>
                                     </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ requirement.isConfirmatory ? 'Yes' : 'No' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ requirement.isIdentity ? 'Yes' : 'No' }}</div>
+                                    </td>
+                                   
                                     <td class="px-6 py-4">
                                         <div class="text-sm text-gray-900 whitespace-pre-wrap">{{ requirement.comments || '—' }}</div>
                                     </td>
@@ -116,6 +128,10 @@ export class ProductTestingRequirementsTabComponent implements OnInit {
         this.testingRequirementsService
             .getByProductId(this.productId)
             .pipe(
+                map((requirements) => {
+                    const arr = Array.isArray(requirements) ? requirements : [];
+                    return arr.filter((r: any) => !r.status || r.status === 'Complete');
+                }),
                 switchMap((requirements) => {
                     const requirementsArray = Array.isArray(requirements) ? requirements : [];
 
