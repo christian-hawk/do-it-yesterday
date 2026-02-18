@@ -24,6 +24,7 @@ interface SampleRequirementRowVm {
     qtyForTesting: string;
     noteForTesting: string;
     qtyForIdTesting: string;
+    noteForIdTesting: string;
     qtyForQc: string;
     noteForQc: string;
     qtyForRetains: string;
@@ -232,7 +233,10 @@ interface ClientUserOption {
                                                 <label class="block text-sm font-medium text-gray-700 mb-1">QTY for ID Testing (units)</label>
                                                 <input pInputText class="w-full" formControlName="qtyForIdTesting" />
                                             </div>
-                                            <div></div>
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">Note for ID Testing</label>
+                                                <textarea pInputTextarea rows="2" class="w-full" formControlName="noteForIdTesting"></textarea>
+                                            </div>
 
                                             <div>
                                                 <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Q&C (units)</label>
@@ -357,6 +361,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                 qtyForRetains: r.qtyForRetains,
                 qtyForOtherSamples: r.qtyForOtherSamples,
                 noteForTesting: r.noteForTesting,
+                noteForIdTesting: r.noteForIdTesting,
                 noteForQc: r.noteForQc,
                 noteForRetains: r.noteForRetains,
                 noteForOtherSamples: r.noteForOtherSamples,
@@ -498,6 +503,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         qtyForTesting: req?.qtyForTesting || '',
                         noteForTesting: req?.noteForTesting || '',
                         qtyForIdTesting: req?.qtyForIdTesting || '',
+                        noteForIdTesting: req?.noteForIdTesting || '',
                         qtyForQc: req?.qtyForQc || '',
                         noteForQc: req?.noteForQc || '',
                         qtyForRetains: req?.qtyForRetains || '',
@@ -525,6 +531,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         qtyForTesting: '',
                         noteForTesting: '',
                         qtyForIdTesting: '',
+                        noteForIdTesting: '',
                         qtyForQc: '',
                         noteForQc: '',
                         qtyForRetains: '',
@@ -563,6 +570,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                             qtyForTesting: [row.qtyForTesting],
                             noteForTesting: [row.noteForTesting],
                             qtyForIdTesting: [row.qtyForIdTesting],
+                            noteForIdTesting: [row.noteForIdTesting],
                             qtyForQc: [row.qtyForQc],
                             noteForQc: [row.noteForQc],
                             qtyForRetains: [row.qtyForRetains],
@@ -791,6 +799,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                     qtyForRetains: r.qtyForRetains,
                     qtyForOtherSamples: r.qtyForOtherSamples,
                     noteForTesting: r.noteForTesting,
+                    noteForIdTesting: r.noteForIdTesting,
                     noteForQc: r.noteForQc,
                     noteForRetains: r.noteForRetains,
                     noteForOtherSamples: r.noteForOtherSamples,

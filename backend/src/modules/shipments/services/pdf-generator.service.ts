@@ -110,6 +110,11 @@ export class PdfGeneratorService {
             .filter((req: any) => req.noteForTesting && req.noteForTesting.trim())
             .map((req: any) => req.noteForTesting.trim());
 
+        const notesForIdTesting = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.noteForIdTesting && req.noteForIdTesting.trim())
+            .map((req: any) => req.noteForIdTesting.trim());
+
         const notesForQc = data
             .flatMap((item: any) => item.sampleRequirements || [])
             .filter((req: any) => req.noteForQc && req.noteForQc.trim())
@@ -128,6 +133,7 @@ export class PdfGeneratorService {
         // Build special instructions with notes
         const notesHtml = this.buildSpecialInstructionsHtml(
             notesForTesting,
+            notesForIdTesting,
             notesForQc,
             notesForRetains,
             notesForOtherSamples,
@@ -149,6 +155,7 @@ export class PdfGeneratorService {
      */
     private buildSpecialInstructionsHtml(
         notesForTesting: string[],
+        notesForIdTesting: string[],
         notesForQc: string[],
         notesForRetains: string[],
         notesForOtherSamples: string[],
@@ -171,10 +178,16 @@ export class PdfGeneratorService {
             notesHtml += `<div class="instructions-item">* Quantity to be sent to Testing Laboratory</div>`;
         }
 
-        if (notesForQc.length > 0) {
-            notesHtml += `<div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)<br/>${notesForQc.join('<br/>')}</div>`;
+        if (notesForIdTesting.length > 0) {
+            notesHtml += `<div class="instructions-item">** Quantity to be sent for ID Testing<br/>${notesForIdTesting.join('<br/>')}</div>`;
         } else {
-            notesHtml += `<div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)</div>`;
+            notesHtml += `<div class="instructions-item">** Quantity to be sent for ID Testing</div>`;
+        }
+
+        if (notesForQc.length > 0) {
+            notesHtml += `<div class="instructions-item">*** Quantity to be sent to Quality Control Officer (Q&C)<br/>${notesForQc.join('<br/>')}</div>`;
+        } else {
+            notesHtml += `<div class="instructions-item">*** Quantity to be sent to Quality Control Officer (Q&C)</div>`;
         }
 
         notesHtml += `<div class="instructions-address">
@@ -183,15 +196,15 @@ export class PdfGeneratorService {
            </div>`;
 
         if (notesForRetains.length > 0) {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample<br/>${notesForRetains.join('<br/>')}</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity to be stored at the warehouse as retention sample<br/>${notesForRetains.join('<br/>')}</div>`;
         } else {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity to be stored at the warehouse as retention sample</div>`;
         }
 
         if (notesForOtherSamples.length > 0) {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)<br/>${notesForOtherSamples.join('<br/>')}</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">***** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)<br/>${notesForOtherSamples.join('<br/>')}</div>`;
         } else {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">***** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
         }
 
         return notesHtml;

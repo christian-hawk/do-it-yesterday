@@ -84,12 +84,12 @@ interface ClientUserOption {
                     <div class="flex justify-end gap-2 mt-2">
                         <p-button label="Back" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="goBackToEdit()" />
                         <p-button
-                            label="Download"
+                            label="Save"
                             severity="success"
-                            icon="pi pi-download"
-                            (onClick)="downloadPdf()"
-                            [loading]="downloading"
-                            [disabled]="downloading"
+                            icon="pi pi-save"
+                            (onClick)="savePdf()"
+                            [loading]="saving"
+                            [disabled]="saving"
                         />
                     </div>
                 </ng-container>
@@ -454,7 +454,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
     loadingFormData = false;
     loadingClientUsers = false;
     generating = false;
-    downloading = false;
+    saving = false;
     error: string | null = null;
 
     lockedFields: {
@@ -904,12 +904,12 @@ export class PackagingInspectionDialogComponent implements OnInit {
         }
     }
 
-    async downloadPdf(): Promise<void> {
-        if (this.downloading) {
+    async savePdf(): Promise<void> {
+        if (this.saving) {
             return;
         }
 
-        this.downloading = true;
+        this.saving = true;
         this.error = null;
 
         try {
@@ -942,34 +942,22 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 }
             });
 
-            const response = await this.http
+            await this.http
                 .post(
-                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/packaging-inspection-form/download`,
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/packaging-inspection-form/save`,
                     formData,
-                    { responseType: 'blob', withCredentials: true },
+                    { withCredentials: true },
                 )
                 .toPromise();
-
-            if (!response) {
-                throw new Error('No PDF returned from server');
-            }
-
-            const blob = new Blob([response], { type: 'application/pdf' });
-            const url = globalThis.URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `packaging-inspection-${productId}-${new Date().toISOString().split('T')[0]}.pdf`;
-            link.click();
-            globalThis.URL.revokeObjectURL(url);
 
             setTimeout(() => {
                 this.ref.close(true);
             }, 100);
         } catch (err: any) {
-            console.error('Error finalizing packaging inspection PDF for download:', err);
-            this.error = await this.extractErrorMessage(err, 'Failed to download PDF. Please try again.');
+            console.error('Error saving packaging inspection PDF:', err);
+            this.error = await this.extractErrorMessage(err, 'Failed to save PDF. Please try again.');
         } finally {
-            this.downloading = false;
+            this.saving = false;
         }
     }
 

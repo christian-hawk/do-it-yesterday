@@ -385,6 +385,26 @@ export class ProductController {
         return await this.mlJobStatusService.getInProcessDocuments('FINISHED_PRODUCT_SPECIFICATION');
     }
 
+    @Get(':productId/finished-product-specification-document')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get the latest Finished Product Specification document for a product' })
+    @ApiParam({ name: 'productId', description: 'Product ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Latest FPS document metadata' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Product or document not found' })
+    async getLatestFPSDocumentForProduct(
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<any> {
+        const product = await this.productService.findOne(productId);
+        if (!product) {
+            throw new NotFoundException('Product not found');
+        }
+
+        const document = await this.productService.getLatestFinishedProductSpecificationByProductId(productId);
+        return document;
+    }
+
     @Post('finished-product-specifications/documents/:documentId/sync-status')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Manually sync ML job status for a Finished Product Specification document' })
@@ -781,6 +801,133 @@ export class ProductController {
         @Param('carrierId', ParseUUIDPipe) carrierId: string,
     ): Promise<void> {
         await this.productService.deleteApprovedCarrier(id, carrierId);
+    }
+
+    @Get(':id/testing-requirements/pending')
+    @ApiOperation({ summary: 'Get pending testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Pending testing requirements retrieved successfully',
+        type: [ProductTestingRequirementsEntity],
+    })
+    async getPendingTestingRequirements(@Param('id', ParseUUIDPipe) id: string): Promise<ProductTestingRequirementsEntity[]> {
+        await this.productService.findOne(id);
+        const requirements = await this.productTestingRequirementsService.findByProductIdAndStatus(id, 'Pending');
+        return plainToInstance(ProductTestingRequirementsEntity, requirements);
+    }
+
+    @Get(':id/testing-requirements/pending/count')
+    @ApiOperation({ summary: 'Get count of pending testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Pending count retrieved successfully' })
+    async getPendingTestingRequirementsCount(@Param('id', ParseUUIDPipe) id: string): Promise<{ count: number }> {
+        // Verify product exists and user has access
+        await this.productService.findOne(id);
+
+        const count = await this.productTestingRequirementsService.countByProductIdAndStatus(id, 'Pending');
+        return { count };
+    }
+
+    @Post(':id/testing-requirements/review')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Review and approve pending testing requirements with version upgrade' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                upserts: {
+                    type: 'array',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            testMethod: { type: 'string' },
+                            testDescription: { type: 'string' },
+                            testSpecifications: { type: 'string' },
+                            testRevision: { type: 'string' },
+                            isIdentity: { type: 'boolean' },
+                            isConfirmatory: { type: 'boolean' },
+                            isRelease: { type: 'boolean' },
+                            isFull: { type: 'boolean' },
+                        },
+                    },
+                },
+                deletes: { type: 'array', items: { type: 'string', format: 'uuid' } },
+                upgradeMajor: { type: 'boolean' },
+                comment: { type: 'string' },
+                fpsDocumentMetadata: {
+                    type: 'object',
+                    properties: {
+                        documentTitle: { type: 'string' },
+                        documentVersion: { type: 'string' },
+                        documentNumber: { type: 'string' },
+                    },
+                },
+            },
+            required: ['upserts', 'deletes', 'upgradeMajor', 'comment'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'Testing requirements reviewed and version upgraded' })
+    async reviewPendingTestingRequirements(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body()
+        body: {
+            upserts: Array<{
+                id?: string;
+                testMethod?: string;
+                testDescription?: string;
+                testSpecifications?: string;
+                testRevision?: string;
+                isIdentity?: boolean;
+                isConfirmatory?: boolean;
+                isRelease?: boolean;
+                isFull?: boolean;
+            }>;
+            deletes: string[];
+            upgradeMajor: boolean;
+            comment: string;
+            fpsDocumentMetadata?: {
+                documentTitle?: string;
+                documentVersion?: string;
+                documentNumber?: string;
+            };
+        },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
+        return await this.productService.reviewPendingTestingRequirements(id, body, userId);
+    }
+
+    @Post(':id/testing-requirements/reject-pending')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Reject all pending testing requirements without version upgrade' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                comment: { type: 'string' },
+            },
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'Pending testing requirements rejected',
+        schema: {
+            type: 'object',
+            properties: {
+                success: { type: 'boolean' },
+                deletedCount: { type: 'number' },
+            },
+        },
+    })
+    async rejectPendingTestingRequirements(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: { comment?: string },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<{ success: boolean; deletedCount: number }> {
+        return await this.productService.rejectPendingTestingRequirements(id, body.comment, userId);
     }
 
     @Post(':id/testing-requirements')

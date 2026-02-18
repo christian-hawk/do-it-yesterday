@@ -39,9 +39,11 @@ import { HttpClient } from '@angular/common/http';
 import { APP_CONFIG } from '@environments/environment';
 import { Dialog } from '@angular/cdk/dialog';
 import { ImportFinishedProductSpecificationsDialogComponent } from '@/app/shared/components/dialogs/import-finished-product-specifications-dialog.component';
+import { ReviewPendingTestingRequirementsDialogComponent } from '@/app/shared/components/dialogs/review-pending-testing-requirements-dialog.component';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-import { Subscription } from 'rxjs';
+import { Subscription, interval } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 
 @Component({
     selector: 'qc-product-detail',
@@ -88,6 +90,31 @@ import { Subscription } from 'rxjs';
                 </div>
             </div>
         </qc-header>
+
+        <!-- Pending Testing Requirements Banner -->
+        <div *ngIf="pendingTestingRequirementsCount() > 0" class="mx-10 mt-6">
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-start gap-3">
+                        <i class="pi pi-exclamation-triangle text-amber-600 text-xl mt-0.5"></i>
+                        <div>
+                            <h3 class="text-base font-semibold text-amber-900">
+                                {{ pendingTestingRequirementsCount() }} Pending Test Specifications{{ pendingTestingRequirementsCount() > 1 ? 's' : '' }}
+                            </h3>
+                            <p class="text-sm text-amber-700 mt-1">
+                                Extracted specifications need your review before they are applied.
+                            </p>
+                        </div>
+                    </div>
+                    <p-button
+                        label="Review Specifications"
+                        icon="pi pi-eye"
+                        severity="warn"
+                        (onClick)="openReviewPendingDialog()"
+                    />
+                </div>
+            </div>
+        </div>
 
         <!-- In-Process Documents Banner (Import specifications) -->
         <div *ngIf="inProcessDocuments().length > 0" class="mx-10 mt-6">
@@ -197,6 +224,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     loadingMainProduct = signal<boolean>(false);
     inProcessDocuments = signal<InProcessDocument[]>([]);
     syncingDocumentId = signal<string | null>(null);
+    pendingTestingRequirementsCount = signal<number>(0);
 
     statistics = signal<{
         organizations: number;
@@ -254,6 +282,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     private dialog = inject(Dialog);
 
     private pollingSubscription?: Subscription;
+    private pendingPollingSubscription?: Subscription;
 
     ngOnInit(): void {
         this.route.paramMap.subscribe((params) => {
@@ -263,6 +292,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
                 this.loadProduct(id);
                 this.loadStatistics(id);
                 this.startPollingForInProcessDocuments();
+                this.startPollingForPendingRequirements();
             }
         });
 
@@ -276,6 +306,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
 
     ngOnDestroy(): void {
         this.stopPolling();
+        this.pendingPollingSubscription?.unsubscribe();
     }
 
     private startPollingForInProcessDocuments(): void {
@@ -431,6 +462,47 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
 
     getHeaderTitle(): string {
         return `Product Details - ${this.product()?.productName || 'Loading...'}`;
+    }
+
+    private startPollingForPendingRequirements(): void {
+        this.pendingPollingSubscription?.unsubscribe();
+        this.refreshPendingCount();
+        this.pendingPollingSubscription = interval(15000)
+            .pipe(
+                switchMap(() => this.testingRequirementsService.getPendingCount(this.productId())),
+                catchError(() => of(0)),
+            )
+            .subscribe((count) => {
+                this.pendingTestingRequirementsCount.set(count);
+            });
+    }
+
+    private refreshPendingCount(): void {
+        this.testingRequirementsService.getPendingCount(this.productId()).subscribe({
+            next: (count) => this.pendingTestingRequirementsCount.set(count),
+            error: () => { },
+        });
+    }
+
+    openReviewPendingDialog(): void {
+        const ref = this.dialog.open(ReviewPendingTestingRequirementsDialogComponent, {
+            data: { productId: this.productId() },
+            panelClass: ['custom-dialog-panel'],
+            backdropClass: ['custom-dialog-backdrop', 'cdk-overlay-dark-backdrop'],
+            disableClose: false,
+            width: 'auto',
+            maxWidth: '90vw',
+        });
+
+        ref.closed.subscribe({
+            next: (result) => {
+                if (result) {
+                    this.refreshPendingCount();
+                    this.loadProduct(this.productId());
+                    this.loadStatistics(this.productId());
+                }
+            },
+        });
     }
 
     importSpecifications(): void {

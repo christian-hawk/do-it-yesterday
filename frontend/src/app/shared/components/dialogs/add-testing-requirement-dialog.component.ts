@@ -9,6 +9,7 @@ import { Button } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { CalendarModule } from 'primeng/calendar';
+import { CheckboxModule } from 'primeng/checkbox';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 
 export interface TestingRequirementData {
@@ -17,6 +18,10 @@ export interface TestingRequirementData {
     testDescription?: string;
     testSpecifications?: string;
     testRevision?: string;
+    isIdentity?: boolean;
+    isConfirmatory?: boolean;
+    isRelease?: boolean;
+    isFull?: boolean;
     testValidation?: string;
     testValidationApprovalDate?: Date;
     testingOrganizationId?: string;
@@ -37,6 +42,7 @@ export interface TestingRequirementData {
         InputTextModule,
         TextareaModule,
         CalendarModule,
+        CheckboxModule,
         OrganizationSelectorComponent,
     ],
     template: `
@@ -105,6 +111,25 @@ export interface TestingRequirementData {
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-2 gap-4">
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isRelease" [binary]="true" />
+                            <span>Release</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isFull" [binary]="true" />
+                            <span>Full</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isConfirmatory" [binary]="true" />
+                            <span>Confirmatory</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isIdentity" [binary]="true" />
+                            <span>Identity</span>
+                        </label>
+                    </div>
+
                     <div>
                         <label class="block mb-2">Test Validation Approval Date</label>
                         <p-calendar
@@ -112,20 +137,6 @@ export interface TestingRequirementData {
                             dateFormat="yy-mm-dd"
                             [showIcon]="true"
                             styleClass="w-full"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block mb-2">Testing Organization</label>
-                        <qc-organization-selector
-                            label=""
-                            [required]="false"
-                            [useTaggedDisplay]="true"
-                            [deferSave]="deferSave"
-                            [initialValue]="selectedTestingOrganization || null"
-                            (organizationSelected)="onTestingOrganizationSelected($event)"
-                            (organizationCleared)="onTestingOrganizationCleared()"
-                            (organizationCreatedWithContacts)="onTestingOrganizationCreatedWithContacts($event)"
                         />
                     </div>
 
@@ -208,6 +219,10 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
             testDescription: [''],
             testSpecifications: [''],
             testRevision: [''],
+            isIdentity: [false],
+            isConfirmatory: [false],
+            isRelease: [false],
+            isFull: [false],
             testValidation: [''],
             testValidationApprovalDate: [''],
             testingOrganizationId: [''],
@@ -254,6 +269,10 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 testDescription: this.initialData.testDescription,
                 testSpecifications: this.initialData.testSpecifications,
                 testRevision: this.initialData.testRevision,
+                isIdentity: (this.initialData as any).isIdentity ?? false,
+                isConfirmatory: (this.initialData as any).isConfirmatory ?? false,
+                isRelease: (this.initialData as any).isRelease ?? false,
+                isFull: (this.initialData as any).isFull ?? false,
                 testValidation: this.initialData.testValidation,
                 testValidationApprovalDate: this.initialData.testValidationApprovalDate,
                 testingOrganizationId: this.initialData.testingOrganizationId,
@@ -271,6 +290,10 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 testDescription: formValue.testDescription,
                 testSpecifications: formValue.testSpecifications,
                 testRevision: formValue.testRevision,
+                isIdentity: formValue.isIdentity,
+                isConfirmatory: formValue.isConfirmatory,
+                isRelease: formValue.isRelease,
+                isFull: formValue.isFull,
                 testValidation: formValue.testValidation,
                 testValidationApprovalDate: formValue.testValidationApprovalDate,
                 testingOrganizationId: formValue.testingOrganizationId,

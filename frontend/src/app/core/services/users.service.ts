@@ -21,7 +21,8 @@ export class UsersService {
     private apiUrl = `${APP_CONFIG.apiUrl}/admin/users`;
 
     getAllUsers(): Observable<User[]> {
-        return this.http.get<{ data: User[] }>(this.apiUrl).pipe(
+        const params = new HttpParams().set('limit', '100');
+        return this.http.get<{ data: User[] }>(this.apiUrl, { params }).pipe(
             map(response => response.data || []),
             catchError(error => {
                 console.error('Error fetching users:', error);

@@ -25,6 +25,7 @@ export class ShipmentService extends ApiService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -64,6 +65,7 @@ export class ShipmentService extends ApiService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -100,6 +102,7 @@ export class ShipmentService extends ApiService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;

@@ -33,6 +33,8 @@ import { UserRole } from '@qc/shared';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
 import { LoopsService } from '@qc/modules/notifications';
+import { NotificationService } from '@qc/modules/notifications/services/notification.service';
+import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { DeviationDetectionService } from './services/deviation-detection.service';
 
 export interface CreateShipmentRequestDto {
@@ -129,6 +131,7 @@ export class ShipmentsService {
         private readonly userSignatureService: UserSignatureService,
         private readonly documentComparisonService: DocumentComparisonService,
         private readonly loopsService: LoopsService,
+        private readonly notificationService: NotificationService,
         private readonly deviationDetectionService: DeviationDetectionService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
@@ -724,6 +727,32 @@ export class ShipmentsService {
             },
             req,
         );
+
+        // Send notification to each newly assigned user
+        const shipment = await this.shipmentsRepository.findOne({ where: { id } as any });
+        const ref = shipment?.shipmentRef || id;
+        for (const assignee of assignees) {
+            try {
+                await this.notificationService.create({
+                    userId: assignee.userId,
+                    type: NotificationType.PROJECT_ASSIGNED,
+                    category: NotificationCategory.PROJECT_LIFECYCLE,
+                    priority: NotificationPriority.HIGH,
+                    title: `You have been assigned to disposition ${ref}`,
+                    message: `You have been assigned as ${assignee.role} to disposition ${ref}.`,
+                    metadata: {
+                        shipmentId: id,
+                        shipmentRef: ref,
+                        assignedRole: assignee.role,
+                    },
+                    actionUrl: `/release/${id}`,
+                    relatedEntityId: id,
+                    relatedEntityType: 'shipment',
+                });
+            } catch (error) {
+                this.logger.warn(`Failed to send assignment notification to user ${assignee.userId}: ${error.message}`);
+            }
+        }
     }
 
     async removeAssignee(id: string, userId: string, role: string, req?: Request): Promise<void> {
@@ -3318,6 +3347,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -3367,6 +3397,7 @@ export class ShipmentsService {
                     qtyForOtherSamples:
                         edit.qtyForOtherSamples !== undefined ? edit.qtyForOtherSamples : req.qtyForOtherSamples,
                     noteForTesting: edit.noteForTesting !== undefined ? edit.noteForTesting : req.noteForTesting,
+                    noteForIdTesting: edit.noteForIdTesting !== undefined ? edit.noteForIdTesting : req.noteForIdTesting,
                     noteForQc: edit.noteForQc !== undefined ? edit.noteForQc : req.noteForQc,
                     noteForRetains: edit.noteForRetains !== undefined ? edit.noteForRetains : req.noteForRetains,
                     noteForOtherSamples:
@@ -3393,6 +3424,7 @@ export class ShipmentsService {
                     qtyForRetains: row.qtyForRetains || '',
                     qtyForOtherSamples: row.qtyForOtherSamples || '',
                     noteForTesting: row.noteForTesting || '',
+                    noteForIdTesting: row.noteForIdTesting || '',
                     noteForQc: row.noteForQc || '',
                     noteForRetains: row.noteForRetains || '',
                     noteForOtherSamples: row.noteForOtherSamples || '',
@@ -3628,6 +3660,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -3671,6 +3704,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -3770,6 +3804,7 @@ export class ShipmentsService {
                 qtyForRetains?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
+                noteForIdTesting?: string;
                 noteForQc?: string;
                 noteForRetains?: string;
                 noteForOtherSamples?: string;
@@ -4403,13 +4438,12 @@ export class ShipmentsService {
         res.send(pdfBuffer);
     }
 
-    async finalizePackagingInspectionPdfForDownload(
+    async finalizePackagingInspectionPdfForSave(
         shipmentId: string,
         productId: string,
         formData: Record<string, any>,
-        res: any,
         user?: any,
-    ): Promise<void> {
+    ): Promise<{ data: { saved: boolean } }> {
         if (user?.id && user?.role) {
             const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
             if (!hasAccess) {
@@ -4425,7 +4459,9 @@ export class ShipmentsService {
             throw new BadRequestException('Shipment not found');
         }
 
-        this.logger.log(`Finalizing packaging inspection PDF for shipment ${shipmentId}, product ${productId}`);
+        this.logger.log(
+            `Finalizing packaging inspection PDF for save for shipment ${shipmentId}, product ${productId}`,
+        );
 
         const inspectedByUserId = (formData as any)?.inspectedByUserId || null;
         const packagingInspectedByUserId = (formData as any)?.packagingInspectedByUserId || null;
@@ -4436,8 +4472,8 @@ export class ShipmentsService {
             delete (formData as any).clientName;
         }
 
-        const requestedSignerUserIds = [inspectedByUserId, packagingInspectedByUserId, approvedByUserId].filter(
-            (id) => Boolean(id),
+        const requestedSignerUserIds = [inspectedByUserId, packagingInspectedByUserId, approvedByUserId].filter((id) =>
+            Boolean(id),
         ) as string[];
 
         if (requestedSignerUserIds.length > 0) {
@@ -4463,21 +4499,21 @@ export class ShipmentsService {
         const [inspectedBySignature, packagingInspectedBySignature, approvedBySignature] = await Promise.all([
             inspectedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                    inspectedByUserId,
-                    'I inspected this packaging inspection form',
-                )
+                      inspectedByUserId,
+                      'I inspected this packaging inspection form',
+                  )
                 : Promise.resolve(null),
             packagingInspectedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                    packagingInspectedByUserId,
-                    'I inspected the packaging components for this form',
-                )
+                      packagingInspectedByUserId,
+                      'I inspected the packaging components for this form',
+                  )
                 : Promise.resolve(null),
             approvedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                    approvedByUserId,
-                    (formData as any)?.signatureReason || 'I approve this packaging inspection form',
-                )
+                      approvedByUserId,
+                      (formData as any)?.signatureReason || 'I approve this packaging inspection form',
+                  )
                 : Promise.resolve(null),
         ]);
 
@@ -4508,7 +4544,7 @@ export class ShipmentsService {
                 requestId: null,
                 correlationId: null,
                 details: {
-                    event: 'PACKAGING_INSPECTION_PDF_GENERATED',
+                    event: 'PACKAGING_INSPECTION_PDF_SAVED',
                     shipmentId,
                     productId,
                     inspectedByUserId,
@@ -4521,7 +4557,7 @@ export class ShipmentsService {
                 },
             });
         } catch (e) {
-            this.logger.error(`Failed to create audit log for Packaging inspection pdf generation: ${e?.message || e}`);
+            this.logger.error(`Failed to create audit log for Packaging inspection pdf save: ${e?.message || e}`);
         }
 
         try {
@@ -4533,13 +4569,14 @@ export class ShipmentsService {
                 keySuffix: productId,
             });
         } catch (e) {
-            this.logger.error(`Failed to persist generated Package inspection pdf to S3/shipment_steps: ${e?.message || e}`);
+            this.logger.error(
+                `Failed to persist generated Package inspection pdf to S3/shipment_steps: ${e?.message || e}`,
+            );
         }
 
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="packaging-inspection-${productId}.pdf"`);
-        res.send(pdfBuffer);
+        return { data: { saved: true } };
     }
+
 
     async checkAndProcessPackagingInspectionGroup(shipmentId: string): Promise<void> {
         this.logger.log(`Checking packaging inspection documents for shipment: ${shipmentId}`);
