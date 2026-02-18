@@ -291,6 +291,7 @@
                     "description": "Specific attribute or test performed.",
                     "aliases": [
                       "Test",
+                      "Name",
                       "Determinations",
                       "Identifications",
                       "Descriptions"
@@ -313,6 +314,7 @@
                     "aliases": [
                       "Specification",
                       "Specifications",
+                      "Acceptance Criteria",
                       "Limit"
                     ]
                   }
@@ -375,6 +377,7 @@
                     "description": "Analytical method or reference used.",
                     "aliases": [
                       "Method",
+                      "Analysis",
                       "Test method No.",
                       "Pharmacopoeial reference",
                       "SOP",

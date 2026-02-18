@@ -942,7 +942,9 @@ export class FieldValidationService {
                 {
                     severity: 'warning',
                     field: 'test_specifications',
-                    message: 'No specification provided for validation.',
+                    message: 'Mismatch between test result and specification.',
+                    expected: specification,
+                    actual: result,
                     autoFixable: false,
                 },
             ],
