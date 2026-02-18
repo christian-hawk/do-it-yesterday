@@ -32,6 +32,8 @@ import {
     UpdateProductRequestDto,
     ProductResponseDto,
     ProductOrganizationRoleResponseDto,
+    CreateProductOrganizationRoleRequestDto,
+    UpdateProductOrganizationRoleRequestDto,
     CreateApprovedCarrierRequestDto,
     UpdateApprovedCarrierRequestDto
 } from '@qc/shared/dto/backend';
@@ -655,8 +657,7 @@ export class ProductController {
     @ApiResourceResponse(ProductOrganizationRoleResponseDto, { status: 201 })
     async addOrganizationRole(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body()
-        body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+        @Body() body: CreateProductOrganizationRoleRequestDto,
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.create({
             productId: id,
@@ -689,7 +690,7 @@ export class ProductController {
     async updateOrganizationRole(
         @Param('id', ParseUUIDPipe) id: string,
         @Param('roleId', ParseUUIDPipe) roleId: string,
-        @Body() body: { roleType?: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+        @Body() body: UpdateProductOrganizationRoleRequestDto,
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.update(roleId, body);
         return plainToInstance(ProductOrganizationRoleResponseDto, {

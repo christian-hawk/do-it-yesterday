@@ -219,7 +219,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
 
                 <div
                     *ngIf="
-                        selectedOrganization()?.organizationType === 'TESTER' &&
+                        selectedOrganization()?.organizationType === 'TESTER_RELEASE' &&
                         (selectedOrganization()?.testingServiceApi ||
                             selectedOrganization()?.testingServiceId ||
                             selectedOrganization()?.testingServiceConfirmatory ||

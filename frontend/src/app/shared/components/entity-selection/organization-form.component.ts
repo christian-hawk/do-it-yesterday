@@ -433,20 +433,23 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     private readonly deletedContactIds = new Set<string>();
     organizationTypes = [
         { label: 'Client', value: OrganizationType.CLIENT },
+        { label: 'Fabricator/Manufacturer', value: OrganizationType.FABRICATOR_MANUFACTURER },
+        { label: 'MAH', value: OrganizationType.MAH },
         { label: 'Importer', value: OrganizationType.IMPORTER },
         { label: 'Distributor', value: OrganizationType.DISTRIBUTOR },
         { label: 'Wholesaler', value: OrganizationType.WHOLESALER },
-        { label: 'MAH', value: OrganizationType.MAH },
-        { label: 'Third Party Logistics', value: OrganizationType.THIRD_PARTY_LOGISTICS },
-        { label: 'API Site', value: OrganizationType.API_SITE },
-        { label: 'Fabricator', value: OrganizationType.FABRICATOR },
+        { label: '3PL', value: OrganizationType.THREE_PL },
+        { label: 'API Supplier', value: OrganizationType.API_SUPPLIER },
+        { label: 'Primary Labeler', value: OrganizationType.PRIMARY_LABELER },
         { label: 'Primary Packager', value: OrganizationType.PRIMARY_PACKAGER },
+        { label: 'Secondary Labeler', value: OrganizationType.SECONDARY_LABELER },
         { label: 'Secondary Packager', value: OrganizationType.SECONDARY_PACKAGER },
-        { label: 'Packager Labeler', value: OrganizationType.PACKAGER_LABELER },
-        { label: 'Tester', value: OrganizationType.TESTER },
-        { label: 'Manufacturer', value: OrganizationType.MANUFACTURER },
-        { label: 'Supplier', value: OrganizationType.SUPPLIER },
-        { label: 'Labeller', value: OrganizationType.LABELLER },
+        { label: 'Tester - Release', value: OrganizationType.TESTER_RELEASE },
+        { label: 'Tester - Release Micro', value: OrganizationType.TESTER_RELEASE_MICRO },
+        { label: 'Tester - Full test', value: OrganizationType.TESTER_FULL_TEST },
+        { label: 'Tester - Confirmatory', value: OrganizationType.TESTER_CONFIRMATORY },
+        { label: 'Tester - ID', value: OrganizationType.TESTER_ID },
+        { label: 'Tester - Stability', value: OrganizationType.TESTER_STABILITY },
     ];
 
     ngOnInit() {
