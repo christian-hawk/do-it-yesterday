@@ -44,6 +44,7 @@ export enum ValidationType {
     WAREHOUSE_APPROVAL = 'warehouse_approval',
     TESTING_REQUIREMENTS = 'testing_requirements',
     TEST_RESULTS_SPECIFICATION_MATCH = 'test_results_specification_match',
+    TEST_RESULTS_REQUIREMENTS_COUNT = 'test_results_requirements_count',
     LOT_NUMBER_CONSISTENCY = 'lot_number_consistency',
     STORAGE_CONDITIONS = 'storage_conditions',
     DOSAGE_FORM_MATCH = 'dosage_form_match',

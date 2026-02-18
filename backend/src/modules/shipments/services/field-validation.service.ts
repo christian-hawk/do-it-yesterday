@@ -359,6 +359,10 @@ export class FieldValidationService {
                 result = await this.validateTestResultsSpecificationMatch(documentId, String(fieldValue), options);
                 break;
 
+            case ValidationType.TEST_RESULTS_REQUIREMENTS_COUNT:
+                result = await this.validateTestResultsRequirementsCount(documentId, options);
+                break;
+
             default:
                 this.logger.warn(`Validation type ${validationType} not yet implemented`);
                 result = {
@@ -413,11 +417,21 @@ export class FieldValidationService {
             return this.createErrorResult('test_results', 'Invalid test result row (expected an object)');
         }
 
-        const parsedMethod = String(row.method || row.test_method || '').trim();
-        const parsedResult = String(row.result || '').trim();
-        const parsedParameter = String(row.parameter || row.test || row.name || '').trim();
-        const parsedUnits = String(row.units || '').trim();
-        const parsedRowSpecification = String(row.specification || row.test_specification || '').trim();
+        // Helper function to extract value from nested structure {value, reasoning, confidence}
+        const extractValue = (field: any): string => {
+            if (!field) return '';
+            if (typeof field === 'string') return field.trim();
+            if (typeof field === 'object' && field.value !== undefined) {
+                return String(field.value || '').trim();
+            }
+            return String(field).trim();
+        };
+
+        const parsedMethod = extractValue(row.method || row.test_method);
+        const parsedResult = extractValue(row.result);
+        const parsedParameter = extractValue(row.parameter || row.test || row.name);
+        const parsedUnits = extractValue(row.units);
+        const parsedRowSpecification = extractValue(row.specification || row.test_specification);
 
         if (!parsedMethod) {
             return {
@@ -453,19 +467,46 @@ export class FieldValidationService {
             };
         }
 
+        // Get testing category from document if available
+        const document = await this.shipmentDocsRepo.findOne({
+            where: { id: documentId },
+        });
+
+        let testingCategoryFilter = '';
+
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
         const requirements: Array<{
             test_method: string;
             test_description: string | null;
             test_specifications: string | null;
         }> =
             await this.shipmentsRepo.manager.query(
-                `SELECT test_method, test_specifications
-                        , test_description
+                `SELECT test_method, test_specifications, test_description
                  FROM product_testing_requirements
                  WHERE product_id = $1
-                   AND deleted_at IS NULL`,
+                   AND deleted_at IS NULL${testingCategoryFilter}`,
                 [shipment.productId],
             );
+
 
         if (!requirements || requirements.length === 0) {
             return {
@@ -486,6 +527,7 @@ export class FieldValidationService {
         const normalizedParsedMethod = normalizeString(parsedMethod);
         const normalizedParsedDescription = parsedParameter ? normalizeString(parsedParameter) : '';
 
+
         const matchedRequirement = requirements.find((req) => {
             const methodMatches = normalizeString(String(req.test_method || '')) === normalizedParsedMethod;
             if (!methodMatches) {
@@ -499,7 +541,6 @@ export class FieldValidationService {
                     return false;
                 }
             }
-
 
             return true;
         });
@@ -540,7 +581,7 @@ export class FieldValidationService {
             };
         }
 
-        this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`)
+        this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`);
         const comparison = this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
         const issues = [...comparison.issues];
 
@@ -563,6 +604,96 @@ export class FieldValidationService {
             suggestions: comparison.suggestions.length
                 ? comparison.suggestions
                 : [`Matched requirement method: "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}`],
+        };
+    }
+
+    async validateTestResultsRequirementsCount(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('test_results', error || 'Shipment not found');
+        }
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        // Count test rows in the parsed test_results table
+        const tableRows: Array<{ rows: any[] }> = await this.shipmentsRepo.manager.query(
+            `SELECT rows FROM document_tables WHERE document_id = $1 AND name = 'test_results'`,
+            [documentId],
+        );
+        const totalTestRows = tableRows.length > 0 && Array.isArray(tableRows[0].rows) ? tableRows[0].rows.length : 0;
+
+        if (!totalTestRows) {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        // Apply testing category filter (if any)
+        const document = await this.shipmentDocsRepo.findOne({ where: { id: documentId } });
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        const reqCountRows: Array<{ count: string | number }> = await this.shipmentsRepo.manager.query(
+            `SELECT COUNT(*)::int as count
+             FROM product_testing_requirements
+             WHERE product_id = $1
+               AND deleted_at IS NULL${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+        const requirementsCount = reqCountRows?.length ? Number((reqCountRows[0] as any).count || 0) : 0;
+
+        if (requirementsCount && totalTestRows > requirementsCount) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_results',
+                        message: `COA contains ${totalTestRows} test but product has only ${requirementsCount} ${(document?.testingCategory || '').toLowerCase()} testing specifications. Some tests may not be validated.`,
+                        expected: requirementsCount,
+                        actual: totalTestRows,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        return {
+            isValid: true,
+            confidence: 'high',
+            issues: [],
+            suggestions: [],
         };
     }
 
