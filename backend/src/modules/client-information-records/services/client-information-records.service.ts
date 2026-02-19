@@ -711,9 +711,8 @@ export class ClientInformationRecordService {
                 throw new NotFoundException(`User with ID ${userId} not found`);
             }
 
-            // Prevent granting access to System Admins and QC Officers as they already have full access
-            if (user.role === 'System Administrator' || user.role === 'Quality Control Officer') {
-                console.log(`Skipping access grant for ${user.role} - they already have full access`);
+            // Prevent granting access to System Admins as they already have full access
+            if (user.role === UserRole.SYSTEM_ADMIN) {
                 return; // Skip granting access as they already have it through their role
             }
 
@@ -839,7 +838,7 @@ export class ClientInformationRecordService {
             clientIds.map((item: any) => item.uca_client_information_record_id as string),
         );
 
-        // Also get client IDs from shipment assignments (for Disposition Consultants)
+        // Also get client IDs from shipment assignments
         const assignedClients = await this.clientInformationRecordRepository.manager.query(
             `SELECT DISTINCT s.customer
              FROM shipment_assignees sa
@@ -886,7 +885,7 @@ export class ClientInformationRecordService {
      * @returns boolean - True if the role has full access
      */
     private hasFullAccess(userRole: UserRole): boolean {
-        return userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER;
+        return userRole === UserRole.SYSTEM_ADMIN;
     }
 
     /**
@@ -929,8 +928,8 @@ export class ClientInformationRecordService {
                 .leftJoin('client_information_records', 'cir', 'cir.id = uca.client_information_record_id')
                 .where('u.deleted_at IS NULL')
                 .andWhere('cir.deleted_at IS NULL')
-                .andWhere('u.role NOT IN (:...adminRoles)', {
-                    adminRoles: ['System Administrator', 'Quality Control Officer'],
+                .andWhere('u.role != :adminRole', {
+                    adminRole: UserRole.SYSTEM_ADMIN,
                 })
                 .orderBy('uca.created_at', 'DESC');
 

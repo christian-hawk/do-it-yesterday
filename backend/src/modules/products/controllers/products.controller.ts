@@ -564,8 +564,8 @@ export class ProductController {
     @Get()
     @ApiOperation({ summary: 'Get all products with pagination' })
     @ApiPaginatedResponse(ProductResponseDto, { description: 'Products retrieved successfully' })
-    async findAll(@Query() query: PaginationQueryDto) {
-        const products = await this.productService.findAll(query);
+    async findAll(@Query() query: PaginationQueryDto, @GetCurrentUser() user: UserBasicInfo) {
+        const products = await this.productService.findAll(query, user.id, user.role);
         return {
             ...products,
             items: plainToInstance(ProductResponseDto, products.items),

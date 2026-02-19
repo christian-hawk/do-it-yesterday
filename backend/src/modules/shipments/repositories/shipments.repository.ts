@@ -38,51 +38,62 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
     }
 
     /**
-     * Check if a user has access to a specific shipment based on their role and assignment
+     * Check if a user has access to a specific shipment based on their role and client access
      */
     async canUserAccessShipment(userId: string, shipmentId: string, userRole: string): Promise<boolean> {
-        // Admins and QC Officers have access to all shipments
-        if (userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER) {
+        // System Admins have access to all shipments
+        if (userRole === UserRole.SYSTEM_ADMIN) {
             return true;
         }
 
-        // For other roles, check if they are assigned to this shipment
-        const assignees = await this.getAssignees(shipmentId);
-        return assignees.some((a) => a.userId === userId);
+        // Non-admin users: check if the shipment's customer is in their client access list
+        const shipment = await this.findOne({ where: { id: shipmentId } as any });
+        if (!shipment?.customer) return true; // No customer linked, allow access
+        const rows = await this.manager.query(
+            `SELECT 1 FROM user_client_access WHERE user_id = $1 AND client_information_record_id = $2 LIMIT 1`,
+            [userId, shipment.customer],
+        );
+        return rows.length > 0;
     }
 
     /**
-     * Get all shipment IDs that a user has access to based on their role and assignments
+     * Get all shipment IDs that a user has access to based on their role and client access
      */
     async getAccessibleShipmentIds(userId: string, userRole: string): Promise<string[]> {
-        // Admins and QC Officers have access to all shipments
-        if (userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER) {
+        // System Admins have access to all shipments
+        if (userRole === UserRole.SYSTEM_ADMIN) {
             const allShipments = await this.find({ select: ['id'] as any });
             return allShipments.map((s) => s.id);
         }
 
-        // For other roles, get only assigned shipments
-        const qb = this.manager
-            .getRepository(ShipmentAssigneeEntity)
-            .createQueryBuilder('a')
-            .select('a.shipment_id')
-            .where('a.user_id = :userId', { userId })
-            .distinct(true);
-
-        const rows = await qb.getRawMany();
-        return rows.map((r) => r.shipment_id);
+        // Non-admin users: shipments whose customer is in their client access list
+        const rows = await this.manager.query(
+            `SELECT DISTINCT s.id
+             FROM shipments s
+             WHERE s.deleted_at IS NULL
+               AND (
+                 s.customer IN (
+                   SELECT uca.client_information_record_id
+                   FROM user_client_access uca
+                   WHERE uca.user_id = $1
+                 )
+                 OR s.customer IS NULL
+               )`,
+            [userId],
+        );
+        return rows.map((r: any) => r.id);
     }
 
     /**
-     * Find shipments that are accessible by a specific user based on their role and assignments
+     * Find shipments that are accessible by a specific user based on their role and client access
      */
     async findAccessibleByUser(userId: string, userRole: string): Promise<ShipmentEntity[]> {
-        // Admins and QC Officers see all shipments
-        if (userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER) {
+        // System Admins see all shipments
+        if (userRole === UserRole.SYSTEM_ADMIN) {
             return this.find({ order: { createdAt: 'DESC' } as any });
         }
 
-        // For other roles, filter by assignment
+        // For all other roles, filter by accessible IDs
         const accessibleIds = await this.getAccessibleShipmentIds(userId, userRole);
 
         if (accessibleIds.length === 0) {

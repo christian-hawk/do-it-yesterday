@@ -25,6 +25,9 @@ COPY frontend/ ./frontend/
 # Rebuild all native modules for current platform
 RUN npm rebuild --silent
 
+# Run postinstall to set up assets (pdf.worker.min.mjs)
+RUN cd frontend && npm run postinstall
+
 RUN npm run build --workspace=@qc/shared
 
 # Build frontend for development
@@ -78,9 +81,6 @@ RUN rm -rf /usr/share/nginx/html/*
 
 # Copy the built app from the previous stage
 COPY --from=build /app/frontend/dist/frontend/browser/. /usr/share/nginx/html/
-
-# Rename .mjs to .js so nginx serves it as text/javascript
-RUN mv /usr/share/nginx/html/assets/pdfjs/pdf.worker.min.mjs /usr/share/nginx/html/assets/pdfjs/pdf.worker.min.js
 
 # Copy nginx configuration
 COPY frontend/nginx.dev.conf /etc/nginx/nginx.conf

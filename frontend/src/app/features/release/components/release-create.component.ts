@@ -6,8 +6,8 @@ import { HttpClient } from '@angular/common/http';
 import { HeaderComponent } from '@/app/shared/components';
 import { SelectModule } from 'primeng/select';
 import { MultiSelectModule } from 'primeng/multiselect';
-import { APP_CONFIG } from '@environments/environment';
 import { UserRole } from '@qc/shared/enums';
+import { APP_CONFIG } from '@environments/environment';
 
 @Component({
     selector: 'qc-release-create',
@@ -31,14 +31,15 @@ import { UserRole } from '@qc/shared/enums';
                         #customerCtrl="ngModel"
                         [class.ng-invalid]="customerCtrl.invalid && (customerCtrl.touched || submitted)"
                         [styleClass]="customerCtrl.invalid && (customerCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
+                        (ngModelChange)="onCustomerChange($event)"
                     ></p-select>
                     @if (customerCtrl.invalid && (customerCtrl.touched || submitted)) {
                         <small class="text-red-500 text-xs mt-1 block">Customer is required</small>
                     }
                 </div>
-               
+
                 <div>
-                    <label class="block text-sm font-medium mb-1">Assignees (Quality Control Officers & Auditors) <span class="text-red-500">*</span></label>
+                    <label class="block text-sm font-medium mb-1">Assignees <span class="text-red-500">*</span></label>
                     <p-multiSelect
                         class="w-full"
                         [options]="assigneeOptions"
@@ -46,8 +47,9 @@ import { UserRole } from '@qc/shared/enums';
                         optionValue="value"
                         [(ngModel)]="assignees"
                         name="assignees"
-                        placeholder="Select users"
+                        [placeholder]="!customer ? 'Select a customer first' : 'Select users'"
                         required
+                        [disabled]="!customer"
                         #assigneesCtrl="ngModel"
                         [styleClass]="assigneesCtrl.invalid && (assigneesCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
                     ></p-multiSelect>
@@ -76,18 +78,24 @@ export class ReleaseCreateComponent {
     assigneeOptions: { label: string; value: string }[] = [];
 
     constructor() {
-        // Load Client Information Records
         const http = inject(HttpClient);
         http.get<{ data: Array<{ id: string; clientName: string }> }>(`${APP_CONFIG.apiUrl}/client-information-records?page=1&limit=100`).subscribe((res) => {
             this.customerOptions = res.data.map((client) => ({ label: client.clientName, value: client.id }));
         });
+    }
 
-        // Load Quality Control Officers and Auditors
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.QC_OFFICER)}`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.QC_OFFICER})`, value: u.id }))];
-        });
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.AUDITOR)}`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.AUDITOR})`, value: u.id }))];
+    onCustomerChange(clientId: string): void {
+        this.assignees = [];
+        this.assigneeOptions = [];
+        if (!clientId) return;
+
+        this.http.get<{ data: Array<{ id: string; email: string; role: string }> }>(
+            `${APP_CONFIG.apiUrl}/users/by-client/${clientId}`
+        ).subscribe((res) => {
+            this.assigneeOptions = (res.data || []).map((u) => ({
+                label: `${u.email} (${u.role})`,
+                value: u.id,
+            }));
         });
     }
 

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, UseGuards, Req, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, UseGuards, Req, Query, ParseUUIDPipe } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags, ApiQuery } from '@nestjs/swagger';
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
 import { ApiResourceResponse } from '@qc/modules/common';
@@ -109,6 +109,16 @@ export class UsersController {
         });
     }
 
+    @UseGuards(JWTAuthGuard)
+    @ApiBearerAuth()
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get active users with access to a specific client' })
+    @ApiQuery({ name: 'clientId', required: true, type: 'string', format: 'uuid' })
+    @Get('by-client/:clientId')
+    async getUsersByClient(@Param('clientId', ParseUUIDPipe) clientId: string) {
+        return this.userService.findActiveByClientAccess(clientId);
+    }
+
     @UseGuards(JWTAuthGuard, CaslAbilityGuard)
     @ApiBearerAuth()
     @HttpCode(HttpStatus.OK)
@@ -126,8 +136,8 @@ export class UsersController {
             // If role doesn't match any valid role, return empty array
             return [];
         }
-        // No role filter - return all users
-        const [users] = await this.userService.findAllWithPagination(0, 100);
+        // No role filter - return all active users (exclude blocked)
+        const users = await this.userService.findAllActive();
         return users;
     }
 }

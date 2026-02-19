@@ -427,6 +427,14 @@ interface ShipmentDetail {
                                                             Required docs provided (Receiving Report, COA, Batch Certificate)
                                                         </span>
                                                     </div>
+                                                    <div class="flex items-center gap-2 text-xs">
+                                                        <span [ngClass]="getDispositionInconsistencies().length === 0 ? 'text-green-600' : 'text-amber-600'">
+                                                            {{ getDispositionInconsistencies().length === 0 ? '✓' : '○' }}
+                                                        </span>
+                                                        <span [ngClass]="getDispositionInconsistencies().length === 0 ? 'text-green-700' : 'text-amber-700'">
+                                                            No disposition checklist inconsistencies
+                                                        </span>
+                                                    </div>
                                                 </div>
                                             </div>
                                             <p-button
@@ -840,6 +848,18 @@ interface ShipmentDetail {
                         <!-- Disposition Section -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <h3 class="text-lg font-semibold mb-4">Disposition</h3>
+                            <!-- Disposition Inconsistency Warnings -->
+                            <div *ngIf="getDispositionInconsistencies().length > 0" class="mb-4 border-1 border-amber-300 bg-amber-50 rounded-lg p-4">
+                                <div class="flex items-start gap-2">
+                                    <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5"></i>
+                                    <div>
+                                        <p class="text-sm font-semibold text-amber-800 mb-1">Inconsistencies detected:</p>
+                                        <ul class="list-disc ml-4">
+                                            <li *ngFor="let issue of getDispositionInconsistencies()" class="text-sm text-amber-700">{{ issue }}</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="space-y-3">
                                 <div *ngFor="let field of dispositionFields" class="py-2 border-b border-neutral-100 last:border-b-0">
                                     <!-- Provision Field with Dropdown and Optional Upload -->
@@ -2244,7 +2264,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         { label: 'Deviations Closed?', fieldKey: 'deviationsClosedStatus', provisionField: true, noFileUpload: true },
         { label: 'Testing Lab Deviation # (for OOS)', fieldKey: 'testingLabDeviationNumber', inputField: true, inputType: 'text' },
         { label: 'Testing Lab Deviation # (for OOS) Available and Acceptable?', fieldKey: 'testingLabDeviationAcceptableStatus', provisionField: true },
-        { label: 'Comments', fieldKey: 'dispositionComments', inputField: true, inputType: 'textarea' }
+        { label: 'Comments', fieldKey: 'dispositionComments', inputField: true, inputType: 'textarea' },
+        { label: 'Quantity Dispositioned (specify units or cases)', fieldKey: 'quantityDispositioned', inputField: true, inputType: 'text' }
     ];
 
     ngOnInit(): void {
@@ -2262,14 +2283,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.checkExistingTestRequestPdf();
         this.checkExistingPackagingInspectionPdf();
 
-        // Load dropdown options like Create Release
-        const http = this.http;
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.QC_OFFICER)}`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.QC_OFFICER})`, value: u.id }))];
-        });
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.AUDITOR)}`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.AUDITOR})`, value: u.id }))];
-        });
     }
 
     async revalidateAllDocuments(): Promise<void> {
@@ -2532,6 +2545,18 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Single API call now returns EVERYTHING: shipment, documents with parsedFields, checklist, and steps
         this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).subscribe((res) => {
             this.shipment = res.data;
+
+            // Load assignee options scoped to this shipment's customer
+            if (this.shipment?.customer && this.assigneeOptions.length === 0) {
+                this.http.get<{ data: Array<{ id: string; email: string; role: string }> }>(
+                    `${APP_CONFIG.apiUrl}/users/by-client/${this.shipment.customer}`
+                ).subscribe((res) => {
+                    this.assigneeOptions = (res.data || []).map((u) => ({
+                        label: `${u.email} (${u.role})`,
+                        value: u.id,
+                    }));
+                });
+            }
 
             // Validation messages
             this.validationMessages = [];
@@ -3717,8 +3742,30 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return (
             this.isReceivingReportValidated() &&    // Step 1: Document uploaded and validated
             !!this.shipment?.productId &&           // Step 2: Product linked
-            this.hasRequiredDocumentsProvided()     // Step 4: Documents Provided section filled
+            this.hasRequiredDocumentsProvided() &&  // Step 4: Documents Provided section filled
+            this.getDispositionInconsistencies().length === 0  // No disposition checklist inconsistencies
         );
+    }
+
+    getDispositionInconsistencies(): string[] {
+        const issues: string[] = [];
+        const deviationNumber = (this.documentProvision['recordDeviationNumber'] || '').trim();
+        const deviationsClosed = this.documentProvision['deviationsClosedStatus'];
+        const isDeviationEmpty = !deviationNumber || deviationNumber.toUpperCase() === 'N/A';
+
+        if (isDeviationEmpty && deviationsClosed === 'Yes') {
+            issues.push('Record Deviation(s) # is N/A but Deviations Closed is set to Yes. Please enter a deviation number or set Deviations Closed to N/A.');
+        }
+
+        const testLabNumber = (this.documentProvision['testingLabDeviationNumber'] || '').trim();
+        const testLabAcceptable = this.documentProvision['testingLabDeviationAcceptableStatus'];
+        const isTestLabEmpty = !testLabNumber || testLabNumber.toUpperCase() === 'N/A';
+
+        if (isTestLabEmpty && testLabAcceptable === 'Yes') {
+            issues.push('Testing Lab Deviation # (for OOS) is N/A but Available and Acceptable is set to Yes. Please enter a deviation number or set Available and Acceptable to N/A.');
+        }
+
+        return issues;
     }
 
     hasRequiredDocumentsProvided(): boolean {

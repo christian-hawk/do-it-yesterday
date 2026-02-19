@@ -180,7 +180,7 @@ export class ShipmentsService {
         }
 
         if (payload.assignees?.length) {
-            await this.shipmentsRepository.addAssignees(shipment.id, payload.assignees);
+            await this.addAssignees(shipment.id, payload.assignees, req);
         }
 
         await this.seedChecklist(shipment.id);
@@ -246,6 +246,28 @@ export class ShipmentsService {
             clients.forEach((client: any) => clientMap.set(client.id, client.client_name));
         }
 
+        // Batch fetch live validation counts from document_field_validations
+        const shipmentIds = list.map((s) => s.id);
+        const validationCountsMap = new Map<string, { errors: number; warnings: number }>();
+        if (shipmentIds.length > 0) {
+            const validationCounts = await this.shipmentsRepository.manager.query(
+                `SELECT sd.shipment_id,
+                    COUNT(CASE WHEN v.severity = 'error' THEN 1 END)::int AS errors,
+                    COUNT(CASE WHEN v.severity = 'warning' THEN 1 END)::int AS warnings
+                 FROM document_field_validations v
+                 JOIN shipment_documents sd ON sd.id = v.document_id
+                 WHERE sd.shipment_id = ANY($1)
+                 GROUP BY sd.shipment_id`,
+                [shipmentIds],
+            );
+            validationCounts.forEach((row: any) =>
+                validationCountsMap.set(row.shipment_id, {
+                    errors: row.errors || 0,
+                    warnings: row.warnings || 0,
+                }),
+            );
+        }
+
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
             const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
@@ -276,6 +298,8 @@ export class ShipmentsService {
                 };
             });
 
+            const liveCounts = validationCountsMap.get(s.id);
+
             results.push({
                 id: s.id,
                 customer: s.customer,
@@ -300,8 +324,8 @@ export class ShipmentsService {
                 regulatoryScope: s.regulatoryScope,
                 isDraft: s.isDraft,
                 progressPercent: s.progressPercent,
-                validationErrorsCount: s.validationErrorsCount,
-                validationWarningsCount: s.validationWarningsCount,
+                validationErrorsCount: liveCounts?.errors ?? s.validationErrorsCount,
+                validationWarningsCount: liveCounts?.warnings ?? s.validationWarningsCount,
                 lastValidatedAt: s.lastValidatedAt,
                 documentProvisions: s.documentProvisions,
                 documents: documentStats, // Include document stats
@@ -672,6 +696,13 @@ export class ShipmentsService {
             }
         }
 
+        // Capture previous status before update for change detection
+        let previousStatus: string | null = null;
+        if (updates.projectStatus !== undefined) {
+            const current = await this.shipmentsRepository.findOne({ where: { id } as any });
+            previousStatus = current?.projectStatus || null;
+        }
+
         await this.shipmentsRepository.update(
             { id } as any,
             {
@@ -685,7 +716,12 @@ export class ShipmentsService {
         );
 
         if (updates.assignees?.length) {
-            await this.shipmentsRepository.addAssignees(id, updates.assignees);
+            await this.addAssignees(id, updates.assignees, req);
+        }
+
+        // Notify assigned users when status changes
+        if (updates.projectStatus !== undefined && updates.projectStatus !== previousStatus) {
+            await this.notifyAssigneesOfStatusChange(id, previousStatus, updates.projectStatus, user?.id);
         }
 
         await this.auditLogService.createAuditLog(
@@ -755,6 +791,47 @@ export class ShipmentsService {
         }
     }
 
+    private async notifyAssigneesOfStatusChange(
+        shipmentId: string,
+        previousStatus: string | null,
+        newStatus: string,
+        actorUserId?: string,
+    ): Promise<void> {
+        try {
+            const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+            const ref = shipment?.shipmentRef || shipmentId;
+            const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
+
+            for (const assignee of assignees) {
+                // Don't notify the user who made the change
+                if (assignee.userId === actorUserId) continue;
+                try {
+                    await this.notificationService.create({
+                        userId: assignee.userId,
+                        type: NotificationType.PROJECT_STATUS_CHANGED,
+                        category: NotificationCategory.PROJECT_LIFECYCLE,
+                        priority: NotificationPriority.NORMAL,
+                        title: `Disposition ${ref} status changed to ${newStatus}`,
+                        message: `Disposition ${ref} status changed from ${previousStatus || 'N/A'} to ${newStatus}.`,
+                        metadata: {
+                            shipmentId,
+                            shipmentRef: ref,
+                            previousStatus,
+                            newStatus,
+                        },
+                        actionUrl: `/release/${shipmentId}`,
+                        relatedEntityId: shipmentId,
+                        relatedEntityType: 'shipment',
+                    });
+                } catch (error) {
+                    this.logger.warn(`Failed to send status change notification to user ${assignee.userId}: ${error.message}`);
+                }
+            }
+        } catch (error) {
+            this.logger.warn(`Failed to send status change notifications for shipment ${shipmentId}: ${error.message}`);
+        }
+    }
+
     async removeAssignee(id: string, userId: string, role: string, req?: Request): Promise<void> {
         await this.shipmentsRepository.removeAssignee(id, userId, role);
         await this.auditLogService.createAuditLog(
@@ -784,8 +861,8 @@ export class ShipmentsService {
             throw new ForbiddenException('User not authenticated');
         }
 
-        // Only allow QC_OFFICER or QCO (legacy) role to self-assign
-        if (user.role !== UserRole.QC_OFFICER && user.role !== UserRole.QCO) {
+        // Only allow QC_OFFICER role to self-assign
+        if (user.role !== UserRole.QC_OFFICER) {
             throw new ForbiddenException('Only Quality Control Officers can self-assign to dispositions');
         }
 
@@ -840,12 +917,12 @@ export class ShipmentsService {
         }
 
         // QC_OFFICER/QCO: Can Read and Update if assigned
-        if (role === UserRole.QC_OFFICER || role === UserRole.QCO) {
+        if (role === UserRole.QC_OFFICER) {
             return [CaslAction.Read, CaslAction.Update].includes(action);
         }
 
-        // Auditor/Director: Can only Read if assigned
-        if (role === UserRole.AUDITOR || role === UserRole.DIRECTOR) {
+        // Auditor: Can only Read if assigned
+        if (role === UserRole.AUDITOR) {
             return action === CaslAction.Read;
         }
 
