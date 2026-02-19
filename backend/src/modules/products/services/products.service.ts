@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
 import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository, } from '../repositories';
 import {
@@ -21,7 +21,7 @@ import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
-import { EntityType, OrganizationType, SizeUnit, UserRole } from '@qc/shared/enums';
+import { EntityType, OrganizationType,TESTER_ORGANIZATION_TYPES, SizeUnit } from '@qc/shared/enums';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { ProductVersioningService } from './product-versioning.service';
@@ -41,17 +41,17 @@ export class ProductService {
         type: OrganizationType;
         isPrimaryDefault?: boolean;
     }> = [
-            { field: 'api_sites', type: OrganizationType.API_SITE },
-            { field: 'fabricators', type: OrganizationType.FABRICATOR },
+            { field: 'api_sites', type: OrganizationType.API_SUPPLIER },
+            { field: 'fabricators', type: OrganizationType.FABRICATOR_MANUFACTURER },
             { field: 'primary_packagers', type: OrganizationType.PRIMARY_PACKAGER, isPrimaryDefault: true },
             { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
-            { field: 'labellers', type: OrganizationType.LABELLER },
-            { field: 'finished_product_testers', type: OrganizationType.TESTER, isPrimaryDefault: true },
-            { field: 'identity_testers', type: OrganizationType.TESTER },
-            { field: 'microbial_testers', type: OrganizationType.TESTER },
-            { field: 'canadian_labs', type: OrganizationType.TESTER },
-            { field: 'confirmatory_testers', type: OrganizationType.TESTER },
-            { field: 'stability_testers', type: OrganizationType.TESTER },
+            { field: 'labellers', type: OrganizationType.PRIMARY_LABELER },
+            { field: 'finished_product_testers', type: OrganizationType.TESTER_RELEASE, isPrimaryDefault: true },
+            { field: 'identity_testers', type: OrganizationType.TESTER_ID},
+            { field: 'microbial_testers', type: OrganizationType.TESTER_RELEASE_MICRO },
+            { field: 'canadian_labs', type: OrganizationType.TESTER_FULL_TEST },
+            { field: 'confirmatory_testers', type: OrganizationType.TESTER_CONFIRMATORY },
+            { field: 'stability_testers', type: OrganizationType.TESTER_STABILITY },
         ];
 
     constructor(
@@ -4877,7 +4877,7 @@ export class ProductService {
         const testerRoles = await this.productOrganizationRoleRepository.find({
             where: {
                 productId,
-                roleType: OrganizationType.TESTER,
+                roleType: In(TESTER_ORGANIZATION_TYPES),
             },
             relations: ['organization'],
         });

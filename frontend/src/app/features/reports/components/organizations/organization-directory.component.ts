@@ -15,7 +15,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { ChartModule } from 'primeng/chart';
 import { HeaderComponent } from '@/app/shared/components';
 import { OrganizationService } from '@/app/core/services';
-import { OrganizationResponseDto } from '@qc/shared';
+import { OrganizationResponseDto, TESTER_ORGANIZATION_TYPES } from '@qc/shared';
 
 @Component({
     selector: 'qc-organization-directory',
@@ -332,11 +332,13 @@ export class OrganizationDirectoryComponent implements OnInit {
     );
 
     fabricatorCount = computed(() =>
-        this.filteredOrganizations().filter((o) => o.organizationType === 'FABRICATOR').length,
+        this.filteredOrganizations().filter((o) => o.organizationType === 'FABRICATOR_MANUFACTURER').length,
     );
 
     testerCount = computed(() =>
-        this.filteredOrganizations().filter((o) => o.organizationType === 'TESTER').length,
+        this.filteredOrganizations().filter((o) =>
+            (TESTER_ORGANIZATION_TYPES as readonly string[]).includes(o.organizationType)
+        ).length,
     );
 
     withDelCount = computed(() =>

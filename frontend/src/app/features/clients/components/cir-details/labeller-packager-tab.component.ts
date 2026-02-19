@@ -182,10 +182,9 @@ export class LabellerPackagerTabComponent implements OnInit {
                     // Filter for LABELLER, PRIMARY_PACKAGER, SECONDARY_PACKAGER, PACKAGER_LABELER
                     const filtered = orgList.filter(
                         (org) =>
-                            org.organizationType === 'LABELLER' ||
+                            org.organizationType === 'PRIMARY_LABELER' ||
                             org.organizationType === 'PRIMARY_PACKAGER' ||
-                            org.organizationType === 'SECONDARY_PACKAGER' ||
-                            org.organizationType === 'PACKAGER_LABELER'
+                            org.organizationType === 'SECONDARY_PACKAGER'
                     );
                     this.organizations.set(filtered);
 
