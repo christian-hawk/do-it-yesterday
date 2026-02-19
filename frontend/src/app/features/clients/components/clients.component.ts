@@ -47,42 +47,6 @@ interface ClientStatistics {
                 </button>
 
                 <button
-                    (click)="comingSoon('Client Profiles')"
-                    class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
-                >
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mr-4">
-                                <span class="material-symbols-outlined text-blue-500 text-2xl">business</span>
-                            </div>
-                            <h3 class="text-xl font-bold">Client Profiles</h3>
-                        </div>
-                        <p class="opacity-50 ">
-                            Basic client profile management with company details, branding, and custom fields for
-                            industry-specific classification.
-                        </p>
-                    </div>
-                </button>
-
-                <button
-                    (click)="comingSoon('Import & Export')"
-                    class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
-                >
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mr-4">
-                                <span class="material-symbols-outlined text-orange-500 text-2xl">import_export</span>
-                            </div>
-                            <h3 class="text-xl font-bold">Import & Export</h3>
-                        </div>
-                        <p class="opacity-50 ">
-                            Bulk import client data from CSV/Excel files, export reports, and synchronize data with
-                            external systems.
-                        </p>
-                    </div>
-                </button>
-
-                <button
                     (click)="navigateTo('/clients/access-control')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -100,41 +64,6 @@ interface ClientStatistics {
                     </div>
                 </button>
 
-                <button
-                    (click)="comingSoon('Settings & Configuration')"
-                    class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
-                >
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mr-4">
-                                <span class="material-symbols-outlined text-gray-500 text-2xl">settings</span>
-                            </div>
-                            <h3 class="text-xl font-bold">Settings & Configuration</h3>
-                        </div>
-                        <p class="opacity-50 ">
-                            Client-specific settings, custom workflows, release process variations, and AI template
-                            configurations.
-                        </p>
-                    </div>
-                </button>
-
-                <button
-                    (click)="comingSoon('Analytics & Reports')"
-                    class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
-                >
-                    <div class="p-6">
-                        <div class="flex items-center mb-4">
-                            <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mr-4">
-                                <span class="material-symbols-outlined text-purple-500 text-2xl">analytics</span>
-                            </div>
-                            <h3 class="text-xl font-bold">Analytics & Reports</h3>
-                        </div>
-                        <p class="opacity-50 ">
-                            Client activity metrics, performance reports, scheduled reporting options, and export
-                            functionality.
-                        </p>
-                    </div>
-                </button>
             </div>
 
             <div class="mt-8 border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
@@ -273,10 +202,6 @@ export class ClientsComponent implements OnInit {
 
     navigateTo(route: string): void {
         this.router.navigate([route]);
-    }
-
-    comingSoon(feature: string): void {
-        alert(`${feature} feature is coming soon!`);
     }
 
     private loadStatistics(): void {

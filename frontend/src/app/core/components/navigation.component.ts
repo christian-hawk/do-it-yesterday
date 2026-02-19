@@ -117,28 +117,8 @@ export class NavigationComponent {
                         hasPermission: true,
                     },
                     {
-                        title: 'Client Profiles',
-                        link: ['clients/profiles'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Import & Export',
-                        link: ['clients/import-export'],
-                        hasPermission: true,
-                    },
-                    {
                         title: 'Access Control',
                         link: ['clients/access-control'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Settings & Configuration',
-                        link: ['clients/settings'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Analytics & Reports',
-                        link: ['clients/analytics'],
                         hasPermission: true,
                     },
                 ],
@@ -201,12 +181,6 @@ export class NavigationComponent {
                         hasPermission: this.user?.role === UserRole.SYSTEM_ADMIN || this.user?.role === UserRole.AUDITOR,
                     },
                 ],
-            },
-            {
-                icon: 'annotation',
-                title: 'Collaboration',
-                link: ['collaboration'],
-                hasPermission: true,
             },
             {
                 icon: 'check-square',

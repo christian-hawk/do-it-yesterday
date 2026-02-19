@@ -230,6 +230,16 @@ import { EditUserDialogComponent } from './edit-user-dialog.component';
                                             (click)="toggleUserStatus(user)"
                                         />
                                     </div>
+                                    <!-- Delete User Button -->
+                                    <div *canAccess="'delete'" canAccessSubject="'users'">
+                                        <p-button
+                                            type="button"
+                                            icon="pi pi-trash"
+                                            class="p-button-text p-button-sm p-button-danger"
+                                            title="Delete User"
+                                            (click)="confirmDeleteUser(user)"
+                                        />
+                                    </div>
                                     <!-- Reset MFA Button -->
                                     <div *canAccess="'update'" canAccessSubject="'users'">
                                         <p-button
@@ -344,7 +354,6 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         { label: 'System Administrator', value: UserRole.SYSTEM_ADMIN },
         { label: 'Quality Control Officer', value: UserRole.QC_OFFICER },
         { label: 'Auditor', value: UserRole.AUDITOR },
-        { label: 'Director', value: UserRole.DIRECTOR },
     ];
 
     // Search debounce
@@ -516,6 +525,34 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         });
     }
 
+    confirmDeleteUser(user: UserResponseDto): void {
+        this.#confirmationService.confirm({
+            message: `Are you sure you want to delete ${user.email}? This action cannot be undone.`,
+            header: 'Delete User',
+            icon: 'pi pi-exclamation-triangle',
+            acceptButtonStyleClass: 'p-button-danger',
+            accept: () => {
+                this.#adminUserService.deleteUser(user.id).subscribe({
+                    next: () => {
+                        this.#messageService.add({
+                            severity: 'success',
+                            summary: 'User Deleted',
+                            detail: `${user.email} has been deleted`,
+                        });
+                        this.loadUsers();
+                    },
+                    error: () => {
+                        this.#messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to delete user',
+                        });
+                    },
+                });
+            },
+        });
+    }
+
     resetUserMfa(user: UserResponseDto): void {
         this.#confirmationService.confirm({
             message: `Are you sure you want to reset MFA for ${user.email}? This will remove all MFA methods and require the user to set up MFA again on their next login.`,
@@ -626,12 +663,8 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 return 'System Administrator';
             case UserRole.QC_OFFICER:
                 return 'Quality Control Officer';
-            case UserRole.QCO:
-                return 'QCO';
             case UserRole.AUDITOR:
                 return 'Auditor';
-            case UserRole.DIRECTOR:
-                return 'Director';
             default:
                 return role;
         }
@@ -643,12 +676,8 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 return 'danger';
             case UserRole.QC_OFFICER:
                 return 'info';
-            case UserRole.QCO:
-                return 'success';
             case UserRole.AUDITOR:
                 return 'secondary';
-            case UserRole.DIRECTOR:
-                return 'contrast';
             default:
                 return 'secondary';
         }

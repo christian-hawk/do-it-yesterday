@@ -21,7 +21,7 @@ import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
-import { EntityType, OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { EntityType, OrganizationType, SizeUnit, UserRole } from '@qc/shared/enums';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { ProductVersioningService } from './product-versioning.service';
@@ -249,7 +249,7 @@ export class ProductService {
      * @param query - Pagination query parameters including page and limit
      * @returns Promise containing paginated product results with metadata
      */
-    async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ProductEntity>> {
+    async findAll(query: PaginationQueryDto, userId?: string, userRole?: string): Promise<PaginatedResult<ProductEntity>> {
         const { page = 1, limit = 10, search, sortBy, sortOrder = 'ASC' } = query;
         const offset = (page - 1) * limit;
 
@@ -269,6 +269,22 @@ export class ProductService {
         }
 
         queryBuilder.andWhere('product.deletedAt IS NULL');
+
+        // Non-admin users only see products linked to their accessible clients
+        if (userId && userRole && userRole !== UserRole.SYSTEM_ADMIN) {
+            queryBuilder.andWhere(
+                `product.id IN (
+                    SELECT cirp.product_id
+                    FROM client_information_record_products cirp
+                    WHERE cirp.client_information_record_id IN (
+                        SELECT uca.client_information_record_id
+                        FROM user_client_access uca
+                        WHERE uca.user_id = :userId
+                    )
+                )`,
+                { userId },
+            );
+        }
 
         // Dynamic sorting with field mapping
         const sortField = this.mapSortField(sortBy);
