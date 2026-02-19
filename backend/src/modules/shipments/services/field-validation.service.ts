@@ -356,7 +356,12 @@ export class FieldValidationService {
                 break;
 
             case ValidationType.TEST_RESULTS_SPECIFICATION_MATCH:
-                result = await this.validateTestResultsSpecificationMatch(documentId, String(fieldValue), options);
+                result = await this.validateTestResultsSpecificationMatch(
+                    documentId,
+                    fieldKey,
+                    String(fieldValue),
+                    options,
+                );
                 break;
 
             case ValidationType.TEST_RESULTS_REQUIREMENTS_COUNT:
@@ -381,6 +386,7 @@ export class FieldValidationService {
 
     async validateTestResultsSpecificationMatch(
         documentId: string,
+        fieldKey: string,
         rowJson: string,
         options?: ValidationOptions,
     ): Promise<ValidationResult> {
@@ -579,6 +585,45 @@ export class FieldValidationService {
                 ],
                 suggestions: ['Populate test specifications in product testing requirements'],
             };
+        }
+
+        // If we matched a requirement, normalize the row's specification to the MPD canonical spec
+        // and persist the updated row back into document_tables so the UI shows the correct spec.
+        try {
+            const match = String(fieldKey || '').match(/^([^[]+)\[(\d+)\]$/);
+            const tableName = match?.[1];
+            const rowIndex = match?.[2] ? Number(match[2]) : NaN;
+            if (tableName === 'test_results' && Number.isFinite(rowIndex)) {
+                const rowsRes: Array<{ rows: any[] }> = await this.shipmentsRepo.manager.query(
+                    `SELECT rows FROM document_tables WHERE document_id = $1 AND name = $2`,
+                    [documentId, tableName],
+                );
+
+                const existingRows = rowsRes?.length && Array.isArray(rowsRes[0].rows) ? rowsRes[0].rows : [];
+                if (existingRows[rowIndex] && typeof existingRows[rowIndex] === 'object') {
+                    const existingRow = existingRows[rowIndex];
+
+                    if (existingRow.specification && typeof existingRow.specification === 'object' && 'value' in existingRow.specification) {
+                        existingRow.specification = { ...existingRow.specification, value: mpdSpec };
+                    } else {
+                        existingRow.specification = mpdSpec;
+                    }
+
+                    if (existingRow.test_specification && typeof existingRow.test_specification === 'object' && 'value' in existingRow.test_specification) {
+                        existingRow.test_specification = { ...existingRow.test_specification, value: mpdSpec };
+                    } else if (existingRow.test_specification !== undefined) {
+                        existingRow.test_specification = mpdSpec;
+                    }
+
+                    existingRows[rowIndex] = existingRow;
+                    await this.shipmentsRepo.manager.query(
+                        `UPDATE document_tables SET rows = $3::jsonb WHERE document_id = $1 AND name = $2`,
+                        [documentId, tableName, JSON.stringify(existingRows)],
+                    );
+                }
+            }
+        } catch (e) {
+            this.logger.warn(`Failed to persist normalized test_results specification for ${documentId} ${fieldKey}`);
         }
 
         this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`);
@@ -1167,6 +1212,20 @@ export class FieldValidationService {
     private parseNumericConstraint(specification: string): NumericInterval | null {
         const s = this.normalizeSpecText(specification);
         const lower = s.toLowerCase();
+
+        const plusMinusMatch = s.match(/([0-9]+(?:[\.,][0-9]+)?)\s*(?:±|\+\/-|\+\s*\/\s*-)\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (plusMinusMatch) {
+            const center = this.toNumber(plusMinusMatch[1]);
+            const tol = this.toNumber(plusMinusMatch[2]);
+            if (Number.isFinite(center) && Number.isFinite(tol)) {
+                return {
+                    min: center - tol,
+                    minInclusive: true,
+                    max: center + tol,
+                    maxInclusive: true,
+                };
+            }
+        }
 
         const nmtMatch = lower.match(/\b(nmt|not more than)\b\s*([<>]?)\s*([0-9]+(?:[\.,][0-9]+)?)/i);
         if (nmtMatch) {

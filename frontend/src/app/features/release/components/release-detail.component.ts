@@ -500,7 +500,7 @@ interface ShipmentDetail {
                                             </span>
                                             
                                             <!-- File Upload Section (inline to the right) -->
-                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload" class="flex gap-2">
+                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload && !(field.fieldKey === 'fabCoaStatus' && !hasReceivingReport())" class="flex gap-2">
                                                 <!-- Show uploading status -->
                                                 <ng-container *ngIf="isProvisionDocumentUploading(field.fieldKey)">
                                                     <span class="text-xs text-blue-600 flex items-center gap-1">
@@ -1420,8 +1420,11 @@ interface ShipmentDetail {
                                                 </div>
                                                 <div class="relative w-full">
                                                     <input
-                                                        class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                        [ngClass]="getFieldInputClass(d.id, f.fieldKey)"
+                                                        class="w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                        [ngClass]="[
+                                                            getFieldInputClass(d.id, f.fieldKey),
+                                                            (f.confidence !== null && f.confidence !== undefined) ? 'pr-28' : 'pr-9'
+                                                        ]"
                                                         [(ngModel)]="f._edit"
                                                         (ngModelChange)="onFieldChange(d.id)"
                                                         [ngModelOptions]="{ standalone: true }"
@@ -1474,8 +1477,11 @@ interface ShipmentDetail {
                                                                     <td *ngFor="let col of getTableColumns(table._editRows)" class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
                                                                         <div class="relative">
                                                                             <input
-                                                                                class="w-full border border-neutral-250 rounded px-2 py-1 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                                                [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
+                                                                                class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                                [ngClass]="[
+                                                                                    getTableCellInputClass(d.id, table.tableName, rowIdx, col),
+                                                                                    (getConfidenceCellConfidence(row[col]) !== null) ? 'pr-16' : 'pr-3'
+                                                                                ]"
                                                                                 [ngModel]="getConfidenceCellValue(row[col])"
                                                                                 (ngModelChange)="setConfidenceCellValue(row, col, $event); onTableCellChange(d.id)"
                                                                                 [ngModelOptions]="{ standalone: true }"
@@ -3339,7 +3345,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getTableColumns(rows: any[]): string[] {
         if (!rows || rows.length === 0) return [];
-        return Object.keys(rows[0]);
+        const keys = Object.keys(rows[0]);
+        const preferredOrder = ['method', 'parameter', 'specification', 'result'];
+        const preferred = preferredOrder.filter((k) => keys.includes(k));
+        return [...preferred];
     }
 
     formatColumnName(columnName: string): string {
@@ -3754,7 +3763,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const formData = new FormData();
         formData.append('file', this.pendingReceivingReportFile);
         formData.append('documentType', this.firstDocumentType);
-        if (oldDocumentId) {
+        if (this.firstDocumentType === 'CertificateOfAnalysis') {
+            formData.append('testingCategory', 'RELEASE');
+        }
+        if (oldDocumentId && this.firstDocumentType === 'ReceivingInspectionForm') {
             formData.append('oldDocumentId', oldDocumentId);
         }
 
@@ -3770,8 +3782,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 // Update the document ID in provision data
                 const documentIdKey = fieldKey.replace('Status', 'DocumentId');
                 this.documentProvision[fieldKey] = 'Yes';
-                this.documentProvision[documentIdKey] = payload.documentId;
-                console.log(`🔗 Linked document ID ${payload.documentId} to ${documentIdKey}`);
+                if (this.firstDocumentType === 'ReceivingInspectionForm') {
+                    this.documentProvision[documentIdKey] = payload.documentId;
+                    console.log(`🔗 Linked document ID ${payload.documentId} to ${documentIdKey}`);
+                } else {
+                    console.log(`📋 First document is COA - document linked by testingCategory RELEASE`);
+                }
 
                 // Update upload status with document info
                 this.provisionUploadStatus[fieldKey] = {
@@ -3804,12 +3820,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             }
         } catch (error: any) {
             console.error('❌ Error uploading first document:', error);
-            this.isUploadingReceivingReport = false;
             this.provisionUploadStatus[fieldKey] = { uploading: false };
             await this.dialogService.error(
                 error?.error?.message || 'Failed to upload document',
                 'Upload Failed'
             );
+        } finally {
+            this.isUploadingReceivingReport = false;
         }
     }
 
