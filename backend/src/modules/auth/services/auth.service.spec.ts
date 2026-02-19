@@ -277,7 +277,7 @@ describe('AuthService', () => {
 
         it('should throw BadRequestException for user without id', async () => {
             try {
-                await service.login({ email: 'test@test.com', role: 'QCO' } as any, createMockRequest());
+                await service.login({ email: 'test@test.com', role: 'Quality Control Officer' } as any, createMockRequest());
                 fail('should have thrown');
             } catch (e) {
                 expect(e).toBeInstanceOf(BadRequestException);

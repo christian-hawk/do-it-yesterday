@@ -41,6 +41,10 @@ export class AdminUserService extends ApiService {
         return this.get<UserResponseDto>(userId).pipe(map((response) => response.data));
     }
 
+    deleteUser(userId: string): Observable<{ message: string }> {
+        return this.delete<{ message: string }>(userId).pipe(map((response) => response.data));
+    }
+
     blockUser(userId: string): Observable<void> {
         return this.postVoid(`${userId}/block`);
     }

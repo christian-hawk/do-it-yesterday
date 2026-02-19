@@ -56,10 +56,10 @@ describe('RolesGuard', () => {
     });
 
     it('should return true when user has one of multiple required roles', () => {
-        reflector.getAllAndOverride.mockReturnValue([UserRole.SYSTEM_ADMIN, UserRole.DIRECTOR]);
+        reflector.getAllAndOverride.mockReturnValue([UserRole.SYSTEM_ADMIN, UserRole.AUDITOR]);
 
         const result = guard.canActivate(
-            createMockContext({ role: UserRole.DIRECTOR }),
+            createMockContext({ role: UserRole.AUDITOR }),
         );
 
         expect(result).toBe(true);

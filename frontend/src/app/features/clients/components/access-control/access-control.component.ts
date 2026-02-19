@@ -266,8 +266,8 @@ export class AccessControlComponent implements OnInit {
     // Filter options (excluding roles that have full access)
     roleOptions = [
         { label: 'All Roles', value: '' },
-        { label: 'QCO', value: 'QCO' },
-        { label: 'Auditor', value: 'Auditor' },
+        { label: 'Quality Control Officer', value: UserRole.QC_OFFICER },
+        { label: 'Auditor', value: UserRole.AUDITOR },
     ];
 
     clientOptions: { label: string; value: string }[] = [];
@@ -338,10 +338,9 @@ export class AccessControlComponent implements OnInit {
         this.loadingUsers.set(true);
         try {
             const users = await this.usersService.getAllUsers().toPromise();
-            // Filter out System Admins, QC Officers (they already have full access), and Blocked users
+            // Filter out System Admins (they already have full access) and Blocked users
             const filteredUsers = (users || []).filter((user: User) =>
                 user.role !== UserRole.SYSTEM_ADMIN &&
-                user.role !== UserRole.QC_OFFICER &&
                 user.status !== UserStatus.BLOCKED
             );
             this.users.set(filteredUsers.map((user: User) => ({
@@ -387,7 +386,7 @@ export class AccessControlComponent implements OnInit {
 
         return this.accessList().filter(access => {
             // Filter out System Admins and QC Officers as they have inherent access
-            const isAdminRole = access.userRole === 'System Administrator' || access.userRole === 'Quality Control Officer';
+            const isAdminRole = access.userRole === UserRole.SYSTEM_ADMIN;
             if (isAdminRole) {
                 return false;
             }
@@ -475,11 +474,9 @@ export class AccessControlComponent implements OnInit {
 
     getRoleBadgeClass(role: string): string {
         const roleClasses: { [key: string]: string } = {
-            'System Administrator': 'bg-red-100 text-red-800',
-            'Quality Control Officer': 'bg-blue-100 text-blue-800',
-            'QCO': 'bg-green-100 text-green-800',
-            'Auditor': 'bg-purple-100 text-purple-800',
-            'Director': 'bg-purple-100 text-purple-800',
+            [UserRole.SYSTEM_ADMIN]: 'bg-red-100 text-red-800',
+            [UserRole.QC_OFFICER]: 'bg-blue-100 text-blue-800',
+            [UserRole.AUDITOR]: 'bg-purple-100 text-purple-800',
         };
         return roleClasses[role] || 'bg-gray-100 text-gray-800';
     }
