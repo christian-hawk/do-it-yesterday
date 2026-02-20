@@ -633,6 +633,194 @@ interface ShipmentDetail {
                                         <span class="text-sm text-neutral-900 flex-1">{{ getFieldValueForSection(field) }}</span>
                                     </div>
                                 </div>
+
+                                <!-- Fabricator Deviations (Dynamic Repeatable) -->
+                                <div class="py-3 border-b border-neutral-100">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <label class="text-sm font-semibold text-neutral-800">Fabricator Deviations</label>
+                                        <button class="text-xs px-3 py-1.5 rounded bg-neutral-800 text-white hover:bg-neutral-700"
+                                                (click)="addDeviationEntry('fabricatorDeviations')"
+                                                *canAccess="'update'" canAccessSubject="'shipments'">
+                                            <i class="pi pi-plus mr-1"></i> Add Fabricator Deviation
+                                        </button>
+                                    </div>
+                                    <div *ngIf="!documentProvision.fabricatorDeviations?.length" class="text-xs text-neutral-400 italic mb-2">
+                                        No fabricator deviations added
+                                    </div>
+                                    <div *ngFor="let entry of documentProvision.fabricatorDeviations; let i = index; trackBy: trackDeviationEntry"
+                                         class="border border-neutral-200 rounded-lg p-4 mb-3 bg-neutral-50">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <span class="text-xs font-semibold text-neutral-600">Fabricator Deviation #{{ i + 1 }}</span>
+                                            <button class="text-xs px-2 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200"
+                                                    (click)="removeDeviationEntry('fabricatorDeviations', i)"
+                                                    *canAccess="'update'" canAccessSubject="'shipments'">
+                                                <i class="pi pi-trash mr-1"></i> Remove
+                                            </button>
+                                        </div>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
+                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full"
+                                                       [(ngModel)]="entry.number"
+                                                       (change)="onDeviationEntryChange()"
+                                                       placeholder="e.g., DEV-2024-001"
+                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
+                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
+                                                <select class="border rounded px-3 py-2 text-sm w-full"
+                                                        [(ngModel)]="entry.approved"
+                                                        (change)="onDeviationEntryChange()"
+                                                        *canAccess="'update'" canAccessSubject="'shipments'">
+                                                    <option value="N/A">N/A</option>
+                                                    <option value="Yes">Yes</option>
+                                                    <option value="No">No</option>
+                                                </select>
+                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.approved || 'N/A' }}</span>
+                                            </div>
+                                        </div>
+                                        <div *ngIf="entry.approved === 'No'" class="mt-3">
+                                            <label class="text-xs font-medium text-neutral-600 mb-1 block">Details (Not Approved)</label>
+                                            <textarea class="border rounded px-3 py-2 text-sm w-full" rows="2"
+                                                      [(ngModel)]="entry.details"
+                                                      (change)="onDeviationEntryChange()"
+                                                      placeholder="Provide details..."
+                                                      *canAccess="'update'" canAccessSubject="'shipments'"></textarea>
+                                            <span class="text-sm text-neutral-900 whitespace-pre-wrap" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.details || 'N/A' }}</span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <label class="text-xs font-medium text-neutral-600 mb-1 block">Document</label>
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <ng-container *ngIf="getDeviationDocument('fabricatorDeviations', i) as doc">
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                       (click)="downloadDeviationDocument('fabricatorDeviations', i)">
+                                                        {{ doc.filename || 'Document' }}
+                                                    </a>
+                                                    <span class="text-xs px-2 py-0.5 rounded"
+                                                          [ngClass]="{'bg-blue-100 text-blue-700': doc.displayStatus === 'Processing', 'bg-green-100 text-green-700': doc.displayStatus === 'Completed', 'bg-yellow-100 text-yellow-700': doc.displayStatus === 'Pending'}">
+                                                        {{ doc.displayStatus || 'Uploaded' }}
+                                                    </span>
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
+                                                           *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Replace
+                                                        <input type="file" class="hidden" (change)="onDeviationFileSelected($event, 'fabricatorDeviations', i)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <button class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                            (click)="removeDeviationDocument('fabricatorDeviations', i)"
+                                                            *canAccess="'update'" canAccessSubject="'shipments'">Remove</button>
+                                                </ng-container>
+                                                <ng-container *ngIf="isDeviationDocUploading('fabricatorDeviations', i)">
+                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i> Uploading...
+                                                    </span>
+                                                </ng-container>
+                                                <ng-container *ngIf="!getDeviationDocument('fabricatorDeviations', i) && !isDeviationDocUploading('fabricatorDeviations', i)">
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
+                                                           *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Choose File
+                                                        <input type="file" class="hidden" (change)="onDeviationFileSelected($event, 'fabricatorDeviations', i)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <span class="text-xs text-neutral-400">No file</span>
+                                                </ng-container>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Fabricator Reworks (Dynamic Repeatable) -->
+                                <div class="py-3 border-b border-neutral-100">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <label class="text-sm font-semibold text-neutral-800">Fabricator Reworks</label>
+                                        <button class="text-xs px-3 py-1.5 rounded bg-neutral-800 text-white hover:bg-neutral-700"
+                                                (click)="addDeviationEntry('fabricatorReworks')"
+                                                *canAccess="'update'" canAccessSubject="'shipments'">
+                                            <i class="pi pi-plus mr-1"></i> Add Fabricator Rework
+                                        </button>
+                                    </div>
+                                    <div *ngIf="!documentProvision.fabricatorReworks?.length" class="text-xs text-neutral-400 italic mb-2">
+                                        No fabricator reworks added
+                                    </div>
+                                    <div *ngFor="let entry of documentProvision.fabricatorReworks; let i = index; trackBy: trackDeviationEntry"
+                                         class="border border-neutral-200 rounded-lg p-4 mb-3 bg-neutral-50">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <span class="text-xs font-semibold text-neutral-600">Fabricator Rework #{{ i + 1 }}</span>
+                                            <button class="text-xs px-2 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200"
+                                                    (click)="removeDeviationEntry('fabricatorReworks', i)"
+                                                    *canAccess="'update'" canAccessSubject="'shipments'">
+                                                <i class="pi pi-trash mr-1"></i> Remove
+                                            </button>
+                                        </div>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="text-xs font-medium text-neutral-600 mb-1 block">Rework #</label>
+                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full"
+                                                       [(ngModel)]="entry.number"
+                                                       (change)="onDeviationEntryChange()"
+                                                       placeholder="e.g., RW-2024-001"
+                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
+                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
+                                                <select class="border rounded px-3 py-2 text-sm w-full"
+                                                        [(ngModel)]="entry.approved"
+                                                        (change)="onDeviationEntryChange()"
+                                                        *canAccess="'update'" canAccessSubject="'shipments'">
+                                                    <option value="N/A">N/A</option>
+                                                    <option value="Yes">Yes</option>
+                                                    <option value="No">No</option>
+                                                </select>
+                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.approved || 'N/A' }}</span>
+                                            </div>
+                                        </div>
+                                        <div *ngIf="entry.approved === 'No'" class="mt-3">
+                                            <label class="text-xs font-medium text-neutral-600 mb-1 block">Details (Not Approved)</label>
+                                            <textarea class="border rounded px-3 py-2 text-sm w-full" rows="2"
+                                                      [(ngModel)]="entry.details"
+                                                      (change)="onDeviationEntryChange()"
+                                                      placeholder="Provide details..."
+                                                      *canAccess="'update'" canAccessSubject="'shipments'"></textarea>
+                                            <span class="text-sm text-neutral-900 whitespace-pre-wrap" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.details || 'N/A' }}</span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <label class="text-xs font-medium text-neutral-600 mb-1 block">Document</label>
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <ng-container *ngIf="getDeviationDocument('fabricatorReworks', i) as doc">
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                       (click)="downloadDeviationDocument('fabricatorReworks', i)">
+                                                        {{ doc.filename || 'Document' }}
+                                                    </a>
+                                                    <span class="text-xs px-2 py-0.5 rounded"
+                                                          [ngClass]="{'bg-blue-100 text-blue-700': doc.displayStatus === 'Processing', 'bg-green-100 text-green-700': doc.displayStatus === 'Completed', 'bg-yellow-100 text-yellow-700': doc.displayStatus === 'Pending'}">
+                                                        {{ doc.displayStatus || 'Uploaded' }}
+                                                    </span>
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
+                                                           *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Replace
+                                                        <input type="file" class="hidden" (change)="onDeviationFileSelected($event, 'fabricatorReworks', i)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <button class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                            (click)="removeDeviationDocument('fabricatorReworks', i)"
+                                                            *canAccess="'update'" canAccessSubject="'shipments'">Remove</button>
+                                                </ng-container>
+                                                <ng-container *ngIf="isDeviationDocUploading('fabricatorReworks', i)">
+                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i> Uploading...
+                                                    </span>
+                                                </ng-container>
+                                                <ng-container *ngIf="!getDeviationDocument('fabricatorReworks', i) && !isDeviationDocUploading('fabricatorReworks', i)">
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
+                                                           *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Choose File
+                                                        <input type="file" class="hidden" (change)="onDeviationFileSelected($event, 'fabricatorReworks', i)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <span class="text-xs text-neutral-400">No file</span>
+                                                </ng-container>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -848,6 +1036,100 @@ interface ShipmentDetail {
                         <!-- Disposition Section -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <h3 class="text-lg font-semibold mb-4">Disposition</h3>
+                            <!-- Lab Deviations (Dynamic Repeatable) -->
+                            <div class="mb-4">
+                                <div class="flex items-center justify-between mb-3">
+                                    <label class="text-sm font-semibold text-neutral-800">Testing Lab Deviations (OOS)</label>
+                                    <button class="text-xs px-3 py-1.5 rounded bg-neutral-800 text-white hover:bg-neutral-700"
+                                            (click)="addDeviationEntry('labDeviations')"
+                                            *canAccess="'update'" canAccessSubject="'shipments'">
+                                        <i class="pi pi-plus mr-1"></i> Add Lab Deviation
+                                    </button>
+                                </div>
+                                <div *ngIf="!documentProvision.labDeviations?.length" class="text-xs text-neutral-400 italic mb-2">
+                                    No lab deviations added
+                                </div>
+                                <div *ngFor="let entry of documentProvision.labDeviations; let i = index; trackBy: trackDeviationEntry"
+                                     class="border border-neutral-200 rounded-lg p-4 mb-3 bg-neutral-50">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <span class="text-xs font-semibold text-neutral-600">Lab Deviation #{{ i + 1 }}</span>
+                                        <button class="text-xs px-2 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200"
+                                                (click)="removeDeviationEntry('labDeviations', i)"
+                                                *canAccess="'update'" canAccessSubject="'shipments'">
+                                            <i class="pi pi-trash mr-1"></i> Remove
+                                        </button>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
+                                            <input type="text" class="border rounded px-3 py-2 text-sm w-full"
+                                                   [(ngModel)]="entry.number"
+                                                   (change)="onDeviationEntryChange()"
+                                                   placeholder="e.g., LAB-2024-001"
+                                                   *canAccess="'update'" canAccessSubject="'shipments'" />
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                        </div>
+                                        <div>
+                                            <label class="text-xs font-medium text-neutral-600 mb-1 block">Available and Acceptable?</label>
+                                            <select class="border rounded px-3 py-2 text-sm w-full"
+                                                    [(ngModel)]="entry.approved"
+                                                    (change)="onDeviationEntryChange()"
+                                                    *canAccess="'update'" canAccessSubject="'shipments'">
+                                                <option value="N/A">N/A</option>
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                            </select>
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.approved || 'N/A' }}</span>
+                                        </div>
+                                    </div>
+                                    <div *ngIf="entry.approved === 'No'" class="mt-3">
+                                        <label class="text-xs font-medium text-neutral-600 mb-1 block">Details (Not Acceptable)</label>
+                                        <textarea class="border rounded px-3 py-2 text-sm w-full" rows="2"
+                                                  [(ngModel)]="entry.details"
+                                                  (change)="onDeviationEntryChange()"
+                                                  placeholder="Provide details..."
+                                                  *canAccess="'update'" canAccessSubject="'shipments'"></textarea>
+                                        <span class="text-sm text-neutral-900 whitespace-pre-wrap" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.details || 'N/A' }}</span>
+                                    </div>
+                                    <div class="mt-3">
+                                        <label class="text-xs font-medium text-neutral-600 mb-1 block">Document</label>
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <ng-container *ngIf="getDeviationDocument('labDeviations', i) as doc">
+                                                <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                   (click)="downloadDeviationDocument('labDeviations', i)">
+                                                    {{ doc.filename || 'Document' }}
+                                                </a>
+                                                <span class="text-xs px-2 py-0.5 rounded"
+                                                      [ngClass]="{'bg-blue-100 text-blue-700': doc.displayStatus === 'Processing', 'bg-green-100 text-green-700': doc.displayStatus === 'Completed', 'bg-yellow-100 text-yellow-700': doc.displayStatus === 'Pending'}">
+                                                    {{ doc.displayStatus || 'Uploaded' }}
+                                                </span>
+                                                <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
+                                                       *canAccess="'update'" canAccessSubject="'shipments'">
+                                                    Replace
+                                                    <input type="file" class="hidden" (change)="onDeviationFileSelected($event, 'labDeviations', i)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                </label>
+                                                <button class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                        (click)="removeDeviationDocument('labDeviations', i)"
+                                                        *canAccess="'update'" canAccessSubject="'shipments'">Remove</button>
+                                            </ng-container>
+                                            <ng-container *ngIf="isDeviationDocUploading('labDeviations', i)">
+                                                <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                    <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i> Uploading...
+                                                </span>
+                                            </ng-container>
+                                            <ng-container *ngIf="!getDeviationDocument('labDeviations', i) && !isDeviationDocUploading('labDeviations', i)">
+                                                <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
+                                                       *canAccess="'update'" canAccessSubject="'shipments'">
+                                                    Choose File
+                                                    <input type="file" class="hidden" (change)="onDeviationFileSelected($event, 'labDeviations', i)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                </label>
+                                                <span class="text-xs text-neutral-400">No file</span>
+                                            </ng-container>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Disposition Inconsistency Warnings -->
                             <div *ngIf="getDispositionInconsistencies().length > 0" class="mb-4 border-1 border-amber-300 bg-amber-50 rounded-lg p-4">
                                 <div class="flex items-start gap-2">
@@ -2040,12 +2322,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Documents Provided - Additional fields
         previouslyReviewedStatus: 'N/A',
         previouslyReviewedRef: 'N/A',
-        fabricatorDeviationNumber: 'N/A',
-        fabricatorDeviationApprovedStatus: 'N/A',
-        fabricatorDeviationDetails: 'N/A',
-        fabricatorReworkStatus: 'N/A',
-        fabricatorReworkApprovedStatus: 'N/A',
-        fabricatorReworkDetails: 'N/A',
+        // Multi-deviation arrays (replaces flat fabricator deviation/rework/lab deviation fields)
+        fabricatorDeviations: [] as Array<{ number: string; approved: string; details: string; documentId: string | null }>,
+        fabricatorReworks: [] as Array<{ number: string; approved: string; details: string; documentId: string | null }>,
         warehouseReceivingApprovedStatus: 'N/A',
         warehouseReceivingDetails: 'N/A',
         temperatureDataApprovedStatus: 'N/A',
@@ -2070,11 +2349,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         physicalInspectionChecklistDocumentId: null,
 
         // Disposition fields
-        recordDeviationNumber: 'N/A',
+        labDeviations: [] as Array<{ number: string; approved: string; details: string; documentId: string | null }>,
         deviationsClosedStatus: 'N/A',
-        testingLabDeviationNumber: 'N/A',
-        testingLabDeviationAcceptableStatus: 'N/A',
-        testingLabDeviationAcceptableDocumentId: null,
         dispositionComments: 'N/A'
     };
 
@@ -2112,7 +2388,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         'hcGroup4Status': 'HealthGroupReleaseLetter',
         'batchCertificateStatus': 'BatchCertificate',
         'executedBatchRecordStatus': 'ExecutedBatchRecord', // Now uses LLM processing too
-        'testingLabDeviationAcceptableStatus': 'LabDeviation',
     };
 
     // Auto-save status indicator
@@ -2143,12 +2418,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         { label: 'Executed Batch Record', fieldKey: 'executedBatchRecordStatus', provisionField: true },
         { label: 'Previously Reviewed?', fieldKey: 'previouslyReviewedStatus', provisionField: true, noFileUpload: true },
         { label: 'Reference # of previously reviewed', fieldKey: 'previouslyReviewedRef', inputField: true, inputType: 'text' },
-        { label: 'Fabricator Deviation #', fieldKey: 'fabricatorDeviationNumber', inputField: true, inputType: 'text' },
-        { label: 'Fabricator Deviation Assessed and Approved?', fieldKey: 'fabricatorDeviationApprovedStatus', provisionField: true, noFileUpload: true },
-        { label: 'If Fabricator Deviation Not Approved Provide Details', fieldKey: 'fabricatorDeviationDetails', inputField: true, inputType: 'text' },
-        { label: 'Fabricator Rework #', fieldKey: 'fabricatorReworkStatus', provisionField: true, noFileUpload: true },
-        { label: 'Fabricator Rework Assessed and Approved?', fieldKey: 'fabricatorReworkApprovedStatus', provisionField: true, noFileUpload: true },
-        { label: 'If Fabricator Rework Not Approved Provide Details', fieldKey: 'fabricatorReworkDetails', inputField: true, inputType: 'text' },
+        // Fabricator Deviations and Reworks are now rendered as dynamic repeatable sections (not in this array)
         { label: 'Warehouse Receiving Report(s), Shipment Condition and Trailer Inspection Assessed and Approved', fieldKey: 'warehouseReceivingApprovedStatus', provisionField: true, noFileUpload: true },
         { label: 'If Warehouse Receiving Reports, Shipment Condition and Trailer Inspection are Not Acceptable Provide Details', fieldKey: 'warehouseReceivingDetails', inputField: true, inputType: 'textarea' },
         { label: 'Temperature Data Loggers Information Assessed and Approved?', fieldKey: 'temperatureDataApprovedStatus', provisionField: true, noFileUpload: true },
@@ -2177,10 +2447,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ];
 
     dispositionFields: ProvisionFieldConfig[] = [
-        { label: 'Record Deviation(s) #', fieldKey: 'recordDeviationNumber', inputField: true, inputType: 'text' },
+        // Lab Deviations are now rendered as dynamic repeatable section (not in this array)
         { label: 'Deviations Closed?', fieldKey: 'deviationsClosedStatus', provisionField: true, noFileUpload: true },
-        { label: 'Testing Lab Deviation # (for OOS)', fieldKey: 'testingLabDeviationNumber', inputField: true, inputType: 'text' },
-        { label: 'Testing Lab Deviation # (for OOS) Available and Acceptable?', fieldKey: 'testingLabDeviationAcceptableStatus', provisionField: true },
         { label: 'Comments', fieldKey: 'dispositionComments', inputField: true, inputType: 'textarea' },
         { label: 'Quantity Dispositioned (specify units or cases)', fieldKey: 'quantityDispositioned', inputField: true, inputType: 'text' }
     ];
@@ -3667,20 +3935,26 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getDispositionInconsistencies(): string[] {
         const issues: string[] = [];
-        const deviationNumber = (this.documentProvision['recordDeviationNumber'] || '').trim();
-        const deviationsClosed = this.documentProvision['deviationsClosedStatus'];
-        const isDeviationEmpty = !deviationNumber || deviationNumber.toUpperCase() === 'N/A';
 
-        if (isDeviationEmpty && deviationsClosed === 'Yes') {
-            issues.push('Record Deviation(s) # is N/A but Deviations Closed is set to Yes. Please enter a deviation number or set Deviations Closed to N/A.');
+        // Check if deviations exist but "Deviations Closed" is inconsistent
+        const hasAnyDeviations = (
+            (this.documentProvision.fabricatorDeviations?.length || 0) +
+            (this.documentProvision.fabricatorReworks?.length || 0) +
+            (this.documentProvision.labDeviations?.length || 0)
+        ) > 0;
+        const deviationsClosed = this.documentProvision['deviationsClosedStatus'];
+
+        if (!hasAnyDeviations && deviationsClosed === 'Yes') {
+            issues.push('No deviations have been added but Deviations Closed is set to Yes.');
         }
 
-        const testLabNumber = (this.documentProvision['testingLabDeviationNumber'] || '').trim();
-        const testLabAcceptable = this.documentProvision['testingLabDeviationAcceptableStatus'];
-        const isTestLabEmpty = !testLabNumber || testLabNumber.toUpperCase() === 'N/A';
-
-        if (isTestLabEmpty && testLabAcceptable === 'Yes') {
-            issues.push('Testing Lab Deviation # (for OOS) is N/A but Available and Acceptable is set to Yes. Please enter a deviation number or set Available and Acceptable to N/A.');
+        // Check for lab deviations with "Yes" approved but no document attached
+        const labDeviations = this.documentProvision.labDeviations || [];
+        for (let i = 0; i < labDeviations.length; i++) {
+            const entry = labDeviations[i];
+            if (entry.approved === 'Yes' && !entry.documentId) {
+                issues.push(`Lab Deviation #${i + 1} is marked as Acceptable but has no document attached.`);
+            }
         }
 
         return issues;
@@ -3792,9 +4066,34 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             }
         });
 
+        // Add dynamic deviation entries to overview
+        (this.documentProvision.fabricatorDeviations || []).forEach((entry: any, i: number) => {
+            overviewData.documentsProvided[`Fabricator Deviation #${i + 1}`] = entry.number || 'N/A';
+            overviewData.documentsProvided[`Fabricator Deviation #${i + 1} Assessed and Approved`] = entry.approved || 'N/A';
+            if (entry.approved === 'No') {
+                overviewData.documentsProvided[`Fabricator Deviation #${i + 1} Details`] = entry.details || 'N/A';
+            }
+        });
+        (this.documentProvision.fabricatorReworks || []).forEach((entry: any, i: number) => {
+            overviewData.documentsProvided[`Fabricator Rework #${i + 1}`] = entry.number || 'N/A';
+            overviewData.documentsProvided[`Fabricator Rework #${i + 1} Assessed and Approved`] = entry.approved || 'N/A';
+            if (entry.approved === 'No') {
+                overviewData.documentsProvided[`Fabricator Rework #${i + 1} Details`] = entry.details || 'N/A';
+            }
+        });
+
         this.testingRequirementsFields.forEach(field => {
             if (field.provisionField || field.inputField) {
                 overviewData.testingRequirements[field.label] = this.documentProvision[field.fieldKey] || 'N/A';
+            }
+        });
+
+        // Add dynamic lab deviation entries to disposition
+        (this.documentProvision.labDeviations || []).forEach((entry: any, i: number) => {
+            overviewData.disposition[`Lab Deviation #${i + 1}`] = entry.number || 'N/A';
+            overviewData.disposition[`Lab Deviation #${i + 1} Available and Acceptable`] = entry.approved || 'N/A';
+            if (entry.approved === 'No') {
+                overviewData.disposition[`Lab Deviation #${i + 1} Details`] = entry.details || 'N/A';
             }
         });
 
@@ -3938,12 +4237,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     // Documents Provided - Additional fields
                     previouslyReviewedStatus: data.previously_reviewed_status ?? 'N/A',
                     previouslyReviewedRef: data.previously_reviewed_ref ?? 'N/A',
-                    fabricatorDeviationNumber: data.fabricator_deviation_number ?? 'N/A',
-                    fabricatorDeviationApprovedStatus: data.fabricator_deviation_approved_status ?? 'N/A',
-                    fabricatorDeviationDetails: data.fabricator_deviation_details ?? 'N/A',
-                    fabricatorReworkStatus: data.fabricator_rework_status ?? 'N/A',
-                    fabricatorReworkApprovedStatus: data.fabricator_rework_approved_status ?? 'N/A',
-                    fabricatorReworkDetails: data.fabricator_rework_details ?? 'N/A',
+                    // Multi-deviation arrays
+                    fabricatorDeviations: Array.isArray(data.fabricator_deviations) ? data.fabricator_deviations : [],
+                    fabricatorReworks: Array.isArray(data.fabricator_reworks) ? data.fabricator_reworks : [],
                     warehouseReceivingApprovedStatus: data.warehouse_receiving_approved_status ?? 'N/A',
                     warehouseReceivingDetails: data.warehouse_receiving_details ?? 'N/A',
                     temperatureDataApprovedStatus: data.temperature_data_approved_status ?? 'N/A',
@@ -3968,11 +4264,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     physicalInspectionChecklistDocumentId: data.physical_inspection_checklist_document_id ?? null,
 
                     // Disposition fields
-                    recordDeviationNumber: data.record_deviation_number ?? 'N/A',
+                    labDeviations: Array.isArray(data.lab_deviations) ? data.lab_deviations : [],
                     deviationsClosedStatus: data.deviations_closed_status ?? 'N/A',
-                    testingLabDeviationNumber: data.testing_lab_deviation_number ?? 'N/A',
-                    testingLabDeviationAcceptableStatus: data.testing_lab_deviation_acceptable_status ?? 'N/A',
-                    testingLabDeviationAcceptableDocumentId: data.testing_lab_deviation_acceptable_document_id ?? null,
                     dispositionComments: data.disposition_comments ?? 'N/A'
                 };
                 console.log('✅ Document provision loaded and set:', this.documentProvision);
@@ -4049,12 +4342,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             // Documents Provided - Additional fields
             previously_reviewed_status: this.documentProvision.previouslyReviewedStatus || 'N/A',
             previously_reviewed_ref: this.documentProvision.previouslyReviewedRef || 'N/A',
-            fabricator_deviation_number: this.documentProvision.fabricatorDeviationNumber || 'N/A',
-            fabricator_deviation_approved_status: this.documentProvision.fabricatorDeviationApprovedStatus || 'N/A',
-            fabricator_deviation_details: this.documentProvision.fabricatorDeviationDetails || 'N/A',
-            fabricator_rework_status: this.documentProvision.fabricatorReworkStatus || 'N/A',
-            fabricator_rework_approved_status: this.documentProvision.fabricatorReworkApprovedStatus || 'N/A',
-            fabricator_rework_details: this.documentProvision.fabricatorReworkDetails || 'N/A',
+            // Multi-deviation arrays
+            fabricator_deviations: this.documentProvision.fabricatorDeviations || [],
+            fabricator_reworks: this.documentProvision.fabricatorReworks || [],
             warehouse_receiving_approved_status: this.documentProvision.warehouseReceivingApprovedStatus || 'N/A',
             warehouse_receiving_details: this.documentProvision.warehouseReceivingDetails || 'N/A',
             temperature_data_approved_status: this.documentProvision.temperatureDataApprovedStatus || 'N/A',
@@ -4079,11 +4369,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             physical_inspection_checklist_document_id: this.documentProvision.physicalInspectionChecklistDocumentId || null,
 
             // Disposition fields
-            record_deviation_number: this.documentProvision.recordDeviationNumber || 'N/A',
+            lab_deviations: this.documentProvision.labDeviations || [],
             deviations_closed_status: this.documentProvision.deviationsClosedStatus || 'N/A',
-            testing_lab_deviation_number: this.documentProvision.testingLabDeviationNumber || 'N/A',
-            testing_lab_deviation_acceptable_status: this.documentProvision.testingLabDeviationAcceptableStatus || 'N/A',
-            testing_lab_deviation_acceptable_document_id: this.documentProvision.testingLabDeviationAcceptableDocumentId || null,
             disposition_comments: this.documentProvision.dispositionComments || 'N/A'
         };
 
@@ -4911,6 +5198,127 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (value instanceof Date) return new Date(value).toLocaleDateString();
         if (typeof value === 'boolean') return value ? 'Yes' : 'No';
         return String(value);
+    }
+
+    // ==================== MULTI-DEVIATION ENTRY MANAGEMENT ====================
+
+    // Upload tracking for deviation entries
+    deviationDocUploading: Record<string, boolean> = {};
+
+    trackDeviationEntry(index: number): number {
+        return index;
+    }
+
+    addDeviationEntry(type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations'): void {
+        if (!Array.isArray(this.documentProvision[type])) {
+            this.documentProvision[type] = [];
+        }
+        this.documentProvision[type].push({ number: '', approved: 'N/A', details: '', documentId: null });
+        this.onDeviationEntryChange();
+    }
+
+    removeDeviationEntry(type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations', index: number): void {
+        if (!Array.isArray(this.documentProvision[type])) return;
+        this.documentProvision[type].splice(index, 1);
+        this.onDeviationEntryChange();
+    }
+
+    async onDeviationEntryChange(): Promise<void> {
+        this.provisionSaveStatus = 'saving';
+        try {
+            await this.saveDocumentProvisionAsync();
+            this.provisionSaveStatus = 'saved';
+            setTimeout(() => {
+                if (this.provisionSaveStatus === 'saved') {
+                    this.provisionSaveStatus = 'idle';
+                }
+            }, 2000);
+        } catch (error) {
+            console.error('Error auto-saving deviation entries:', error);
+            this.provisionSaveStatus = 'error';
+            setTimeout(() => {
+                if (this.provisionSaveStatus === 'error') {
+                    this.provisionSaveStatus = 'idle';
+                }
+            }, 3000);
+        }
+    }
+
+    getDeviationDocumentType(type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations'): string {
+        if (type === 'labDeviations') return 'LabDeviation';
+        return 'FabricatorDeviation';
+    }
+
+    getDeviationDocument(type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations', index: number): any {
+        const entries = this.documentProvision[type];
+        if (!Array.isArray(entries) || !entries[index]?.documentId) return null;
+        if (!this.shipment?.documents) return null;
+        return this.shipment.documents.find((d: any) => d.id === entries[index].documentId) || null;
+    }
+
+    isDeviationDocUploading(type: string, index: number): boolean {
+        return this.deviationDocUploading[`${type}_${index}`] || false;
+    }
+
+    async onDeviationFileSelected(event: Event, type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations', index: number): Promise<void> {
+        const input = event.target as HTMLInputElement;
+        const file = input?.files?.[0];
+        if (!file) return;
+
+        const key = `${type}_${index}`;
+        this.deviationDocUploading[key] = true;
+
+        const documentType = this.getDeviationDocumentType(type);
+        const oldDocumentId = this.documentProvision[type]?.[index]?.documentId || null;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('documentType', documentType);
+        if (oldDocumentId) {
+            formData.append('oldDocumentId', oldDocumentId);
+        }
+
+        try {
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
+            const payload = res?.data || res;
+
+            if (payload?.documentId) {
+                this.documentProvision[type][index].documentId = payload.documentId;
+                await this.saveDocumentProvisionAsync();
+                await this.loadShipmentAsync();
+                this.loadDocumentProvision();
+                this.messageService.add({ severity: 'success', summary: 'Uploaded', detail: 'Document uploaded and processing' });
+            }
+        } catch (error: any) {
+            console.error('Error uploading deviation document:', error);
+            this.messageService.add({ severity: 'error', summary: 'Error', detail: error?.error?.message || 'Failed to upload document' });
+        } finally {
+            this.deviationDocUploading[key] = false;
+            // Reset file input
+            input.value = '';
+        }
+    }
+
+    downloadDeviationDocument(type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations', index: number): void {
+        const doc = this.getDeviationDocument(type, index);
+        if (!doc?.id) return;
+        window.open(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${doc.id}/download`, '_blank');
+    }
+
+    async removeDeviationDocument(type: 'fabricatorDeviations' | 'fabricatorReworks' | 'labDeviations', index: number): Promise<void> {
+        const entry = this.documentProvision[type]?.[index];
+        if (!entry?.documentId) return;
+
+        try {
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${entry.documentId}`));
+            entry.documentId = null;
+            await this.saveDocumentProvisionAsync();
+            await this.loadShipmentAsync();
+            this.messageService.add({ severity: 'success', summary: 'Removed', detail: 'Document removed' });
+        } catch (error: any) {
+            console.error('Error removing deviation document:', error);
+            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to remove document' });
+        }
     }
 
     // ==================== DEVIATION DETECTION ====================
