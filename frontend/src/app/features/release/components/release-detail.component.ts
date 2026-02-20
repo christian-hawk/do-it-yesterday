@@ -2211,7 +2211,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     parsedSnapshots: Array<{ type: string; filename?: string; preview?: string }> = [];
     assigneeUserId = '';
     assigneeRole = UserRole.QC_OFFICER;
-    assigneeOptions: { label: string; value: string }[] = [];
+    assigneeOptions: { label: string; value: string; role: string }[] = [];
     assignees: string[] = [];
     pendingFile: File | null = null;
     selectedFileName = '';
@@ -2740,6 +2740,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     this.assigneeOptions = (res.data || []).map((u) => ({
                         label: `${u.email} (${u.role})`,
                         value: u.id,
+                        role: u.role,
                     }));
                 });
             }
@@ -2977,9 +2978,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     addAssignee(): void {
         if (!this.assigneeUserId) return;
+        const user = this.assigneeOptions.find((o) => o.value === this.assigneeUserId);
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/assignees`, {
-                assignees: [{ userId: this.assigneeUserId, role: this.assigneeRole }],
+                assignees: [{ userId: this.assigneeUserId, role: user?.role || this.assigneeRole }],
             })
             .subscribe(() => {
                 this.assigneeUserId = '';
@@ -2992,7 +2994,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (!selected.length) return;
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/assignees`, {
-                assignees: selected.map((id) => ({ userId: id, role: this.assigneeRole })),
+                assignees: selected.map((id) => {
+                    const user = this.assigneeOptions.find((o) => o.value === id);
+                    return { userId: id, role: user?.role || this.assigneeRole };
+                }),
             })
             .subscribe(() => {
                 this.assignees = [];
