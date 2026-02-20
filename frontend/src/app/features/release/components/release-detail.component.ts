@@ -2111,7 +2111,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         'hcGroup3Status': 'HealthGroupReleaseLetter',
         'hcGroup4Status': 'HealthGroupReleaseLetter',
         'batchCertificateStatus': 'BatchCertificate',
-        'executedBatchRecordStatus': 'ExecutedBatchRecord' // Now uses LLM processing too
+        'executedBatchRecordStatus': 'ExecutedBatchRecord', // Now uses LLM processing too
+        'testingLabDeviationAcceptableStatus': 'LabDeviation',
     };
 
     // Auto-save status indicator
