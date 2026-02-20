@@ -65,6 +65,14 @@ export const REPORTS_ROUTES: Routes = [
         title: 'Product Deviations Report',
     },
     {
+        path: 'products/deviations/:id',
+        loadComponent: () =>
+            import('./components/products/deviation-detail.component').then(
+                (m) => m.DeviationDetailComponent,
+            ),
+        title: 'Deviation Details',
+    },
+    {
         path: 'products/usage-analytics',
         loadComponent: () =>
             import('./components/products/product-usage-analytics.component').then(

@@ -36,6 +36,7 @@ import { LoopsService } from '@qc/modules/notifications';
 import { NotificationService } from '@qc/modules/notifications/services/notification.service';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { DeviationDetectionService } from './services/deviation-detection.service';
+import { DeviationsService } from '@qc/modules/products/services/deviations.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -133,6 +134,7 @@ export class ShipmentsService {
         private readonly loopsService: LoopsService,
         private readonly notificationService: NotificationService,
         private readonly deviationDetectionService: DeviationDetectionService,
+        private readonly deviationsService: DeviationsService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -1274,6 +1276,13 @@ export class ShipmentsService {
                 this.deviationDetectionService.analyzeShipmentIfNeeded(shipmentId).catch((err) => {
                     this.logger.error(`Deviation detection failed for shipment ${shipmentId}: ${err.message}`);
                 });
+
+                // Auto-create deviation record from parsed deviation documents (non-blocking)
+                if (['FabricatorDeviation', 'LabDeviation'].includes(doc.type)) {
+                    this.createDeviationFromParsedDocument(shipmentId, doc.id, doc.type).catch((err) => {
+                        this.logger.error(`Auto-create deviation failed for document ${doc.id}: ${err.message}`);
+                    });
+                }
 
                 return {
                     status: 'success',
@@ -4936,6 +4945,62 @@ export class ShipmentsService {
         const result = await this.deviationDetectionService.forceAnalyzeShipment(shipmentId, analysisType);
 
         return { data: result };
+    }
+
+    private async createDeviationFromParsedDocument(
+        shipmentId: string,
+        documentId: string,
+        documentType: string,
+    ): Promise<void> {
+        const fields = await this.shipmentsRepository.manager.find(DocumentParsedFieldEntity, {
+            where: { documentId },
+        });
+        const fm = Object.fromEntries(fields.map((f) => [f.fieldKey, f.valueText]));
+
+        const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+        if (!shipment?.productId) {
+            this.logger.warn(`Shipment ${shipmentId} has no product linked — skipping deviation auto-create`);
+            return;
+        }
+
+        if (documentType === 'FabricatorDeviation') {
+            await this.deviationsService.upsertFromDocument({
+                deviationNumber: fm['reportIdentification.deviationNumber'] || `FD-${shipmentId.slice(0, 8)}`,
+                productId: shipment.productId,
+                shipmentId,
+                source: 'Fabricator',
+                sourceDocumentId: documentId,
+                description: fm['deviationSummary.eventDescription'] || undefined,
+                impact: fm['deviationSummary.impactAssessment'] || undefined,
+                correctiveAction: fm['actionsTaken.correctiveActionSummary'] || undefined,
+                preventiveAction: fm['actionsTaken.preventiveActionSummary'] || undefined,
+                lotNumber: fm['productDetails.customerLotNumber'] || undefined,
+                dateOpened: fm['reportIdentification.dateInitiated']
+                    ? new Date(fm['reportIdentification.dateInitiated'])
+                    : new Date(),
+            });
+            this.logger.log(`Auto-created Fabricator deviation from document ${documentId}`);
+        } else if (documentType === 'LabDeviation') {
+            const testName = fm['oosDetails.testName'] || '';
+            const result = fm['oosDetails.result'] || '';
+            const spec = fm['oosDetails.specification'] || '';
+            const description = `OOS: ${testName} — Result: ${result} (Spec: ${spec})`.trim();
+
+            await this.deviationsService.upsertFromDocument({
+                deviationNumber: fm['reportIdentification.investigationNumber'] || `LD-${shipmentId.slice(0, 8)}`,
+                productId: shipment.productId,
+                shipmentId,
+                source: 'TestLab',
+                sourceDocumentId: documentId,
+                description: description !== 'OOS:  — Result:  (Spec: )' ? description : undefined,
+                impact: fm['investigationConclusion.conclusionSummary'] || undefined,
+                lotNumber: fm['productDetails.lotNumbers'] || undefined,
+                dateOpened: fm['reportIdentification.reportDate']
+                    ? new Date(fm['reportIdentification.reportDate'])
+                    : new Date(),
+            });
+            this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
+        }
     }
 
 }

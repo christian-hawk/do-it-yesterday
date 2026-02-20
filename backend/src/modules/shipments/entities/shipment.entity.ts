@@ -13,7 +13,7 @@ import { ShipmentDocumentEntity } from './shipment-document.entity';
 import { QualityReviewEntity } from './quality-review.entity';
 import { ExpiryVerificationEntity } from './expiry-verification.entity';
 import { FinalDispositionEntity } from './final-disposition.entity';
-import { DeviationEntity } from './deviation.entity';
+
 
 @Entity('shipments')
 export class ShipmentEntity {
@@ -123,9 +123,6 @@ export class ShipmentEntity {
 
     @OneToMany(() => FinalDispositionEntity, (fd) => fd.shipment)
     finalDisposition: FinalDispositionEntity[];
-
-    @OneToMany(() => DeviationEntity, (dev) => dev.shipment)
-    deviations: DeviationEntity[];
 
     @ApiProperty({ description: 'Document provision data as JSONB', nullable: true })
     @Column({ type: 'jsonb', nullable: true, name: 'document_provisions' })
