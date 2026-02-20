@@ -19,7 +19,28 @@ export class ConsolidateRoles1708286400000 implements MigrationInterface {
             `UPDATE users SET role = 'Auditor' WHERE role = 'Disposition Consultant'`,
         );
 
-        // 4. Update shipment_assignees role column (varchar, no enum issue)
+        // 4. Update shipment_assignees role column
+        // Delete rows that would become duplicates after the rename
+        await queryRunner.query(
+            `DELETE FROM shipment_assignees sa
+             WHERE sa.role = 'QCO'
+               AND EXISTS (
+                   SELECT 1 FROM shipment_assignees sa2
+                   WHERE sa2.shipment_id = sa.shipment_id
+                     AND sa2.user_id = sa.user_id
+                     AND sa2.role = 'Quality Control Officer'
+               )`,
+        );
+        await queryRunner.query(
+            `DELETE FROM shipment_assignees sa
+             WHERE sa.role = 'Disposition Consultant'
+               AND EXISTS (
+                   SELECT 1 FROM shipment_assignees sa2
+                   WHERE sa2.shipment_id = sa.shipment_id
+                     AND sa2.user_id = sa.user_id
+                     AND sa2.role = 'Auditor'
+               )`,
+        );
         await queryRunner.query(
             `UPDATE shipment_assignees SET role = 'Quality Control Officer' WHERE role = 'QCO'`,
         );
@@ -27,8 +48,9 @@ export class ConsolidateRoles1708286400000 implements MigrationInterface {
             `UPDATE shipment_assignees SET role = 'Auditor' WHERE role = 'Disposition Consultant'`,
         );
 
-        // 5. Drop old enum type and recreate with only the 3 valid roles
-        await queryRunner.query(`DROP TYPE IF EXISTS "users_role_enum"`);
+        // 5. Drop any remaining default that references the enum, then drop it
+        await queryRunner.query(`ALTER TABLE users ALTER COLUMN role DROP DEFAULT`);
+        await queryRunner.query(`DROP TYPE IF EXISTS "users_role_enum" CASCADE`);
 
         await queryRunner.query(
             `CREATE TYPE "users_role_enum" AS ENUM('System Administrator', 'Quality Control Officer', 'Auditor')`,
