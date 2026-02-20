@@ -4,8 +4,61 @@ export class UpdateOrganizationTypeEnum20260216192227 implements MigrationInterf
     name = 'UpdateOrganizationTypeEnum20260216192227';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        // New enum values to add
-        const newValues = [
+        // PostgreSQL does not allow using newly added enum values in the same
+        // transaction where they were added. To work around this, we:
+        // 1. Convert columns to varchar
+        // 2. Migrate data
+        // 3. Rebuild the enum with all values
+        // 4. Convert columns back to the new enum
+
+        // Step 1: Convert enum columns to varchar
+        await queryRunner.query(`
+            ALTER TABLE organizations
+            ALTER COLUMN organization_type TYPE varchar
+            USING organization_type::text
+        `);
+        await queryRunner.query(`
+            ALTER TABLE product_organization_roles
+            ALTER COLUMN role_type TYPE varchar
+            USING role_type::text
+        `);
+
+        // Step 2: Migrate data
+        const mappings: [string, string][] = [
+            ['FABRICATOR', 'FABRICATOR_MANUFACTURER'],
+            ['MANUFACTURER', 'FABRICATOR_MANUFACTURER'],
+            ['API_SITE', 'API_SUPPLIER'],
+            ['TESTER', 'TESTER_RELEASE'],
+            ['PACKAGER_LABELER', 'PRIMARY_PACKAGER'],
+            ['THIRD_PARTY_LOGISTICS', 'THREE_PL'],
+            ['LABELLER', 'PRIMARY_LABELER'],
+            ['SUPPLIER', 'DISTRIBUTOR'],
+        ];
+
+        for (const [oldVal, newVal] of mappings) {
+            await queryRunner.query(`
+                UPDATE organizations SET organization_type = '${newVal}' WHERE organization_type = '${oldVal}'
+            `);
+            await queryRunner.query(`
+                UPDATE product_organization_roles SET role_type = '${newVal}' WHERE role_type = '${oldVal}'
+            `);
+        }
+
+        // Step 3: Drop old enum and recreate with all values
+        await queryRunner.query(`DROP TYPE IF EXISTS organization_type_enum`);
+
+        // Collect all distinct values currently in use plus the new values
+        const allValues = await queryRunner.query(`
+            SELECT DISTINCT val FROM (
+                SELECT organization_type AS val FROM organizations WHERE organization_type IS NOT NULL
+                UNION
+                SELECT role_type AS val FROM product_organization_roles WHERE role_type IS NOT NULL
+            ) combined
+        `);
+        const existingValues: string[] = allValues.map((r: any) => r.val);
+
+        // New values that must exist in the enum
+        const requiredValues = [
             'FABRICATOR_MANUFACTURER',
             'THREE_PL',
             'API_SUPPLIER',
@@ -17,135 +70,32 @@ export class UpdateOrganizationTypeEnum20260216192227 implements MigrationInterf
             'TESTER_CONFIRMATORY',
             'TESTER_ID',
             'TESTER_STABILITY',
+            // Keep existing values that are still in use
+            'PRIMARY_PACKAGER',
+            'DISTRIBUTOR',
+            'IMPORTER',
+            'MAH',
         ];
 
-        // Add each new value to organization_type_enum
-        for (const value of newValues) {
-            await queryRunner.query(`
-                DO $$
-                BEGIN
-                    IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'organization_type_enum') THEN
-                        BEGIN
-                            EXECUTE 'ALTER TYPE organization_type_enum ADD VALUE ''${value}''';
-                        EXCEPTION
-                            WHEN duplicate_object THEN NULL;
-                        END;
-                    END IF;
-                END
-                $$;
-            `);
-        }
+        const enumValues = [...new Set([...existingValues, ...requiredValues])];
+        const enumValuesStr = enumValues.map((v) => `'${v}'`).join(', ');
 
-        // Migrate existing data from old enum values to new ones
-        // FABRICATOR → FABRICATOR_MANUFACTURER
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'FABRICATOR_MANUFACTURER'
-            WHERE organization_type = 'FABRICATOR'
-        `);
+        await queryRunner.query(`CREATE TYPE organization_type_enum AS ENUM (${enumValuesStr})`);
 
+        // Step 4: Convert columns back to enum
         await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'FABRICATOR_MANUFACTURER'
-            WHERE role_type = 'FABRICATOR'
+            ALTER TABLE organizations
+            ALTER COLUMN organization_type TYPE organization_type_enum
+            USING organization_type::organization_type_enum
         `);
-
-        // Migrate existing data from old enum values to new ones
-        // MANUFACTURER → FABRICATOR_MANUFACTURER
         await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'FABRICATOR_MANUFACTURER'
-            WHERE organization_type = 'MANUFACTURER'
+            ALTER TABLE product_organization_roles
+            ALTER COLUMN role_type TYPE organization_type_enum
+            USING role_type::organization_type_enum
         `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'FABRICATOR_MANUFACTURER'
-            WHERE role_type = 'MANUFACTURER'
-        `);
-
-        // API_SITE → API_SUPPLIER
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'API_SUPPLIER'
-            WHERE organization_type = 'API_SITE'
-        `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'API_SUPPLIER'
-            WHERE role_type = 'API_SITE'
-        `);
-
-        // Remove TESTER references
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'TESTER_RELEASE'
-            WHERE organization_type = 'TESTER'
-        `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'TESTER_RELEASE'
-            WHERE role_type = 'TESTER'
-        `);
-
-        // Remove PACKAGER_LABELER references
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'PRIMARY_PACKAGER'
-            WHERE organization_type = 'PACKAGER_LABELER'
-        `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'PRIMARY_PACKAGER'
-            WHERE role_type = 'PACKAGER_LABELER'
-        `);
-    
-    // THIRD_PARTY_LOGISTICS → 3PL
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'THREE_PL'
-            WHERE organization_type = 'THIRD_PARTY_LOGISTICS'
-        `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'THREE_PL'
-            WHERE role_type = 'THIRD_PARTY_LOGISTICS'
-        `);
-    
-    // LABELLER → PRIMARY_LABELER
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'PRIMARY_LABELER'
-            WHERE organization_type = 'LABELLER'
-        `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'PRIMARY_LABELER'
-            WHERE role_type = 'LABELLER'
-        `);
-
-    // SUPPLIER → DISTRIBUTOR
-        await queryRunner.query(`
-            UPDATE organizations
-            SET organization_type = 'DISTRIBUTOR'
-            WHERE organization_type = 'SUPPLIER'
-        `);
-
-        await queryRunner.query(`
-            UPDATE product_organization_roles
-            SET role_type = 'DISTRIBUTOR'
-            WHERE role_type = 'SUPPLIER'
-        `);
-
     }
 
     public async down(_queryRunner: QueryRunner): Promise<void> {
-        // No-op: PostgreSQL enum values cannot be removed safely.
-        // Removing enum values could break existing data references.
+        // No-op: Reverting enum changes and data migrations is not safe.
     }
 }
