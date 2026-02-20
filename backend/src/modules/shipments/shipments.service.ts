@@ -914,18 +914,25 @@ export class ShipmentsService {
         const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
         const isAssigned = assignees.some((a) => a.userId === user.id);
 
-        if (!isAssigned) {
-            return false;
+        if (isAssigned) {
+            // QC_OFFICER/QCO: Can Read and Update if assigned
+            if (role === UserRole.QC_OFFICER) {
+                return [CaslAction.Read, CaslAction.Update].includes(action);
+            }
+
+            // Auditor: Can only Read if assigned
+            if (role === UserRole.AUDITOR) {
+                return action === CaslAction.Read;
+            }
         }
 
-        // QC_OFFICER/QCO: Can Read and Update if assigned
-        if (role === UserRole.QC_OFFICER) {
-            return [CaslAction.Read, CaslAction.Update].includes(action);
-        }
-
-        // Auditor: Can only Read if assigned
-        if (role === UserRole.AUDITOR) {
-            return action === CaslAction.Read;
+        // For Read actions, also allow if user has client access to the shipment's customer
+        // (consistent with the list endpoint which shows shipments by client access)
+        if (action === CaslAction.Read) {
+            const accessibleIds = await this.shipmentsRepository.getAccessibleShipmentIds(user.id, role);
+            if (accessibleIds.includes(shipmentId)) {
+                return true;
+            }
         }
 
         return false;
