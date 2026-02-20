@@ -47,10 +47,15 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
         }
 
         // Non-admin users: check if the shipment's customer is in their client access list
+        // The customer column is text and may contain either a CIR UUID or a client name string.
         const shipment = await this.findOne({ where: { id: shipmentId } as any });
         if (!shipment?.customer) return true; // No customer linked, allow access
         const rows = await this.manager.query(
-            `SELECT 1 FROM user_client_access WHERE user_id = $1 AND client_information_record_id = $2 LIMIT 1`,
+            `SELECT 1 FROM user_client_access uca
+             LEFT JOIN client_information_records cir ON cir.id = uca.client_information_record_id
+             WHERE uca.user_id = $1
+               AND (uca.client_information_record_id::text = $2 OR cir.client_name = $2)
+             LIMIT 1`,
             [userId, shipment.customer],
         );
         return rows.length > 0;
@@ -67,15 +72,24 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
         }
 
         // Non-admin users: shipments whose customer is in their client access list
+        // The customer column is text and may contain either a CIR UUID or a client name string,
+        // so we match on both the CIR id and the client name.
         const rows = await this.manager.query(
             `SELECT DISTINCT s.id
              FROM shipments s
              WHERE s.deleted_at IS NULL
                AND (
                  s.customer IN (
-                   SELECT uca.client_information_record_id
+                   SELECT uca.client_information_record_id::text
                    FROM user_client_access uca
                    WHERE uca.user_id = $1
+                 )
+                 OR s.customer IN (
+                   SELECT cir.client_name
+                   FROM client_information_records cir
+                   JOIN user_client_access uca ON uca.client_information_record_id = cir.id
+                   WHERE uca.user_id = $1
+                     AND cir.deleted_at IS NULL
                  )
                  OR s.customer IS NULL
                )`,
