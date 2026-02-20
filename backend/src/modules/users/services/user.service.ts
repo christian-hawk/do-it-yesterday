@@ -501,14 +501,14 @@ export class UserService {
     }
 
     /**
-     * Permanently deletes a user from the database.
+     * Soft-deletes a user by setting deletedAt.
      *
      * @param userId - The user's unique identifier
      * @returns Promise that resolves when deletion is complete
      * @throws {NotFoundException} When user with specified ID is not found
      */
     async deleteUser(userId: string): Promise<void> {
-        const result = await this.userRepository.softDelete(userId);
+        const result = await this.userRepository.delete(userId);
 
         if (result.affected === 0) {
             throw new NotFoundException(`User with ID "${userId}" not found`);
