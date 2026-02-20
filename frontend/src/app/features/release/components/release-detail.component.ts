@@ -1604,158 +1604,70 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 5: Validation & Deviations -->
-                    <p-tabPanel header="Validation & Deviations">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Tab 5: Deviations -->
+                    <p-tabPanel header="Deviations">
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Shipment Validation Summary</h3>
-                            <qc-validation-display [shipmentId]="s.id"></qc-validation-display>
-                        </div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold">Linked Deviation Records</h3>
+                                <button
+                                    class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
+                                    (click)="loadLinkedDeviations()"
+                                    [disabled]="loadingLinkedDeviations">
+                                    <i class="pi pi-refresh" [ngClass]="{'pi-spin': loadingLinkedDeviations}"></i>
+                                    Refresh
+                                </button>
+                            </div>
+                            <p class="text-xs text-neutral-500 mb-4">
+                                Quality deviations linked to this shipment, including those auto-created from parsed deviation documents.
+                            </p>
 
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-2">Record Timestamps</h3>
-                            <div class="text-sm">Created: {{ s.createdAt | date: 'medium' }}</div>
-                            <div class="text-sm mb-4">Updated: {{ s.updatedAt || s.createdAt | date: 'medium' }}</div>
-
-                            <!-- Deviation Detection Section -->
-                            <div class="border-t border-neutral-200 pt-4 mt-4">
-                                <h4 class="text-md font-semibold mb-3">Deviation Detection</h4>
-
-                                <!-- Tab Buttons -->
-                                <div class="flex border-b border-neutral-200 mb-4">
-                                    <button
-                                        class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors"
-                                        [ngClass]="activeDeviationTab === 'mentions' ? 'border-lime-500 text-lime-700' : 'border-transparent text-neutral-500 hover:text-neutral-700'"
-                                        (click)="activeDeviationTab = 'mentions'">
-                                        AI Deviation Detection
-                                    </button>
-                                    <button
-                                        class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors"
-                                        [ngClass]="activeDeviationTab === 'cross_document' ? 'border-lime-500 text-lime-700' : 'border-transparent text-neutral-500 hover:text-neutral-700'"
-                                        (click)="activeDeviationTab = 'cross_document'">
-                                        Cross-Document AI Analysis
-                                    </button>
-                                </div>
-
-                                <!-- Tab 1: AI Deviation Detection -->
-                                <div *ngIf="activeDeviationTab === 'mentions'">
-                                    <div class="flex items-center justify-between mb-3">
-                                        <p class="text-xs text-neutral-500">AI scans documents for deviation references, CAPA, OOS results</p>
-                                        <button
-                                            class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
-                                            (click)="regenerateDeviationDetection('mentions')"
-                                            [disabled]="regeneratingDeviationMentions">
-                                            <i class="pi pi-refresh" [ngClass]="{'pi-spin': regeneratingDeviationMentions}"></i>
-                                            {{ regeneratingDeviationMentions ? 'Analyzing...' : 'Re-analyze' }}
-                                        </button>
-                                    </div>
-
-                                    <div *ngIf="loadingDeviationMentions" class="text-sm text-neutral-500 flex items-center gap-2">
-                                        <i class="pi pi-spin pi-spinner"></i> Loading...
-                                    </div>
-
-                                    <div *ngIf="!loadingDeviationMentions && !deviationDetectionMentions" class="text-sm text-neutral-500">
-                                        No results yet. Click "Re-analyze" to run AI deviation detection.
-                                    </div>
-
-                                    <ng-container *ngIf="!loadingDeviationMentions && deviationDetectionMentions">
-                                        <ng-container *ngTemplateOutlet="deviationResultsTemplate; context: { $implicit: deviationDetectionMentions, type: 'mentions' }"></ng-container>
-                                    </ng-container>
-                                </div>
-
-                                <!-- Tab 2: Cross-Document AI Analysis -->
-                                <div *ngIf="activeDeviationTab === 'cross_document'">
-                                    <div class="flex items-center justify-between mb-3">
-                                        <p class="text-xs text-neutral-500">AI compares documents to find data mismatches and inconsistencies</p>
-                                        <button
-                                            class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
-                                            (click)="regenerateDeviationDetection('cross_document')"
-                                            [disabled]="regeneratingDeviationCrossDoc">
-                                            <i class="pi pi-refresh" [ngClass]="{'pi-spin': regeneratingDeviationCrossDoc}"></i>
-                                            {{ regeneratingDeviationCrossDoc ? 'Analyzing...' : 'Re-analyze' }}
-                                        </button>
-                                    </div>
-
-                                    <div *ngIf="loadingDeviationCrossDoc" class="text-sm text-neutral-500 flex items-center gap-2">
-                                        <i class="pi pi-spin pi-spinner"></i> Loading...
-                                    </div>
-
-                                    <div *ngIf="!loadingDeviationCrossDoc && !deviationDetectionCrossDoc" class="text-sm text-neutral-500">
-                                        No results yet. Click "Re-analyze" to run cross-document AI analysis.
-                                    </div>
-
-                                    <ng-container *ngIf="!loadingDeviationCrossDoc && deviationDetectionCrossDoc">
-                                        <ng-container *ngTemplateOutlet="deviationResultsTemplate; context: { $implicit: deviationDetectionCrossDoc, type: 'cross_document' }"></ng-container>
-                                    </ng-container>
-                                </div>
+                            <div *ngIf="loadingLinkedDeviations" class="text-sm text-neutral-500 flex items-center gap-2 py-4">
+                                <i class="pi pi-spin pi-spinner"></i> Loading deviations...
                             </div>
 
-                            <!-- Reusable template for deviation results -->
-                            <ng-template #deviationResultsTemplate let-detection let-type="type">
-                                <div class="space-y-3">
-                                    <div class="text-xs text-neutral-500">
-                                        Analyzed: {{ detection.analyzedAt | date: 'medium' }}
-                                        <span *ngIf="detection.confidence" class="ml-2">
-                                            (Confidence: {{ (detection.confidence * 100).toFixed(0) }}%)
-                                        </span>
-                                    </div>
+                            <div *ngIf="!loadingLinkedDeviations && linkedDeviations.length === 0" class="text-center py-6 text-neutral-500">
+                                <i class="pi pi-check-circle text-2xl mb-2 block text-emerald-300"></i>
+                                <p class="text-sm">No deviation records linked to this shipment</p>
+                            </div>
 
-                                    <div class="text-xs text-neutral-600">
-                                        Documents analyzed: {{ detection.documentsAnalyzed?.length || 0 }}
-                                    </div>
-
-                                    <div *ngIf="detection.aiSummary" class="text-sm bg-neutral-50 p-3 rounded">
-                                        {{ detection.aiSummary }}
-                                    </div>
-
-                                    <div *ngIf="detection.deviationsFound?.length > 0" class="space-y-2">
-                                        <div class="text-sm font-medium" [ngClass]="type === 'mentions' ? 'text-blue-600' : 'text-red-600'">
-                                            {{ detection.deviationsFound.length }} {{ type === 'mentions' ? 'mention(s)' : 'issue(s)' }} found:
-                                        </div>
-                                        <div *ngFor="let dev of detection.deviationsFound"
-                                             class="text-sm p-3 rounded border-l-4"
-                                             [ngClass]="{
-                                                 'bg-red-50 border-red-500': dev.severity === 'critical' || dev.severity === 'high',
-                                                 'bg-yellow-50 border-yellow-500': dev.severity === 'medium',
-                                                 'bg-blue-50 border-blue-400': dev.severity === 'low'
-                                             }">
-                                            <div class="font-medium">{{ dev.title }}</div>
-                                            <div *ngIf="dev.deviationNumber" class="text-xs text-neutral-700 mt-1">
-                                                Deviation #: {{ dev.deviationNumber }}
-                                                <span *ngIf="dev.deviationStatus" class="ml-2 px-2 py-0.5 rounded text-xs"
-                                                    [ngClass]="dev.deviationStatus === 'Closed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'">
-                                                    {{ dev.deviationStatus }}
+                            <div *ngIf="!loadingLinkedDeviations && linkedDeviations.length > 0" class="space-y-3">
+                                <div *ngFor="let dev of linkedDeviations"
+                                     class="border rounded-lg p-4 hover:bg-neutral-50 cursor-pointer transition-colors"
+                                     (click)="navigateToDeviation(dev.id)">
+                                    <div class="flex items-start justify-between">
+                                        <div class="flex-1">
+                                            <div class="flex items-center gap-3 mb-1">
+                                                <span class="font-mono font-medium text-lime-600">{{ dev.deviationNumber }}</span>
+                                                <span class="text-xs px-2 py-0.5 rounded font-medium"
+                                                    [ngClass]="{
+                                                        'bg-red-100 text-red-700': dev.status === 'Open',
+                                                        'bg-amber-100 text-amber-700': dev.status === 'In Progress',
+                                                        'bg-blue-100 text-blue-700': dev.status === 'Under Review',
+                                                        'bg-green-100 text-green-700': dev.status === 'Closed',
+                                                        'bg-neutral-100 text-neutral-600': dev.status === 'Cancelled'
+                                                    }">
+                                                    {{ dev.status }}
+                                                </span>
+                                                <span class="text-xs px-2 py-0.5 rounded font-medium"
+                                                    [ngClass]="{
+                                                        'bg-amber-50 text-amber-700': dev.source === 'Fabricator',
+                                                        'bg-red-50 text-red-700': dev.source === 'TestLab',
+                                                        'bg-blue-50 text-blue-700': dev.source === 'Internal'
+                                                    }">
+                                                    {{ dev.source === 'TestLab' ? 'Test Lab' : dev.source }}
                                                 </span>
                                             </div>
-                                            <div class="text-xs text-neutral-600 mt-1">{{ dev.description }}</div>
-                                            <div *ngIf="dev.recommendation" class="text-xs text-neutral-500 mt-1 italic">
-                                                Recommendation: {{ dev.recommendation }}
+                                            <p *ngIf="dev.description" class="text-sm text-neutral-600 mt-1 line-clamp-2">{{ dev.description }}</p>
+                                            <div class="flex gap-4 mt-2 text-xs text-neutral-500">
+                                                <span *ngIf="dev.dateOpened">Opened: {{ dev.dateOpened | date: 'mediumDate' }}</span>
+                                                <span *ngIf="dev.lotNumber">Lot: {{ dev.lotNumber }}</span>
+                                                <span *ngIf="dev.product?.productName">Product: {{ dev.product.productName }}</span>
                                             </div>
                                         </div>
-                                    </div>
-
-                                    <div *ngIf="detection.deviationsFound?.length === 0 && detection.status === 'completed'"
-                                         class="text-sm text-green-600 flex items-center gap-2">
-                                        <i class="pi pi-check-circle"></i>
-                                        {{ type === 'mentions' ? 'No deviations detected in documents' : 'No cross-document inconsistencies found' }}
-                                    </div>
-
-                                    <div *ngIf="detection.status === 'failed'" class="text-sm text-red-600">
-                                        <i class="pi pi-exclamation-triangle"></i> Analysis failed: {{ detection.errorMessage }}
+                                        <i class="pi pi-chevron-right text-neutral-400 mt-1"></i>
                                     </div>
                                 </div>
-                            </ng-template>
-                        </div>
-
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-2">Export</h3>
-                            <div class="mt-2 flex items-center gap-2">
-                                <button class="bg-neutral-800 text-white px-3 py-2 rounded disabled:opacity-50" (click)="exportCsv()" [disabled]="!canExport">
-                                    Export CSV
-                                </button>
-                                <span class="text-xs text-neutral-600" *ngIf="!canExport">Complete all required documents (100% progress) to enable export</span>
                             </div>
-                        </div>
                         </div>
                     </p-tabPanel>
 
@@ -2099,6 +2011,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     regeneratingDeviationCrossDoc = false;
     activeDeviationTab: 'mentions' | 'cross_document' = 'mentions';
 
+    // Linked Deviations
+    linkedDeviations: any[] = [];
+    loadingLinkedDeviations = false;
+
     // Document Provision Data
     documentProvision: any = {
         // Original fields with file upload
@@ -2276,6 +2192,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.loadAvailableDocumentsForComparison();
         this.loadDeviationDetection('mentions');
         this.loadDeviationDetection('cross_document');
+        this.loadLinkedDeviations();
         this.startPolling();
 
         // Check for existing PDFs
@@ -5000,6 +4917,28 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     /**
      * Load deviation detection results for the shipment
      */
+    loadLinkedDeviations(): void {
+        if (!this.id) return;
+        this.loadingLinkedDeviations = true;
+        this.http.get<any>(`${APP_CONFIG.apiUrl}/deviations`, {
+            params: { limit: '100' },
+        }).subscribe({
+            next: (response) => {
+                const all = response.data || [];
+                this.linkedDeviations = all.filter((d: any) => d.shipmentId === this.id);
+                this.loadingLinkedDeviations = false;
+            },
+            error: () => {
+                this.linkedDeviations = [];
+                this.loadingLinkedDeviations = false;
+            },
+        });
+    }
+
+    navigateToDeviation(deviationId: string): void {
+        this.router.navigate(['/reports/products/deviations', deviationId]);
+    }
+
     loadDeviationDetection(type: 'mentions' | 'cross_document'): void {
         if (!this.id) return;
 
