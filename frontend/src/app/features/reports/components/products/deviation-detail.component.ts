@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Dialog } from '@angular/cdk/dialog';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
@@ -8,6 +9,7 @@ import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { HeaderComponent } from '@/app/shared/components';
 import { DeviationsService, DeviationsResponseDto } from '@/app/core/services/deviations.service';
+import { AddDeviationDialogComponent, DeviationData } from '@/app/shared/components/dialogs/add-deviation-dialog.component';
 
 @Component({
     selector: 'qc-deviation-detail',
@@ -31,6 +33,12 @@ import { DeviationsService, DeviationsResponseDto } from '@/app/core/services/de
                     variant="outlined"
                     icon="pi pi-arrow-left"
                     [routerLink]="['/reports/products/deviations']"
+                />
+                <p-button
+                    label="Edit"
+                    icon="pi pi-pencil"
+                    severity="primary"
+                    (click)="openEditDialog()"
                 />
                 <p-button
                     label="Export PDF"
@@ -205,6 +213,7 @@ export class DeviationDetailComponent implements OnInit {
     private route = inject(ActivatedRoute);
     private deviationsService = inject(DeviationsService);
     private messageService = inject(MessageService);
+    private dialog = inject(Dialog);
 
     deviation = signal<DeviationsResponseDto | null>(null);
     loading = signal(false);
@@ -235,6 +244,57 @@ export class DeviationDetailComponent implements OnInit {
                     detail: 'Could not load deviation details',
                 });
             },
+        });
+    }
+
+    openEditDialog(): void {
+        const d = this.deviation();
+        if (!d) return;
+
+        const dialogRef = this.dialog.open(AddDeviationDialogComponent);
+        const instance = dialogRef.componentInstance! as AddDeviationDialogComponent;
+
+        instance.initialData = {
+            id: d.id,
+            deviationNumber: d.deviationNumber,
+            description: d.description,
+            referenceNote: d.referenceNote,
+            dateOpened: d.dateOpened,
+            dateClosed: d.dateClosed,
+            status: d.status,
+            impact: d.impact,
+            resolution: d.resolution,
+            source: d.source,
+            lotNumber: d.lotNumber || undefined,
+            correctiveAction: d.correctiveAction || undefined,
+            preventiveAction: d.preventiveAction || undefined,
+        };
+
+        instance.deviationAdded.subscribe((data: DeviationData) => {
+            const updatePayload = {
+                deviationNumber: data.deviationNumber,
+                description: data.description,
+                referenceNote: data.referenceNote,
+                dateOpened: data.dateOpened ? new Date(data.dateOpened).toISOString().split('T')[0] as any : undefined,
+                dateClosed: data.dateClosed ? new Date(data.dateClosed).toISOString().split('T')[0] as any : undefined,
+                status: data.status,
+                impact: data.impact,
+                resolution: data.resolution,
+                source: data.source,
+                lotNumber: data.lotNumber,
+                correctiveAction: data.correctiveAction,
+                preventiveAction: data.preventiveAction,
+            };
+
+            this.deviationsService.update(d.productId, d.id, updatePayload).subscribe({
+                next: () => {
+                    this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Deviation updated successfully' });
+                    this.loadDeviation(d.id);
+                },
+                error: () => {
+                    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to update deviation' });
+                },
+            });
         });
     }
 
