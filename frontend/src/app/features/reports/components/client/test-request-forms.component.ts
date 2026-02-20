@@ -15,6 +15,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { ChartModule } from 'primeng/chart';
 import { HeaderComponent } from '@/app/shared/components';
 import { ReportsService, OrganizationService } from '@/app/core/services';
+import { TESTER_ORGANIZATION_TYPES } from '@qc/shared';
 
 interface TestRequestForm {
     id: string;
@@ -529,7 +530,9 @@ export class TestRequestFormsComponent implements OnInit {
                 // Load organizations to get testing labs
                 this.organizationService.getAllOrganizations().subscribe({
                     next: (organizations) => {
-                        const testerOrgs = organizations.filter((org) => org.organizationType === 'TESTER');
+                        const testerOrgs = organizations.filter((org) =>
+                            (TESTER_ORGANIZATION_TYPES as readonly string[]).includes(org.organizationType)
+                        );
                         this.labOptions.set(
                             testerOrgs.map((org) => ({ label: org.organizationName, value: org.id }))
                         );

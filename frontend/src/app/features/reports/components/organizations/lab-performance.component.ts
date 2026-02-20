@@ -15,7 +15,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { HeaderComponent } from '@/app/shared/components';
 import { OrganizationService, ConfirmatoryTestingService } from '@/app/core/services';
-import { OrganizationResponseDto, ConfirmatoryTestingScheduleResponseDto } from '@qc/shared';
+import { OrganizationResponseDto, ConfirmatoryTestingScheduleResponseDto, TESTER_ORGANIZATION_TYPES } from '@qc/shared';
 
 interface LabPerformanceItem {
     labId: string;
@@ -407,7 +407,9 @@ export class LabPerformanceComponent implements OnInit {
         }).subscribe({
             next: ({ organizations, schedules }) => {
                 // Filter to only TESTER organizations
-                const testerOrgs = organizations.filter((org) => org.organizationType === 'TESTER');
+                const testerOrgs = organizations.filter((org) =>
+                    (TESTER_ORGANIZATION_TYPES as readonly string[]).includes(org.organizationType)
+                );
                 const performanceItems = this.calculateLabPerformance(testerOrgs, schedules);
                 this.items.set(performanceItems);
                 this.applyFilters();

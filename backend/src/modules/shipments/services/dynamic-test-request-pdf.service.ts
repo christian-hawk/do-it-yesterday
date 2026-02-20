@@ -7,7 +7,7 @@ import { ProductTestingRequirementsEntity } from '@qc/modules/products/entities/
 import { ProductSampleRequirementsEntity } from '@qc/modules/products/entities/product-sample-requirements.entity';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleService } from '@qc/modules/products/services/product-organization-role.service';
-import { OrganizationType } from '@qc/shared/enums';
+import { TESTER_ORGANIZATION_TYPES } from '@qc/shared/enums';
 import { PdfTemplateService } from './pdf-template.service';
 import { TemplateLoaderService } from './template-loader.service';
 import { PdfGeneratorService } from './pdf-generator.service';
@@ -93,10 +93,12 @@ export class DynamicTestRequestPdfService {
         });
 
         // Fetch all TESTER organizations for this product
-        const testerRoles = await this.productOrganizationRoleService.findByProductIdAndRoleType(
-            productId,
-            OrganizationType.TESTER,
+        const testerRolesArrays = await Promise.all(
+            TESTER_ORGANIZATION_TYPES.map((testerType) =>
+                this.productOrganizationRoleService.findByProductIdAndRoleType(productId, testerType)
+            )
         );
+        const testerRoles = testerRolesArrays.flat();
 
         // Extract organization IDs and fetch all organizations in a single query (avoid N+1 problem)
         const organizationIds = testerRoles.map((role) => role.organizationId);

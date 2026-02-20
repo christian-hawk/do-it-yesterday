@@ -1,5 +1,6 @@
 import {
     Controller,
+    Delete,
     Get,
     Param,
     Query,
@@ -41,7 +42,7 @@ export class AdminUsersController {
         name: 'role',
         required: false,
         description: 'Filter by user role',
-        enum: ['SYSTEM_ADMIN', 'QC_OFFICER', 'DISPOSITION_CONSULTANT', 'AUDITOR'],
+        enum: ['System Administrator', 'Quality Control Officer', 'Auditor'],
     })
     @ApiPaginatedResponse(UserResponseDto, {
         description: 'List of users with pagination',
@@ -122,6 +123,40 @@ export class AdminUsersController {
         @GetCurrentUser() currentUser: UserBasicInfo,
     ): Promise<{ message: string }> {
         return this.adminUsersService.updateUserDetails(userId, updateUserDto, currentUser);
+    }
+
+    @Audited({
+        action: AuditAction.ADMIN_USER_UPDATED,
+        subjectType: 'user',
+        subjectIdParam: 'id',
+        includeRequestBody: false,
+    })
+    @Delete(':id')
+    @CheckAbilities({ action: CaslAction.Delete, subject: UserSubjects.USER_DETAILS })
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Soft delete user [Admin]' })
+    @ApiParam({
+        name: 'id',
+        description: 'User ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiResponse({ status: 200, description: 'User deleted successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 403, description: 'Forbidden - Requires admin role.' })
+    @ApiResponse({ status: 404, description: 'User not found.' })
+    async deleteUser(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        userId: string,
+    ): Promise<{ message: string }> {
+        return this.adminUsersService.deleteUserByAdmin(userId);
     }
 
     @Audited({

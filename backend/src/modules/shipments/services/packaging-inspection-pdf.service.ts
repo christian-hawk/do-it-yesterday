@@ -811,8 +811,16 @@ export class PackagingInspectionPdfService {
         </div>
     </div>
     <div class="field-row">
-        <span class="field-label">Quantity available for Disposition [Received - (Damages + Samples)]:</span>
-        <span class="field-value">${data.quantityAvailableForDisposition || ''}</span>
+        <div class="two-col">
+            <div class="col-left">
+                <span class="field-label">Samples (Incl. Retains):</span>
+                <span class="field-value">${data.sampleIncludingRetains || '0'}</span>
+            </div>
+            <div class="col-right">
+                <span class="field-label">Quantity available for Disposition:</span>
+                <span class="field-value">${data.quantityAvailableForDisposition || ''}</span>
+            </div>
+        </div>
     </div>
 
     <!-- Section 2 - Product Inspection -->

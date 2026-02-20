@@ -711,9 +711,8 @@ export class ClientInformationRecordService {
                 throw new NotFoundException(`User with ID ${userId} not found`);
             }
 
-            // Prevent granting access to System Admins and QC Officers as they already have full access
-            if (user.role === 'System Administrator' || user.role === 'Quality Control Officer') {
-                console.log(`Skipping access grant for ${user.role} - they already have full access`);
+            // Prevent granting access to System Admins as they already have full access
+            if (user.role === UserRole.SYSTEM_ADMIN) {
                 return; // Skip granting access as they already have it through their role
             }
 
@@ -839,7 +838,7 @@ export class ClientInformationRecordService {
             clientIds.map((item: any) => item.uca_client_information_record_id as string),
         );
 
-        // Also get client IDs from shipment assignments (for Disposition Consultants)
+        // Also get client IDs from shipment assignments
         const assignedClients = await this.clientInformationRecordRepository.manager.query(
             `SELECT DISTINCT s.customer
              FROM shipment_assignees sa
@@ -886,7 +885,7 @@ export class ClientInformationRecordService {
      * @returns boolean - True if the role has full access
      */
     private hasFullAccess(userRole: UserRole): boolean {
-        return userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER;
+        return userRole === UserRole.SYSTEM_ADMIN;
     }
 
     /**
@@ -929,8 +928,8 @@ export class ClientInformationRecordService {
                 .leftJoin('client_information_records', 'cir', 'cir.id = uca.client_information_record_id')
                 .where('u.deleted_at IS NULL')
                 .andWhere('cir.deleted_at IS NULL')
-                .andWhere('u.role NOT IN (:...adminRoles)', {
-                    adminRoles: ['System Administrator', 'Quality Control Officer'],
+                .andWhere('u.role != :adminRole', {
+                    adminRole: UserRole.SYSTEM_ADMIN,
                 })
                 .orderBy('uca.created_at', 'DESC');
 
@@ -2243,7 +2242,7 @@ export class ClientInformationRecordService {
                     const orgId = this.getOrganizationIdFromMap(
                         organizationMap,
                         roleItem.organization_name,
-                        OrganizationType.FABRICATOR,
+                        OrganizationType.FABRICATOR_MANUFACTURER,
                         true,
                     );
                     if (orgId) {
@@ -2254,7 +2253,7 @@ export class ClientInformationRecordService {
                             `SELECT id FROM product_organization_roles
                              WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
                              LIMIT 1`,
-                            [productId, orgId, OrganizationType.FABRICATOR],
+                            [productId, orgId, OrganizationType.FABRICATOR_MANUFACTURER],
                         );
 
                         if (existing && existing.length > 0) {
@@ -2269,7 +2268,7 @@ export class ClientInformationRecordService {
                                 `INSERT INTO product_organization_roles
                                  (product_id, organization_id, role_type, is_primary_for_role, notes)
                                  VALUES ($1, $2, $3, $4, $5)`,
-                                [productId, orgId, OrganizationType.FABRICATOR, isPrimary, roleItem.notes || null],
+                                [productId, orgId, OrganizationType.FABRICATOR_MANUFACTURER, isPrimary, roleItem.notes || null],
                             );
                         }
                     }
@@ -2278,14 +2277,14 @@ export class ClientInformationRecordService {
 
             if (productData.packagers_labellers && Array.isArray(productData.packagers_labellers)) {
                 for (const roleItem of productData.packagers_labellers) {
-                    let roleType = OrganizationType.PACKAGER_LABELER;
+                    let roleType = OrganizationType.PRIMARY_PACKAGER;
                     const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
                     if (roleTypeStr.includes('primary')) {
                         roleType = OrganizationType.PRIMARY_PACKAGER;
                     } else if (roleTypeStr.includes('secondary')) {
                         roleType = OrganizationType.SECONDARY_PACKAGER;
                     } else if (roleTypeStr.includes('label')) {
-                        roleType = OrganizationType.LABELLER;
+                        roleType = OrganizationType.PRIMARY_LABELER;
                     }
 
                     const orgId =
@@ -2293,7 +2292,7 @@ export class ClientInformationRecordService {
                         this.getOrganizationIdFromMap(
                             organizationMap,
                             roleItem.organization_name,
-                            OrganizationType.PACKAGER_LABELER,
+                            OrganizationType.PRIMARY_PACKAGER,
                         );
                     if (orgId) {
 
@@ -2328,21 +2327,37 @@ export class ClientInformationRecordService {
 
             if (productData.testers && Array.isArray(productData.testers)) {
                 for (const roleItem of productData.testers) {
+                    // Determine tester type based on role_type string
+                    let roleType = OrganizationType.TESTER_RELEASE;
+                    const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
+
+                    if (roleTypeStr.includes('micro')) {
+                        roleType = OrganizationType.TESTER_RELEASE_MICRO;
+                    } else if (roleTypeStr.includes('full')) {
+                        roleType = OrganizationType.TESTER_FULL_TEST;
+                    } else if (roleTypeStr.includes('confirmatory')) {
+                        roleType = OrganizationType.TESTER_CONFIRMATORY;
+                    } else if (roleTypeStr.includes('id')|| roleTypeStr.includes('identity')) {
+                        roleType = OrganizationType.TESTER_ID;
+                    } else if (roleTypeStr.includes('stability')) {
+                        roleType = OrganizationType.TESTER_STABILITY;
+                    }               
+
                     const orgId = this.getOrganizationIdFromMap(
                         organizationMap,
                         roleItem.organization_name,
-                        OrganizationType.TESTER,
+                        roleType,
                         true,
                     );
                     if (orgId) {
-                        const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
+                        const isPrimary = roleTypeStr.includes('primary') || roleItem.role_type === null || !roleItem.role_type;
 
                         // Check if role already exists
                         const existing = await manager.query(
                             `SELECT id FROM product_organization_roles
                              WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
                              LIMIT 1`,
-                            [productId, orgId, OrganizationType.TESTER],
+                            [productId, orgId, roleType],
                         );
 
                         if (existing && existing.length > 0) {
@@ -2357,7 +2372,7 @@ export class ClientInformationRecordService {
                                 `INSERT INTO product_organization_roles
                                  (product_id, organization_id, role_type, is_primary_for_role, notes)
                                  VALUES ($1, $2, $3, $4, $5)`,
-                                [productId, orgId, OrganizationType.TESTER, isPrimary, roleItem.notes || null],
+                                [productId, orgId, roleType, isPrimary, roleItem.notes || null],
                             );
                         }
                     }

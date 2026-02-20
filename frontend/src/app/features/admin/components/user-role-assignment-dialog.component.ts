@@ -161,7 +161,6 @@ export class UserRoleAssignmentDialogComponent {
             UserRole.SYSTEM_ADMIN,
             UserRole.QC_OFFICER,
             UserRole.AUDITOR,
-            UserRole.DIRECTOR,
         ];
 
         this.availableRoles.set(
@@ -178,12 +177,8 @@ export class UserRoleAssignmentDialogComponent {
                 return 'System Administrator';
             case UserRole.QC_OFFICER:
                 return 'Quality Control Officer';
-            case UserRole.QCO:
-                return 'QCO';
             case UserRole.AUDITOR:
                 return 'Auditor';
-            case UserRole.DIRECTOR:
-                return 'Director';
             default:
                 return role;
         }
@@ -199,12 +194,8 @@ export class UserRoleAssignmentDialogComponent {
                 return 'bg-red-100 text-red-800';
             case UserRole.QC_OFFICER:
                 return 'bg-blue-100 text-blue-800';
-            case UserRole.QCO:
-                return 'bg-green-100 text-green-800';
             case UserRole.AUDITOR:
                 return 'bg-gray-100 text-gray-800';
-            case UserRole.DIRECTOR:
-                return 'bg-purple-100 text-purple-800';
             default:
                 return 'bg-gray-100 text-gray-800';
         }
