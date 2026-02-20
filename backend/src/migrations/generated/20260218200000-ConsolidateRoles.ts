@@ -4,17 +4,22 @@ export class ConsolidateRoles1708286400000 implements MigrationInterface {
     name = 'ConsolidateRoles1708286400000';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        // 1. Convert QCO users → Quality Control Officer
+        // 1. Convert column to varchar first to avoid enum validation errors
+        await queryRunner.query(
+            `ALTER TABLE users ALTER COLUMN role TYPE varchar USING role::varchar`,
+        );
+
+        // 2. Convert QCO users → Quality Control Officer
         await queryRunner.query(
             `UPDATE users SET role = 'Quality Control Officer' WHERE role = 'QCO'`,
         );
 
-        // 2. Convert Disposition Consultant users → Auditor (closest read-level match)
+        // 3. Convert Disposition Consultant users → Auditor (closest read-level match)
         await queryRunner.query(
             `UPDATE users SET role = 'Auditor' WHERE role = 'Disposition Consultant'`,
         );
 
-        // 3. Update shipment_assignees role column
+        // 4. Update shipment_assignees role column (varchar, no enum issue)
         await queryRunner.query(
             `UPDATE shipment_assignees SET role = 'Quality Control Officer' WHERE role = 'QCO'`,
         );
@@ -22,21 +27,14 @@ export class ConsolidateRoles1708286400000 implements MigrationInterface {
             `UPDATE shipment_assignees SET role = 'Auditor' WHERE role = 'Disposition Consultant'`,
         );
 
-        // 4. Recreate the PG enum with only the 3 valid roles
-        // First change column to varchar temporarily
-        await queryRunner.query(
-            `ALTER TABLE users ALTER COLUMN role TYPE varchar USING role::varchar`,
-        );
-
-        // Drop old enum type if it exists
+        // 5. Drop old enum type and recreate with only the 3 valid roles
         await queryRunner.query(`DROP TYPE IF EXISTS "users_role_enum"`);
 
-        // Create new enum with only 3 roles
         await queryRunner.query(
             `CREATE TYPE "users_role_enum" AS ENUM('System Administrator', 'Quality Control Officer', 'Auditor')`,
         );
 
-        // Convert column back to enum
+        // 6. Convert column back to enum
         await queryRunner.query(
             `ALTER TABLE users ALTER COLUMN role TYPE "users_role_enum" USING role::"users_role_enum"`,
         );
