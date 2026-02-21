@@ -4481,6 +4481,68 @@ export class ShipmentsService {
     }
 
     /**
+     * Download all shipment documents as a ZIP archive
+     */
+    async downloadAllDocumentsAsZip(shipmentId: string, res: any, user?: any): Promise<void> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Get all current (non-replaced) documents with a storage URI
+        const documents = await this.shipmentDocumentsRepository.find({
+            where: {
+                shipmentId,
+                replacedById: IsNull(),
+            },
+            order: { type: 'ASC', createdAt: 'ASC' },
+        });
+
+        const docsWithStorage = documents.filter((d: any) => d.storageUri);
+        if (docsWithStorage.length === 0) {
+            throw new BadRequestException('No documents available for download');
+        }
+
+        const archiver = await import('archiver');
+        const archive = archiver.default('zip', { zlib: { level: 5 } });
+
+        const dateSuffix = new Date().toISOString().split('T')[0];
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename=disposition-documents-${shipmentId}-${dateSuffix}.zip`);
+
+        archive.pipe(res);
+
+        // Track filenames to avoid collisions
+        const usedNames = new Map<string, number>();
+
+        for (const doc of docsWithStorage as any[]) {
+            try {
+                const buffer = await this.s3Service.downloadFileBuffer(doc.storageUri);
+
+                // Build filename: Type/filename, deduplicating if needed
+                const folder = doc.type || 'Other';
+                let name = doc.filename || `document-${doc.id}`;
+                const key = `${folder}/${name}`;
+                const count = usedNames.get(key) || 0;
+                if (count > 0) {
+                    const ext = name.includes('.') ? '.' + name.split('.').pop() : '';
+                    const base = ext ? name.slice(0, -ext.length) : name;
+                    name = `${base} (${count})${ext}`;
+                }
+                usedNames.set(key, count + 1);
+
+                archive.append(buffer, { name: `${folder}/${name}` });
+            } catch (error) {
+                this.logger.warn(`Failed to download document ${doc.id} from S3: ${error.message}`);
+            }
+        }
+
+        await archive.finalize();
+    }
+
+    /**
      * Generate packaging inspection PDF
      */
     async generatePackagingInspectionPdf(

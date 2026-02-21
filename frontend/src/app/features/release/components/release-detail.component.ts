@@ -437,14 +437,24 @@ interface ShipmentDetail {
                                                     </div>
                                                 </div>
                                             </div>
-                                            <p-button
-                                                label="Export PDF"
-                                                icon="pi pi-file-pdf"
-                                                (click)="exportOverviewPDF()"
-                                                severity="success"
-                                                [loading]="isExportingOverview"
-                                                [disabled]="!canExportOverviewPDF()"
-                                            />
+                                            <div class="flex gap-2">
+                                                <p-button
+                                                    label="Export PDF"
+                                                    icon="pi pi-file-pdf"
+                                                    (click)="exportOverviewPDF()"
+                                                    severity="success"
+                                                    [loading]="isExportingOverview"
+                                                    [disabled]="!canExportOverviewPDF()"
+                                                />
+                                                <p-button
+                                                    label="Download Files"
+                                                    icon="pi pi-download"
+                                                    (click)="downloadAllDocuments()"
+                                                    severity="info"
+                                                    [loading]="isDownloadingAll"
+                                                    [disabled]="!shipment?.documents?.length"
+                                                />
+                                            </div>
                                         </div>
                                         <p *ngIf="!canExportOverviewPDF()" class="text-xs text-amber-700 mt-2">
                                             Complete the requirements above to enable PDF export.
@@ -2268,6 +2278,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     checkingTestRequestPdf = false;
     // Overview PDF export
     isExportingOverview = false;
+    isDownloadingAll = false;
 
     // Packaging Inspection generation
     generatingPackagingInspection = false;
@@ -4152,6 +4163,34 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 }
 
                 await this.dialogService.error(errorMessage, 'Generation Failed');
+            }
+        });
+    }
+
+    downloadAllDocuments(): void {
+        if (!this.shipment?.id) return;
+
+        this.isDownloadingAll = true;
+
+        this.http.get(`${APP_CONFIG.apiUrl}/shipments/${this.shipment.id}/documents/download-all`, {
+            responseType: 'blob',
+        }).subscribe({
+            next: (blob: Blob) => {
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `disposition-documents-${this.shipment!.id}-${new Date().toISOString().split('T')[0]}.zip`;
+                link.click();
+                window.URL.revokeObjectURL(url);
+                this.isDownloadingAll = false;
+            },
+            error: async (error: any) => {
+                console.error('Error downloading documents:', error);
+                this.isDownloadingAll = false;
+                await this.dialogService.error(
+                    'Failed to download documents. Please try again.',
+                    'Download Failed'
+                );
             }
         });
     }
