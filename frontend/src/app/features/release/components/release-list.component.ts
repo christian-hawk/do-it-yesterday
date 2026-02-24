@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { HeaderComponent } from '@/app/shared/components';
+import { CanAccessDirective } from '@/app/shared/directives/can-access.directive';
 import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -33,11 +34,12 @@ interface ShipmentItem {
         InputTextModule,
         ButtonModule,
         RouterLink,
+        CanAccessDirective,
     ],
     template: `
         <qc-header title="Dispositions">
             <div class="flex gap-4">
-                <p-button label="Create New Disposition" [routerLink]="['/release/create']" />
+                <p-button *canAccess="'create'; subject: 'clients'" label="Create New Disposition" [routerLink]="['/release/create']" />
             </div>
         </qc-header>
 

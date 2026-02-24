@@ -501,7 +501,7 @@ export class UserService {
     }
 
     /**
-     * Permanently deletes a user from the database.
+     * Soft-deletes a user by setting deletedAt.
      *
      * @param userId - The user's unique identifier
      * @returns Promise that resolves when deletion is complete
@@ -561,6 +561,33 @@ export class UserService {
             status: UserStatus.BLOCKED,
             failedLoginAttempts: 0,
         });
+    }
+
+    async findActiveByClientAccess(clientId: string): Promise<Array<{ id: string; email: string; role: string }>> {
+        const rows = await this.userRepository.manager.query(
+            `SELECT DISTINCT u.id, u.email, u.role
+             FROM users u
+             WHERE u.deleted_at IS NULL
+               AND u.status = 'Active'
+               AND (
+                   u.role = $2
+                   OR u.id IN (
+                       SELECT uca.user_id FROM user_client_access uca
+                       WHERE uca.client_information_record_id = $1
+                   )
+               )
+             ORDER BY u.email ASC`,
+            [clientId, UserRole.SYSTEM_ADMIN],
+        );
+        return rows || [];
+    }
+
+    async findAllActive(): Promise<UserBasicInfo[]> {
+        const users = await this.userRepository.find({
+            where: { status: UserStatus.ACTIVE } as any,
+            order: { createdAt: 'DESC' },
+        });
+        return users as unknown as UserBasicInfo[];
     }
 
     async findByRole(role: UserRole): Promise<UserBasicInfo[]> {

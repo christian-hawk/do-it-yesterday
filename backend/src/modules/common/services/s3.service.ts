@@ -309,6 +309,27 @@ export class S3Service {
     }
 
     /**
+     * Download a file from S3 as a Buffer
+     */
+    async downloadFileBuffer(storageUri: string): Promise<Buffer> {
+        const { bucket, key } = this.parseS3Uri(storageUri);
+
+        const response = await this.s3Client.send(
+            new GetObjectCommand({
+                Bucket: bucket,
+                Key: key,
+            }),
+        );
+
+        const byteArray = await response.Body?.transformToByteArray();
+        if (!byteArray) {
+            throw new Error('Empty response from S3');
+        }
+
+        return Buffer.from(byteArray);
+    }
+
+    /**
      * Download JSON from S3 (for ML pipeline results)
      */
     async downloadJson(storageUri: string): Promise<any> {

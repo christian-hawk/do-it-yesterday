@@ -174,7 +174,7 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
         const dialogRef = this.dialog.open(AddDeviationDialogComponent);
         const componentInstance = dialogRef.componentInstance! as AddDeviationDialogComponent;
 
-        componentInstance.initialData = deviation;
+        componentInstance.initialData = deviation as any;
 
         componentInstance.deviationAdded.pipe(takeUntil(this.destroy$)).subscribe((data: DeviationData) => {
             this.handleDeviationAdded(data);
@@ -201,6 +201,12 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
                 status: data.status as any,
                 impact: data.impact as any,
                 resolution: data.resolution as any,
+                source: data.source || 'Internal',
+                shipmentId: null,
+                lotNumber: data.lotNumber || null,
+                correctiveAction: data.correctiveAction || null,
+                preventiveAction: data.preventiveAction || null,
+                sourceDocumentId: null,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };

@@ -19,11 +19,6 @@ export const TEST_USERS = {
         email: 'qco@test.com',
         role: UserRole.QC_OFFICER,
     },
-    QCO: {
-        id: 'test-qco-legacy-001',
-        email: 'qco-legacy@test.com',
-        role: UserRole.QCO,
-    },
     AUDITOR: {
         id: 'test-auditor-001',
         email: 'auditor@test.com',
@@ -63,22 +58,6 @@ export const TEST_SCENARIOS = [
             { operation: 'update', resource: 'system_config', expected: false }, // Should not be able to update system config
         ],
     },
-    // QCO scenarios
-    {
-        role: UserRole.QCO,
-        description: 'QCO should have read access to clients, read+update for products/documents',
-        tests: [
-            { operation: 'read', resource: 'clients', expected: true },
-            { operation: 'create', resource: 'clients', expected: false },
-            { operation: 'delete', resource: 'clients', expected: false },
-            { operation: 'read', resource: 'products', expected: true },
-            { operation: 'update', resource: 'products', expected: true },
-            { operation: 'create', resource: 'products', expected: false },
-            { operation: 'read', resource: 'documents', expected: true },
-            { operation: 'update', resource: 'documents', expected: true },
-            { operation: 'read', resource: 'system_config', expected: false }, // No system config access
-        ],
-    },
     // Auditor scenarios
     {
         role: UserRole.AUDITOR,
@@ -101,7 +80,6 @@ export const TEST_SCENARIOS = [
 export const EXPECTED_DATA_ACCESS_LEVELS = {
     [UserRole.SYSTEM_ADMIN]: 'FULL',
     [UserRole.QC_OFFICER]: 'LIMITED',
-    [UserRole.QCO]: 'LIMITED',
     [UserRole.AUDITOR]: 'READ_ONLY',
 };
 

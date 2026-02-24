@@ -265,23 +265,7 @@ import { MessageService } from 'primeng/api';
                         </div>
                     </div>
 
-                    <!-- Save Button -->
-                    <div class="flex justify-end gap-3">
-                        <p-button
-                            label="Reset to Defaults"
-                            icon="pi pi-refresh"
-                            severity="secondary"
-                            [outlined]="true"
-                            (click)="resetToDefaults()"
-                        />
-                        <p-button
-                            label="Save Preferences"
-                            icon="pi pi-save"
-                            styleClass="save-preferences-btn"
-                            (click)="savePreferences()"
-                            [loading]="saving"
-                        />
-                    </div>
+                    <!-- Bottom spacer -->
                 </div>
             }
         </div>

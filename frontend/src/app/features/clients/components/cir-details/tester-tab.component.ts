@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
-import { OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
+import { OrganizationResponseDto, ContactWithRoleResponseDto, TESTER_ORGANIZATION_TYPES } from '@qc/shared';
 
 type ContactWithRole = ContactWithRoleResponseDto;
 
@@ -95,7 +95,9 @@ export class TesterTabComponent implements OnInit {
             .pipe(
                 map((organizations) => {
                     const orgList = Array.isArray(organizations) ? organizations : [];
-                    const filtered = orgList.filter((org) => org.organizationType === 'TESTER');
+                    const filtered = orgList.filter((org) =>
+                        (TESTER_ORGANIZATION_TYPES as readonly string[]).includes(org.organizationType)
+                    );
                     this.organizations.set(filtered);
 
                     const contactsMap = new Map<string, ContactWithRole[]>();

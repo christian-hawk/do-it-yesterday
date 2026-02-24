@@ -182,8 +182,8 @@ export class Warehouse3plTabComponent implements OnInit {
                     // Filter for THIRD_PARTY_LOGISTICS, SUPPLIER
                     const filtered = orgList.filter(
                         (org) =>
-                            org.organizationType === 'THIRD_PARTY_LOGISTICS' ||
-                            org.organizationType === 'SUPPLIER'
+                            org.organizationType === 'THREE_PL' ||
+                            org.organizationType === 'DISTRIBUTOR'
                     );
                     this.organizations.set(filtered);
 

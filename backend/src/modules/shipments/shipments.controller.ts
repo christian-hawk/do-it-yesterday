@@ -154,6 +154,19 @@ export class ShipmentsController {
         return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user, oldDocumentId, testingCategory);
     }
 
+    @Get(':id/documents/download-all')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Download all shipment documents as a ZIP archive' })
+    @ApiResponse({ status: 200, description: 'ZIP archive of all documents' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async downloadAllDocuments(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Res() res: Response,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.downloadAllDocumentsAsZip(id, res, (req as any)?.user);
+    }
+
     @Delete(':id/documents/:docId')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Delete a document from shipment' })

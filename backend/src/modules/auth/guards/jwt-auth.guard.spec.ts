@@ -157,7 +157,7 @@ describe('JWTAuthGuard', () => {
             jwtService.verifyAsync.mockResolvedValue({
                 sub: 'user-123',
                 email: 'test@test.com',
-                role: 'QCO',
+                role: 'Quality Control Officer',
             });
 
             // The guard will try to call super.canActivate which requires passport setup

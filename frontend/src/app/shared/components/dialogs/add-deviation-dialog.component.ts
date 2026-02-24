@@ -18,6 +18,10 @@ export interface DeviationData {
     status?: string;
     impact?: string;
     resolution?: string;
+    source?: string;
+    lotNumber?: string;
+    correctiveAction?: string;
+    preventiveAction?: string;
 }
 
 @Component({
@@ -43,7 +47,7 @@ export interface DeviationData {
                 </button>
             </div>
 
-            <div class="p-6 max-h-[70vh] overflow-y-visible">
+            <div class="p-6 max-h-[70vh] overflow-y-auto">
                 <form [formGroup]="deviationForm" class="space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="form-field">
@@ -66,6 +70,29 @@ export interface DeviationData {
                                 placeholder="Select status"
                                 [showClear]="true"
                                 styleClass="w-full"
+                            />
+                        </div>
+
+                        <div class="form-field">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Source</label>
+                            <p-dropdown
+                                formControlName="source"
+                                [options]="sourceOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select source"
+                                [showClear]="true"
+                                styleClass="w-full"
+                            />
+                        </div>
+
+                        <div class="form-field">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Lot Number</label>
+                            <input
+                                pInputText
+                                formControlName="lotNumber"
+                                placeholder="e.g., LOT-2024-001"
+                                class="w-full"
                             />
                         </div>
 
@@ -118,6 +145,28 @@ export interface DeviationData {
                             pTextarea
                             formControlName="impact"
                             placeholder="Impact assessment"
+                            rows="3"
+                            class="w-full"
+                        ></textarea>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Corrective Action</label>
+                        <textarea
+                            pTextarea
+                            formControlName="correctiveAction"
+                            placeholder="Corrective action taken"
+                            rows="3"
+                            class="w-full"
+                        ></textarea>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Preventive Action</label>
+                        <textarea
+                            pTextarea
+                            formControlName="preventiveAction"
+                            placeholder="Preventive action to avoid recurrence"
                             rows="3"
                             class="w-full"
                         ></textarea>
@@ -180,6 +229,12 @@ export class AddDeviationDialogComponent extends DialogBaseComponent implements 
         { label: 'Cancelled', value: 'Cancelled' },
     ];
 
+    sourceOptions = [
+        { label: 'Internal', value: 'Internal' },
+        { label: 'Fabricator', value: 'Fabricator' },
+        { label: 'Test Lab (OOS)', value: 'TestLab' },
+    ];
+
     get isEditMode(): boolean {
         return !!this.initialData?.id;
     }
@@ -205,6 +260,10 @@ export class AddDeviationDialogComponent extends DialogBaseComponent implements 
             status: [''],
             impact: [''],
             resolution: [''],
+            source: ['Internal'],
+            lotNumber: [''],
+            correctiveAction: [''],
+            preventiveAction: [''],
         });
     }
 

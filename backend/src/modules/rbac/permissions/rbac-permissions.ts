@@ -43,7 +43,6 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             break;
 
         case UserRole.QC_OFFICER:
-        case UserRole.QCO: // Legacy role, same permissions as QC_OFFICER
             // QC Officer permissions based on matrix
             can([CaslAction.Create, CaslAction.Read, CaslAction.Update, CaslAction.Delete], RbacSubjects.CLIENTS);
             can(CaslAction.Manage, RbacSubjects.PROJECTS);
@@ -54,18 +53,8 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             can(CaslAction.Manage, RbacSubjects.SHIPMENTS);
             break;
 
-        case UserRole.DISPOSITION_CONSULTANT:
-            // Disposition Consultant: Read clients, read+update shipments, read documents/products
-            can(CaslAction.Read, RbacSubjects.CLIENTS);
-            can([CaslAction.Read, CaslAction.Update], RbacSubjects.SHIPMENTS);
-            can(CaslAction.Read, RbacSubjects.DOCUMENTS);
-            can(CaslAction.Read, RbacSubjects.PRODUCTS);
-            can(CaslAction.Read, RbacSubjects.USERS);
-            break;
-
-        case UserRole.DIRECTOR:
         case UserRole.AUDITOR:
-            // Auditor/Director: Read-only access to everything
+            // Auditor: Read-only access to everything
             can(CaslAction.Read, RbacSubjects.CLIENTS);
             can(CaslAction.Read, RbacSubjects.PROJECTS);
             can(CaslAction.Read, RbacSubjects.DOCUMENTS);
@@ -98,7 +87,6 @@ export function getRolePermissionSummary(role: UserRole): Record<string, string[
             break;
 
         case UserRole.QC_OFFICER:
-        case UserRole.QCO: // Legacy role, same permissions as QC_OFFICER
             permissions[RbacSubjects.CLIENTS] = ['create', 'read', 'update', 'delete'];
             permissions[RbacSubjects.PROJECTS] = ['manage'];
             permissions[RbacSubjects.DOCUMENTS] = ['create', 'read', 'update', 'delete'];
@@ -107,15 +95,6 @@ export function getRolePermissionSummary(role: UserRole): Record<string, string[
             permissions[RbacSubjects.SYSTEM_CONFIG] = ['read'];
             break;
 
-        case UserRole.DISPOSITION_CONSULTANT:
-            permissions[RbacSubjects.CLIENTS] = ['read'];
-            permissions[RbacSubjects.SHIPMENTS] = ['read', 'update'];
-            permissions[RbacSubjects.DOCUMENTS] = ['read'];
-            permissions[RbacSubjects.PRODUCTS] = ['read'];
-            permissions[RbacSubjects.USERS] = ['read'];
-            break;
-
-        case UserRole.DIRECTOR:
         case UserRole.AUDITOR:
             permissions[RbacSubjects.CLIENTS] = ['read'];
             permissions[RbacSubjects.PROJECTS] = ['read'];

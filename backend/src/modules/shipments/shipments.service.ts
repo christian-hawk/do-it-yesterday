@@ -36,6 +36,7 @@ import { LoopsService } from '@qc/modules/notifications';
 import { NotificationService } from '@qc/modules/notifications/services/notification.service';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { DeviationDetectionService } from './services/deviation-detection.service';
+import { DeviationsService } from '@qc/modules/products/services/deviations.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -133,6 +134,7 @@ export class ShipmentsService {
         private readonly loopsService: LoopsService,
         private readonly notificationService: NotificationService,
         private readonly deviationDetectionService: DeviationDetectionService,
+        private readonly deviationsService: DeviationsService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -180,7 +182,7 @@ export class ShipmentsService {
         }
 
         if (payload.assignees?.length) {
-            await this.shipmentsRepository.addAssignees(shipment.id, payload.assignees);
+            await this.addAssignees(shipment.id, payload.assignees, req);
         }
 
         await this.seedChecklist(shipment.id);
@@ -246,6 +248,28 @@ export class ShipmentsService {
             clients.forEach((client: any) => clientMap.set(client.id, client.client_name));
         }
 
+        // Batch fetch live validation counts from document_field_validations
+        const shipmentIds = list.map((s) => s.id);
+        const validationCountsMap = new Map<string, { errors: number; warnings: number }>();
+        if (shipmentIds.length > 0) {
+            const validationCounts = await this.shipmentsRepository.manager.query(
+                `SELECT sd.shipment_id,
+                    COUNT(CASE WHEN v.severity = 'error' THEN 1 END)::int AS errors,
+                    COUNT(CASE WHEN v.severity = 'warning' THEN 1 END)::int AS warnings
+                 FROM document_field_validations v
+                 JOIN shipment_documents sd ON sd.id = v.document_id
+                 WHERE sd.shipment_id = ANY($1)
+                 GROUP BY sd.shipment_id`,
+                [shipmentIds],
+            );
+            validationCounts.forEach((row: any) =>
+                validationCountsMap.set(row.shipment_id, {
+                    errors: row.errors || 0,
+                    warnings: row.warnings || 0,
+                }),
+            );
+        }
+
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
             const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
@@ -276,6 +300,8 @@ export class ShipmentsService {
                 };
             });
 
+            const liveCounts = validationCountsMap.get(s.id);
+
             results.push({
                 id: s.id,
                 customer: s.customer,
@@ -300,8 +326,8 @@ export class ShipmentsService {
                 regulatoryScope: s.regulatoryScope,
                 isDraft: s.isDraft,
                 progressPercent: s.progressPercent,
-                validationErrorsCount: s.validationErrorsCount,
-                validationWarningsCount: s.validationWarningsCount,
+                validationErrorsCount: liveCounts?.errors ?? s.validationErrorsCount,
+                validationWarningsCount: liveCounts?.warnings ?? s.validationWarningsCount,
                 lastValidatedAt: s.lastValidatedAt,
                 documentProvisions: s.documentProvisions,
                 documents: documentStats, // Include document stats
@@ -684,6 +710,13 @@ export class ShipmentsService {
             }
         }
 
+        // Capture previous status before update for change detection
+        let previousStatus: string | null = null;
+        if (updates.projectStatus !== undefined) {
+            const current = await this.shipmentsRepository.findOne({ where: { id } as any });
+            previousStatus = current?.projectStatus || null;
+        }
+
         await this.shipmentsRepository.update(
             { id } as any,
             {
@@ -697,7 +730,12 @@ export class ShipmentsService {
         );
 
         if (updates.assignees?.length) {
-            await this.shipmentsRepository.addAssignees(id, updates.assignees);
+            await this.addAssignees(id, updates.assignees, req);
+        }
+
+        // Notify assigned users when status changes
+        if (updates.projectStatus !== undefined && updates.projectStatus !== previousStatus) {
+            await this.notifyAssigneesOfStatusChange(id, previousStatus, updates.projectStatus, user?.id);
         }
 
         await this.auditLogService.createAuditLog(
@@ -767,6 +805,47 @@ export class ShipmentsService {
         }
     }
 
+    private async notifyAssigneesOfStatusChange(
+        shipmentId: string,
+        previousStatus: string | null,
+        newStatus: string,
+        actorUserId?: string,
+    ): Promise<void> {
+        try {
+            const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+            const ref = shipment?.shipmentRef || shipmentId;
+            const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
+
+            for (const assignee of assignees) {
+                // Don't notify the user who made the change
+                if (assignee.userId === actorUserId) continue;
+                try {
+                    await this.notificationService.create({
+                        userId: assignee.userId,
+                        type: NotificationType.PROJECT_STATUS_CHANGED,
+                        category: NotificationCategory.PROJECT_LIFECYCLE,
+                        priority: NotificationPriority.NORMAL,
+                        title: `Disposition ${ref} status changed to ${newStatus}`,
+                        message: `Disposition ${ref} status changed from ${previousStatus || 'N/A'} to ${newStatus}.`,
+                        metadata: {
+                            shipmentId,
+                            shipmentRef: ref,
+                            previousStatus,
+                            newStatus,
+                        },
+                        actionUrl: `/release/${shipmentId}`,
+                        relatedEntityId: shipmentId,
+                        relatedEntityType: 'shipment',
+                    });
+                } catch (error) {
+                    this.logger.warn(`Failed to send status change notification to user ${assignee.userId}: ${error.message}`);
+                }
+            }
+        } catch (error) {
+            this.logger.warn(`Failed to send status change notifications for shipment ${shipmentId}: ${error.message}`);
+        }
+    }
+
     async removeAssignee(id: string, userId: string, role: string, req?: Request): Promise<void> {
         await this.shipmentsRepository.removeAssignee(id, userId, role);
         await this.auditLogService.createAuditLog(
@@ -796,8 +875,8 @@ export class ShipmentsService {
             throw new ForbiddenException('User not authenticated');
         }
 
-        // Only allow QC_OFFICER or QCO (legacy) role to self-assign
-        if (user.role !== UserRole.QC_OFFICER && user.role !== UserRole.QCO) {
+        // Only allow QC_OFFICER role to self-assign
+        if (user.role !== UserRole.QC_OFFICER) {
             throw new ForbiddenException('Only Quality Control Officers can self-assign to dispositions');
         }
 
@@ -847,18 +926,25 @@ export class ShipmentsService {
         const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
         const isAssigned = assignees.some((a) => a.userId === user.id);
 
-        if (!isAssigned) {
-            return false;
+        if (isAssigned) {
+            // QC_OFFICER/QCO: Can Read and Update if assigned
+            if (role === UserRole.QC_OFFICER) {
+                return [CaslAction.Read, CaslAction.Update].includes(action);
+            }
+
+            // Auditor: Can only Read if assigned
+            if (role === UserRole.AUDITOR) {
+                return action === CaslAction.Read;
+            }
         }
 
-        // QC_OFFICER/QCO: Can Read and Update if assigned
-        if (role === UserRole.QC_OFFICER || role === UserRole.QCO) {
-            return [CaslAction.Read, CaslAction.Update].includes(action);
-        }
-
-        // Auditor/Director: Can only Read if assigned
-        if (role === UserRole.AUDITOR || role === UserRole.DIRECTOR) {
-            return action === CaslAction.Read;
+        // For Read actions, also allow if user has client access to the shipment's customer
+        // (consistent with the list endpoint which shows shipments by client access)
+        if (action === CaslAction.Read) {
+            const accessibleIds = await this.shipmentsRepository.getAccessibleShipmentIds(user.id, role);
+            if (accessibleIds.includes(shipmentId)) {
+                return true;
+            }
         }
 
         return false;
@@ -1211,6 +1297,13 @@ export class ShipmentsService {
                 this.deviationDetectionService.analyzeShipmentIfNeeded(shipmentId).catch((err) => {
                     this.logger.error(`Deviation detection failed for shipment ${shipmentId}: ${err.message}`);
                 });
+
+                // Auto-create deviation record from parsed deviation documents (non-blocking)
+                if (['FabricatorDeviation', 'LabDeviation'].includes(doc.type)) {
+                    this.createDeviationFromParsedDocument(shipmentId, doc.id, doc.type).catch((err) => {
+                        this.logger.error(`Auto-create deviation failed for document ${doc.id}: ${err.message}`);
+                    });
+                }
 
                 return {
                     status: 'success',
@@ -4426,6 +4519,68 @@ export class ShipmentsService {
     }
 
     /**
+     * Download all shipment documents as a ZIP archive
+     */
+    async downloadAllDocumentsAsZip(shipmentId: string, res: any, user?: any): Promise<void> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Get all current (non-replaced) documents with a storage URI
+        const documents = await this.shipmentDocumentsRepository.find({
+            where: {
+                shipmentId,
+                replacedById: IsNull(),
+            },
+            order: { type: 'ASC', createdAt: 'ASC' },
+        });
+
+        const docsWithStorage = documents.filter((d: any) => d.storageUri);
+        if (docsWithStorage.length === 0) {
+            throw new BadRequestException('No documents available for download');
+        }
+
+        const archiver = await import('archiver');
+        const archive = archiver.default('zip', { zlib: { level: 5 } });
+
+        const dateSuffix = new Date().toISOString().split('T')[0];
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename=disposition-documents-${shipmentId}-${dateSuffix}.zip`);
+
+        archive.pipe(res);
+
+        // Track filenames to avoid collisions
+        const usedNames = new Map<string, number>();
+
+        for (const doc of docsWithStorage as any[]) {
+            try {
+                const buffer = await this.s3Service.downloadFileBuffer(doc.storageUri);
+
+                // Build filename: Type/filename, deduplicating if needed
+                const folder = doc.type || 'Other';
+                let name = doc.filename || `document-${doc.id}`;
+                const key = `${folder}/${name}`;
+                const count = usedNames.get(key) || 0;
+                if (count > 0) {
+                    const ext = name.includes('.') ? '.' + name.split('.').pop() : '';
+                    const base = ext ? name.slice(0, -ext.length) : name;
+                    name = `${base} (${count})${ext}`;
+                }
+                usedNames.set(key, count + 1);
+
+                archive.append(buffer, { name: `${folder}/${name}` });
+            } catch (error) {
+                this.logger.warn(`Failed to download document ${doc.id} from S3: ${error.message}`);
+            }
+        }
+
+        await archive.finalize();
+    }
+
+    /**
      * Generate packaging inspection PDF
      */
     async generatePackagingInspectionPdf(
@@ -4897,6 +5052,62 @@ export class ShipmentsService {
         const result = await this.deviationDetectionService.forceAnalyzeShipment(shipmentId, analysisType);
 
         return { data: result };
+    }
+
+    private async createDeviationFromParsedDocument(
+        shipmentId: string,
+        documentId: string,
+        documentType: string,
+    ): Promise<void> {
+        const fields = await this.shipmentsRepository.manager.find(DocumentParsedFieldEntity, {
+            where: { documentId },
+        });
+        const fm = Object.fromEntries(fields.map((f) => [f.fieldKey, f.valueText]));
+
+        const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+        if (!shipment?.productId) {
+            this.logger.warn(`Shipment ${shipmentId} has no product linked — skipping deviation auto-create`);
+            return;
+        }
+
+        if (documentType === 'FabricatorDeviation') {
+            await this.deviationsService.upsertFromDocument({
+                deviationNumber: fm['reportIdentification.deviationNumber'] || `FD-${shipmentId.slice(0, 8)}`,
+                productId: shipment.productId,
+                shipmentId,
+                source: 'Fabricator',
+                sourceDocumentId: documentId,
+                description: fm['deviationSummary.eventDescription'] || undefined,
+                impact: fm['deviationSummary.impactAssessment'] || undefined,
+                correctiveAction: fm['actionsTaken.correctiveActionSummary'] || undefined,
+                preventiveAction: fm['actionsTaken.preventiveActionSummary'] || undefined,
+                lotNumber: fm['productDetails.customerLotNumber'] || undefined,
+                dateOpened: fm['reportIdentification.dateInitiated']
+                    ? new Date(fm['reportIdentification.dateInitiated'])
+                    : new Date(),
+            });
+            this.logger.log(`Auto-created Fabricator deviation from document ${documentId}`);
+        } else if (documentType === 'LabDeviation') {
+            const testName = fm['oosDetails.testName'] || '';
+            const result = fm['oosDetails.result'] || '';
+            const spec = fm['oosDetails.specification'] || '';
+            const description = `OOS: ${testName} — Result: ${result} (Spec: ${spec})`.trim();
+
+            await this.deviationsService.upsertFromDocument({
+                deviationNumber: fm['reportIdentification.investigationNumber'] || `LD-${shipmentId.slice(0, 8)}`,
+                productId: shipment.productId,
+                shipmentId,
+                source: 'TestLab',
+                sourceDocumentId: documentId,
+                description: description !== 'OOS:  — Result:  (Spec: )' ? description : undefined,
+                impact: fm['investigationConclusion.conclusionSummary'] || undefined,
+                lotNumber: fm['productDetails.lotNumbers'] || undefined,
+                dateOpened: fm['reportIdentification.reportDate']
+                    ? new Date(fm['reportIdentification.reportDate'])
+                    : new Date(),
+            });
+            this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
+        }
     }
 
 }

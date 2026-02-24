@@ -182,9 +182,8 @@ export class FabricatorManufacturerTabComponent implements OnInit {
                     // Filter for FABRICATOR, MANUFACTURER, API_SITE
                     const filtered = orgList.filter(
                         (org) =>
-                            org.organizationType === 'FABRICATOR' ||
-                            org.organizationType === 'MANUFACTURER' ||
-                            org.organizationType === 'API_SITE'
+                            org.organizationType === 'FABRICATOR_MANUFACTURER' ||
+                            org.organizationType === 'API_SUPPLIER'
                     );
                     this.organizations.set(filtered);
 

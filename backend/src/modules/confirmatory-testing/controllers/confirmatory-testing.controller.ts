@@ -44,8 +44,8 @@ export class ConfirmatoryTestingController {
         description: 'Confirmatory testing schedules retrieved successfully',
     })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.PRODUCTS })
-    async findAll(@Query() query: PaginationQueryDto) {
-        const schedules = await this.confirmatoryTestingService.findAll(query);
+    async findAll(@Query() query: PaginationQueryDto, @GetCurrentUser() user: UserBasicInfo) {
+        const schedules = await this.confirmatoryTestingService.findAll(query, user.id, user.role);
         return {
             ...schedules,
             items: schedules.items.map((schedule) =>

@@ -157,7 +157,7 @@ export class RbacService {
         const hasAdminPrivileges = [UserRole.SYSTEM_ADMIN, UserRole.QC_OFFICER].includes(role);
         const canManageUsers = isSystemAdmin;
         const canAssignRoles = isSystemAdmin;
-        const canReadSystemConfig = role !== UserRole.QCO;
+        const canReadSystemConfig = true;
         const canModifySystemConfig = isSystemAdmin;
 
         // Determine data access level
@@ -167,7 +167,6 @@ export class RbacService {
                 dataAccessLevel = 'FULL';
                 break;
             case UserRole.QC_OFFICER:
-            case UserRole.QCO:
                 dataAccessLevel = 'LIMITED';
                 break;
             case UserRole.AUDITOR:
@@ -204,13 +203,6 @@ export class RbacService {
     }
 
     /**
-     * Check if user is QCO
-     */
-    async isQco(userId: string): Promise<boolean> {
-        return this.userHasRole(userId, UserRole.QCO);
-    }
-
-    /**
      * Check if user is Auditor
      */
     async isAuditor(userId: string): Promise<boolean> {
@@ -243,11 +235,10 @@ export class RbacService {
 
     /**
      * Check if user can read system configuration
-     * All roles except QCO can read system config
      */
     async canReadSystemConfig(userId: string): Promise<boolean> {
         const role = await this.getUserRole(userId);
-        return role !== null && role !== UserRole.QCO;
+        return role !== null;
     }
 
     /**
@@ -272,10 +263,6 @@ export class RbacService {
                 return 'FULL'; // Can access and modify all data
             case UserRole.QC_OFFICER:
                 return 'LIMITED'; // Can access and modify assigned data
-            case UserRole.QCO:
-                return 'LIMITED'; // Can read and update specific data
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'LIMITED'; // Can access assigned shipments and their clients
             case UserRole.AUDITOR:
                 return 'READ_ONLY'; // Can only read data
             default:
@@ -330,22 +317,6 @@ export class RbacService {
                     products: ['create', 'read', 'update', 'delete'],
                     users: ['read'],
                     system_config: ['read'],
-                };
-            case UserRole.QCO:
-                return {
-                    clients: ['read'],
-                    projects: ['read', 'update'],
-                    documents: ['read', 'update'],
-                    products: ['read', 'update'],
-                    users: ['read'],
-                };
-            case UserRole.DISPOSITION_CONSULTANT:
-                return {
-                    clients: ['read'],
-                    shipments: ['read', 'update'],
-                    documents: ['read'],
-                    products: ['read'],
-                    users: ['read'],
                 };
             case UserRole.AUDITOR:
                 return {
