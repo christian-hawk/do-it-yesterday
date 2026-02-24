@@ -587,48 +587,26 @@ export class FieldValidationService {
             };
         }
 
-        // If we matched a requirement, normalize the row's specification to the MPD canonical spec
-        // and persist the updated row back into document_tables so the UI shows the correct spec.
-        try {
-            const match = String(fieldKey || '').match(/^([^[]+)\[(\d+)\]$/);
-            const tableName = match?.[1];
-            const rowIndex = match?.[2] ? Number(match[2]) : NaN;
-            if (tableName === 'test_results' && Number.isFinite(rowIndex)) {
-                const rowsRes: Array<{ rows: any[] }> = await this.shipmentsRepo.manager.query(
-                    `SELECT rows FROM document_tables WHERE document_id = $1 AND name = $2`,
-                    [documentId, tableName],
-                );
-
-                const existingRows = rowsRes?.length && Array.isArray(rowsRes[0].rows) ? rowsRes[0].rows : [];
-                if (existingRows[rowIndex] && typeof existingRows[rowIndex] === 'object') {
-                    const existingRow = existingRows[rowIndex];
-
-                    if (existingRow.specification && typeof existingRow.specification === 'object' && 'value' in existingRow.specification) {
-                        existingRow.specification = { ...existingRow.specification, value: mpdSpec };
-                    } else {
-                        existingRow.specification = mpdSpec;
-                    }
-
-                    if (existingRow.test_specification && typeof existingRow.test_specification === 'object' && 'value' in existingRow.test_specification) {
-                        existingRow.test_specification = { ...existingRow.test_specification, value: mpdSpec };
-                    } else if (existingRow.test_specification !== undefined) {
-                        existingRow.test_specification = mpdSpec;
-                    }
-
-                    existingRows[rowIndex] = existingRow;
-                    await this.shipmentsRepo.manager.query(
-                        `UPDATE document_tables SET rows = $3::jsonb WHERE document_id = $1 AND name = $2`,
-                        [documentId, tableName, JSON.stringify(existingRows)],
-                    );
-                }
-            }
-        } catch (e) {
-            this.logger.warn(`Failed to persist normalized test_results specification for ${documentId} ${fieldKey}`);
+        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+            this.logger.warn(
+                `COA row specification does not match MPD requirement specification for method "${matchedRequirement.test_method}". fieldKey=${fieldKey}`,
+            );
         }
 
         this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`);
         const comparison = this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
         const issues = [...comparison.issues];
+
+        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+            issues.push({
+                severity: 'warning',
+                field: 'specification',
+                message: `COA specification "${parsedRowSpecification}" does not match MPD specification "${mpdSpec}" for method "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}.`,
+                expected: mpdSpec,
+                actual: parsedRowSpecification,
+                autoFixable: false,
+            });
+        }
 
         if (parsedParameter && !matchedRequirement.test_description) {
             issues.push({
