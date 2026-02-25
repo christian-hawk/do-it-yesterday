@@ -1192,7 +1192,7 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'testing_laboratory_address',
-                        message: `COA testing laboratory address is similar to expected address (best match: ${best?.name || 'Unknown'} at ${bestSimilarityPct}%).`,
+                        message: `COA testing laboratory address is similar to expected address.`,
                         expected: best?.address || expectedAddresses.map((x) => x.address).join('; '),
                         actual: actualAddress,
                         autoFixable: false,
@@ -1209,7 +1209,7 @@ export class FieldValidationService {
                 {
                     severity: 'warning',
                     field: 'testing_laboratory_address',
-                    message: `COA testing laboratory address does not closely match any expected testing organization address (best match: ${best?.name || 'Unknown'} at ${bestSimilarityPct}%).`,
+                    message: `COA testing laboratory address does not closely match any expected testing organization address.`,
                     expected: best?.address || expectedAddresses.map((x) => x.address).join('; '),
                     actual: actualAddress,
                     autoFixable: false,
