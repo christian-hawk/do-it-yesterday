@@ -1193,6 +1193,7 @@ export class ProductService {
                 isConfirmatory: r.isConfirmatory ?? false,
                 isIdentity: r.isIdentity ?? false,
                 isFull: r.isFull ?? false,
+                testingOrganizationId: r.testingOrganizationId || null,
             };
 
             if (this.isUuid(r.id)) {
@@ -5019,12 +5020,15 @@ export class ProductService {
                     ptr.is_confirmatory,
                     ptr.is_release,
                     ptr.is_full,
+                    ptr.testing_organization_id,
+                    o.organization_name as testing_organization_name,
                     ptr.test_validation,
                     ptr.test_validation_approval_date,
                     ptr.extraction_confidence,
                     ptr.extraction_notes,
                     ptr.last_extracted_at
              FROM product_testing_requirements ptr
+             LEFT JOIN organizations o ON ptr.testing_organization_id = o.id
              WHERE ptr.product_id = $1
              AND ptr.status = 'Complete'
                AND ptr.deleted_at IS NULL`,

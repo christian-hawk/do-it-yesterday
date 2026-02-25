@@ -184,6 +184,8 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     isFull: data.isFull ?? false,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
+                    testingOrganizationId: data.testingOrganizationId || undefined,
+                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     comments: data.comments || '',
                     createdAt: new Date(),
                     updatedAt: new Date(),
@@ -209,6 +211,8 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     isFull: data.isFull ?? false,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
+                    testingOrganizationId: data.testingOrganizationId || undefined,
+                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     comments: data.comments || undefined,
                     createdAt: new Date(),
                     updatedAt: new Date(),
@@ -228,6 +232,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     isFull: data.isFull ?? false,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
+                    testingOrganizationId: data.testingOrganizationId || undefined,
                     comments: data.comments || undefined,
                 };
 
@@ -283,6 +288,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
+                    testingOrganizationId: data.testingOrganizationId || undefined,
                     updatedAt: new Date(),
                 };
 
@@ -307,6 +313,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
+                    testingOrganizationId: data.testingOrganizationId || undefined,
                     testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     updatedAt: new Date(),
                 };
@@ -332,6 +339,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
+                    testingOrganizationId: data.testingOrganizationId || undefined,
                     updatedAt: new Date(),
                 };
 
@@ -351,6 +359,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
+                    testingOrganizationId: data.testingOrganizationId || undefined,
                 };
 
                 this.testingRequirementsService

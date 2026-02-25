@@ -2867,6 +2867,50 @@ export class ShipmentsService {
                     this.logger.error(`Validation error for test_results (document-level):`, error);
                 }
             }
+
+
+            const hasTestingLaboratoryValue = (fields || []).some((f: any) => {
+                const key = String(f?.field_key || '');
+                if (key.includes('testing_laboratory_address')) return false;
+                if (!key.includes('testing_laboratory')) return false;
+                const value = f?.value_text || f?.value_number || f?.value_date;
+                return value !== null && value !== undefined && String(value).trim().length > 0;
+            });
+
+            if (!hasTestingLaboratoryValue) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'testing_laboratory',
+                        '',
+                        ValidationType.TESTING_LABORATORY_MATCH,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for testing_laboratory (document-level):`, error);
+                }
+            }
+
+            const hasTestingLaboratoryAddressValue = (fields || []).some((f: any) => {
+                const key = String(f?.field_key || '');
+                if (!key.includes('testing_laboratory_address')) return false;
+                const value = f?.value_text || f?.value_number || f?.value_date;
+                return value !== null && value !== undefined && String(value).trim().length > 0;
+            });
+
+            if (!hasTestingLaboratoryAddressValue) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'testing_laboratory_address',
+                        '',
+                        ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for testing_laboratory_address (document-level):`, error);
+                }
+            }
         }
 
         // Run validations for each field
@@ -3116,6 +3160,13 @@ export class ShipmentsService {
                 // Test Results validation (when implemented)
                 test_results: ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
                 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+
+                testing_laboratory: ValidationType.TESTING_LABORATORY_MATCH,
+                'metadata.testing_laboratory': ValidationType.TESTING_LABORATORY_MATCH,
+
+                testing_laboratory_address: ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+                'metadata.testing_laboratory_address': ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+
             };
         }
 

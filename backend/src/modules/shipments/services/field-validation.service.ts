@@ -368,6 +368,15 @@ export class FieldValidationService {
                 result = await this.validateTestResultsRequirementsCount(documentId, options);
                 break;
 
+            case ValidationType.TESTING_LABORATORY_MATCH:
+                result = await this.validateTestingLaboratory(documentId, options);
+                break;
+
+            case ValidationType.TESTING_LABORATORY_ADDRESS_MATCH:
+                result = await this.validateTestingLaboratoryAddress(documentId, options);
+                break;
+
+
             default:
                 this.logger.warn(`Validation type ${validationType} not yet implemented`);
                 result = {
@@ -504,9 +513,10 @@ export class FieldValidationService {
             test_method: string;
             test_description: string | null;
             test_specifications: string | null;
+            testing_organization_id: string | null;
         }> =
             await this.shipmentsRepo.manager.query(
-                `SELECT test_method, test_specifications, test_description
+                `SELECT test_method, test_specifications, test_description, testing_organization_id
                  FROM product_testing_requirements
                  WHERE product_id = $1
                    AND deleted_at IS NULL${testingCategoryFilter}`,
@@ -619,7 +629,6 @@ export class FieldValidationService {
             });
         }
 
-
         return {
             isValid: comparison.isValid,
             confidence: comparison.confidence,
@@ -717,6 +726,496 @@ export class FieldValidationService {
             confidence: 'high',
             issues: [],
             suggestions: [],
+        };
+    }
+
+    async validateTestingLaboratory(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('testing_laboratory', error || 'Shipment not found');
+        }
+
+        this.logger.log(`Validating testing laboratory for document: ${documentId}`);
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: ['No product linked to shipment. Cannot validate testing laboratory.'],
+            };
+        }
+
+        // Fetch testing_laboratory from parsed fields
+        const parsedLabResult = await this.shipmentsRepo.manager.query(
+            `SELECT value_text,accepted_value_text 
+             FROM document_parsed_fields 
+             WHERE document_id = $1 
+               AND field_key LIKE '%testing_laboratory%'
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [documentId],
+        );
+
+        if (!parsedLabResult || parsedLabResult.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: 'No testing laboratory found in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        const actualLabName = String(parsedLabResult[0].accepted_value_text || parsedLabResult[0].value_text || '').trim();
+        if (!actualLabName) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: 'Testing laboratory field is empty in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        // Apply testing category filter (if any)
+        const document = await this.shipmentDocsRepo.findOne({ where: { id: documentId } });
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        // Get all testing requirements with testing_organization_id
+        const requirements: Array<{
+            test_method: string;
+            test_description: string | null;
+            testing_organization_id: string | null;
+        }> = await this.shipmentsRepo.manager.query(
+            `SELECT test_method, test_description, testing_organization_id
+             FROM product_testing_requirements
+             WHERE product_id = $1
+               AND deleted_at IS NULL
+               ${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+
+        if (!requirements || requirements.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: `No ${document?.testingCategory} testing requirements found for this product.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        // Collect all unique organization IDs
+        const orgIds = [...new Set(requirements.map((r) => r.testing_organization_id).filter((id) => id))];
+
+        if (orgIds.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: `No ${document?.testingCategory} testing organizations assigned to product testing requirements.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        // Fetch all organization names
+        const organizations = await this.shipmentsRepo.manager.query(
+            `SELECT id, organization_name 
+             FROM organizations 
+             WHERE id = ANY($1::uuid[]) 
+               AND deleted_at IS NULL`,
+            [orgIds],
+        );
+
+        if (!organizations || organizations.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory',
+                        message: 'Could not find testing organization records for product testing requirements.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify organization records exist for testing requirements.'],
+            };
+        }
+
+        const normalizedActualLab = normalizeString(actualLabName);
+        const issues: ValidationIssue[] = [];
+
+        const orgNameById = new Map<string, string>();
+        for (const org of organizations) {
+            const id = String((org as any).id || '').trim();
+            if (!id) continue;
+            orgNameById.set(id, String((org as any).organization_name || '').trim());
+        }
+
+        const totalRequirements = requirements.length;
+        let matchCount = 0;
+        const mismatchedRequirements: Array<{ test_method: string; expectedOrgName: string }> = [];
+
+        for (const req of requirements) {
+            const orgId = String((req as any).testing_organization_id || '').trim();
+            const expectedOrgName = orgId ? String(orgNameById.get(orgId) || '').trim() : '';
+            const normalizedExpected = normalizeString(expectedOrgName);
+
+            if (normalizedExpected && normalizedExpected === normalizedActualLab) {
+                matchCount++;
+            } else {
+                mismatchedRequirements.push({
+                    test_method: String((req as any).test_method || '').trim(),
+                    expectedOrgName,
+                });
+            }
+        }
+
+        const categoryLabel = String((document as any)?.testingCategory || '').trim() || 'RELEASE';
+        const expectedLabNames = organizations
+            .map((o: any) => String(o.organization_name || '').trim())
+            .filter((n: string) => n)
+            .join(', ');
+
+        if (matchCount === totalRequirements) {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        if (matchCount === 0) {
+            console.log('actualLabName', actualLabName, 'does not match any', expectedLabNames, 'testing requirement organizations.');
+            issues.push({
+                severity: 'error',
+                field: 'testing_laboratory',
+                message: `COA testing laboratory "${actualLabName}" does not match any ${categoryLabel} testing requirement organizations. Expected one of: ${expectedLabNames}`,
+                expected: expectedLabNames,
+                actual: actualLabName,
+                autoFixable: false,
+            });
+
+            this.logger.warn(
+                `Testing laboratory mismatch (none match): COA has "${actualLabName}", expected one of: ${expectedLabNames}`,
+            );
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: ['Verify that the correct testing organization is assigned to product testing requirements.'],
+            };
+        }
+
+        const mismatchedSummary = mismatchedRequirements
+            .slice(0, 5)
+            .map((r) => `${r.test_method || '(no method)'} → ${r.expectedOrgName || '(missing org)'}`)
+            .join('; ');
+        const remainingCount = Math.max(0, mismatchedRequirements.length - 5);
+        const suffix = remainingCount ? ` (+${remainingCount} more)` : '';
+
+        issues.push({
+            severity: 'warning',
+            field: 'testing_laboratory',
+            message: `COA testing laboratory "${actualLabName}" matches ${matchCount}/${totalRequirements} ${categoryLabel} testing requirement organizations. Some testing requirements are linked to a different testing organization.${mismatchedSummary ? ` Examples: ${mismatchedSummary}${suffix}` : ''}`,
+            expected: expectedLabNames,
+            actual: actualLabName,
+            autoFixable: false,
+        });
+
+        this.logger.warn(
+            `Testing laboratory partial mismatch: COA has "${actualLabName}", matched ${matchCount}/${totalRequirements}; expected one of: ${expectedLabNames}`,
+        );
+
+        return {
+            isValid: true,
+            confidence: 'medium',
+            issues,
+            suggestions: ['Verify that the correct testing organization is assigned to all product testing requirements.'],
+        };
+    }
+
+    async validateTestingLaboratoryAddress(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('testing_laboratory_address', error || 'Shipment not found');
+        }
+
+        this.logger.log(`Validating testing laboratory address for document: ${documentId}`);
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: ['No product linked to shipment. Cannot validate testing laboratory address.'],
+            };
+        }
+
+        // Fetch testing_laboratory_address from parsed fields
+        const parsedAddressResult = await this.shipmentsRepo.manager.query(
+            `SELECT value_text, accepted_value_text
+             FROM document_parsed_fields
+             WHERE document_id = $1
+               AND field_key LIKE '%testing_laboratory_address%'
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [documentId],
+        );
+
+        if (!parsedAddressResult || parsedAddressResult.length === 0) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'No testing laboratory address found in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Ensure COA extraction includes testing laboratory address.'],
+            };
+        }
+
+        const actualAddress = String(
+            parsedAddressResult[0].accepted_value_text || parsedAddressResult[0].value_text || '',
+        ).trim();
+
+        if (!actualAddress) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'Testing laboratory address field is empty in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Review the extracted testing laboratory address value.'],
+            };
+        }
+
+        // Apply testing category filter (if any)
+        const document = await this.shipmentDocsRepo.findOne({ where: { id: documentId } });
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        const requirements: Array<{ testing_organization_id: string | null }> = await this.shipmentsRepo.manager.query(
+            `SELECT testing_organization_id
+             FROM product_testing_requirements
+             WHERE product_id = $1
+               AND deleted_at IS NULL
+               ${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+
+        if (!requirements || requirements.length === 0) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: `No ${document?.testingCategory} testing requirements found for this product.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Configure product testing requirements to enable address validation.'],
+            };
+        }
+
+        const orgIds = [...new Set(requirements.map((r) => r.testing_organization_id).filter((id) => id))];
+        if (orgIds.length === 0) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: `No ${document?.testingCategory} testing organizations assigned to product testing requirements.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Assign testing organizations to product testing requirements to enable address validation.'],
+            };
+        }
+
+        const organizations = await this.shipmentsRepo.manager.query(
+            `SELECT id, organization_name, address
+             FROM organizations
+             WHERE id = ANY($1::uuid[])
+               AND deleted_at IS NULL`,
+            [orgIds],
+        );
+
+        if (!organizations || organizations.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'Could not find testing organization records for product testing requirements.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify organization records exist for testing requirements.'],
+            };
+        }
+
+        const expectedAddresses = organizations
+            .map((o: any) => ({
+                name: String(o.organization_name || '').trim(),
+                address: String(o.address || '').trim(),
+            }))
+            .filter((o: any) => o.address);
+
+        if (expectedAddresses.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'No testing organization addresses configured for comparison.',
+                        actual: actualAddress,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Populate organization addresses in MPD.'],
+            };
+        }
+
+        const normalizedActual = normalizeString(actualAddress);
+
+        let best: { similarity: number; name: string; address: string } | null = null;
+        for (const candidate of expectedAddresses) {
+            const normalizedExpected = normalizeString(candidate.address);
+            const similarity = calculateSimilarity(normalizedActual, normalizedExpected);
+            if (!best || similarity > best.similarity) {
+                best = { similarity, name: candidate.name, address: candidate.address };
+            }
+        }
+
+        const bestSimilarity = best?.similarity ?? 0;
+        const bestSimilarityPct = (bestSimilarity * 100).toFixed(1);
+
+        if (bestSimilarity >= 0.8) {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        if (bestSimilarity >= 0.65) {
+            return {
+                isValid: true,
+                confidence: 'medium',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: `COA testing laboratory address is similar to expected address (best match: ${best?.name || 'Unknown'} at ${bestSimilarityPct}%).`,
+                        expected: best?.address || expectedAddresses.map((x) => x.address).join('; '),
+                        actual: actualAddress,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Review testing laboratory address formatting differences.'],
+            };
+        }
+
+        return {
+            isValid: true,
+            confidence: 'low',
+            issues: [
+                {
+                    severity: 'warning',
+                    field: 'testing_laboratory_address',
+                    message: `COA testing laboratory address does not closely match any expected testing organization address (best match: ${best?.name || 'Unknown'} at ${bestSimilarityPct}%).`,
+                    expected: best?.address || expectedAddresses.map((x) => x.address).join('; '),
+                    actual: actualAddress,
+                    autoFixable: false,
+                },
+            ],
+            suggestions: ['Verify the testing laboratory address in COA and organization address in MPD.'],
         };
     }
 
