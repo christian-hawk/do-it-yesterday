@@ -9,6 +9,12 @@ export class UserResponseDto {
     email: string;
 
     @Expose()
+    firstName: string | null;
+
+    @Expose()
+    lastName: string | null;
+
+    @Expose()
     role: UserRole;
 
     @Expose()

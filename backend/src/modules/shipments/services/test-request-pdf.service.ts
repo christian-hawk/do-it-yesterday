@@ -7,7 +7,7 @@ import { ProductTestingRequirementsEntity } from '@qc/modules/products/entities/
 import { ProductSampleRequirementsEntity } from '@qc/modules/products/entities/product-sample-requirements.entity';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleService } from '@qc/modules/products/services/product-organization-role.service';
-import { OrganizationType } from '@qc/shared/enums';
+import { TESTER_ORGANIZATION_TYPES } from '@qc/shared/enums';
 
 @Injectable()
 export class TestRequestPdfService {
@@ -33,6 +33,7 @@ export class TestRequestPdfService {
         batchNumber: string,
         testingOrganizationId: string,
         testingType: string,
+        signatureData?: any | null,
     ): Promise<string> {
         // Fetch product details
         const product = await this.productRepository.findOne({
@@ -46,10 +47,12 @@ export class TestRequestPdfService {
         const perUnitSize = product?.size ? `${product.size} ${product?.sizeUnit || ''}` : '';
 
         // Fetch all TESTER organizations for this product
-        const testerRoles = await this.productOrganizationRoleService.findByProductIdAndRoleType(
-            productId,
-            OrganizationType.TESTER,
+        const testerRolesArrays = await Promise.all(
+            TESTER_ORGANIZATION_TYPES.map((testerType) =>
+                this.productOrganizationRoleService.findByProductIdAndRoleType(productId, testerType)
+            )
         );
+        const testerRoles = testerRolesArrays.flat();
 
         // Fetch organization details for each tester
         const testingOrganizations = await Promise.all(
@@ -87,6 +90,7 @@ export class TestRequestPdfService {
             perUnitSize,
             testingOrganizationId,
             testingType,
+            signatureData,
         );
     }
 
@@ -123,9 +127,12 @@ export class TestRequestPdfService {
         perUnitSize: string,
         testingOrganizationId: string,
         testingType: string,
+        signatureData?: any | null,
     ): string {
         // Build testing laboratories HTML
         const testingLabsHtml = this.buildTestingLaboratoriesTable(testingOrganizations, testingOrganizationId);
+
+        const signatureHtml = this.buildSignatureHtml(signatureData);
 
         return `
             <!DOCTYPE html>
@@ -289,6 +296,7 @@ export class TestRequestPdfService {
                         border-bottom: 1px solid black;
                         height: 30px;
                         margin-bottom: 5px;
+                        position: relative;
                     }
                     .signature-label {
                         font-size: 11px;
@@ -393,11 +401,11 @@ export class TestRequestPdfService {
                     <div class="samples-box"></div>
                     <div class="signature-section">
                         <div class="signature-line">
-                            <div class="signature-line-text"></div>
+                            <div class="signature-line-text">${signatureHtml.signature}</div>
                             <div class="signature-label">Signature</div>
                         </div>
                         <div class="signature-line">
-                            <div class="signature-line-text"></div>
+                            <div class="signature-line-text">${signatureHtml.date}</div>
                             <div class="signature-label">Date</div>
                         </div>
                     </div>
@@ -405,6 +413,30 @@ export class TestRequestPdfService {
             </body>
             </html>
         `;
+    }
+
+    private buildSignatureHtml(signatureData?: any | null): { signature: string; date: string } {
+        if (!signatureData) {
+            return { signature: '', date: '' };
+        }
+
+        const signatureUrl = signatureData?.signatureUrl;
+        const signingTime = signatureData?.signingTime ? new Date(signatureData.signingTime) : null;
+
+        return {
+            signature: signatureUrl
+                ? `<img src="${signatureUrl}" style="position:absolute; left:0; top:-10px; height:40px; object-fit:contain;" />`
+                : '',
+            date: signingTime ? `<div style="position:absolute; left:0; top:6px; font-size:12px;">${this.formatDate(signingTime)}</div>` : '',
+        };
+    }
+
+    private formatDate(date: Date): string {
+        try {
+            return date.toISOString().split('T')[0];
+        } catch {
+            return '';
+        }
     }
 
     /**
@@ -420,8 +452,8 @@ export class TestRequestPdfService {
             const isRequired1 = req1.isRequired ? 'Y' : '';
             const isRequired2 = req2 ? (req2.isRequired ? 'Y' : '') : '';
 
-            const testType1 = req1.testType || '';
-            const testType2 = req2 ? (req2.testType || '') : '';
+            const testType1 = req1.testMethod || '';
+            const testType2 = req2 ? (req2.testMethod || '') : '';
 
             rows.push(`
                 <tr>

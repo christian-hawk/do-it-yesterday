@@ -1,15 +1,15 @@
 import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class LoginRequestDto {
-    @IsNotEmpty()
-    @IsEmail()
+    @IsNotEmpty({ message: 'Invalid credentials' })
+    @IsEmail({}, { message: 'Invalid credentials' })
     email: string;
 
-    @IsNotEmpty()
-    @IsString()
+    @IsNotEmpty({ message: 'Invalid credentials' })
+    @IsString({ message: 'Invalid credentials' })
     password: string;
 
     @IsOptional()
-    @IsBoolean()
+    @IsBoolean({ message: 'Invalid request' })
     rememberMe?: boolean;
 }

@@ -10,6 +10,7 @@ import {
     DeleteDateColumn,
 } from 'typeorm';
 import { ProductEntity } from './product.entity';
+import { ShipmentEntity } from '@qc/modules/shipments/entities';
 
 @Entity('product_deviations')
 export class DeviationsEntity {
@@ -57,6 +58,34 @@ export class DeviationsEntity {
     @ApiProperty({ example: 'Stability data supports excursion range', description: 'How the deviation was resolved' })
     @Column({ type: 'text', nullable: true, name: 'resolution' })
     resolution: string;
+
+    @ApiProperty({ example: 'Fabricator', description: 'Source of the deviation: Fabricator, TestLab, or Internal' })
+    @Column({ type: 'varchar', length: 20, default: 'Internal', name: 'source' })
+    source: string;
+
+    @ApiProperty({ description: 'Shipment ID if linked to a disposition' })
+    @Column({ type: 'uuid', nullable: true, name: 'shipment_id' })
+    shipmentId: string | null;
+
+    @ManyToOne(() => ShipmentEntity, { nullable: true })
+    @JoinColumn({ name: 'shipment_id' })
+    shipment: ShipmentEntity;
+
+    @ApiProperty({ example: 'LOT-2024-0312', description: 'Lot number associated with the deviation' })
+    @Column({ type: 'varchar', length: 100, nullable: true, name: 'lot_number' })
+    lotNumber: string | null;
+
+    @ApiProperty({ description: 'Corrective action taken' })
+    @Column({ type: 'text', nullable: true, name: 'corrective_action' })
+    correctiveAction: string | null;
+
+    @ApiProperty({ description: 'Preventive action planned or taken' })
+    @Column({ type: 'text', nullable: true, name: 'preventive_action' })
+    preventiveAction: string | null;
+
+    @ApiProperty({ description: 'ID of the source document that created this deviation' })
+    @Column({ type: 'uuid', nullable: true, name: 'source_document_id' })
+    sourceDocumentId: string | null;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })

@@ -12,9 +12,9 @@ import {
     QualityReviewEntity,
     ExpiryVerificationEntity,
     FinalDispositionEntity,
-    DeviationEntity,
     ShipmentAssigneeEntity,
     ShipmentChecklistItemEntity,
+    DeviationDetectionEntity,
 } from './entities';
 import { PdfTemplateEntity } from './entities/pdf-template.entity';
 import { DocumentFieldValidationEntity } from './entities/document-field-validation.entity';
@@ -29,6 +29,9 @@ import { PdfTemplateService } from './services/pdf-template.service';
 import { TemplateLoaderService } from './services/template-loader.service';
 import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
 import { PackagingInspectionPdfService } from './services/packaging-inspection-pdf.service';
+import { DocumentComparisonService } from './services/document-comparison.service';
+import { DeviationDetectionService } from './services/deviation-detection.service';
+import { DispositionDeadlineReminderService } from './services/disposition-deadline-reminder.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
@@ -36,6 +39,7 @@ import { AuditModule } from '@qc/modules/audit/audit.module';
 import { ProductsModule } from '@qc/modules/products/products.module';
 import { OrganizationsModule } from '@qc/modules/organizations';
 import { UsersModule } from '@qc/modules/users/users.module';
+import { NotificationsModule } from '@qc/modules/notifications';
 import {
     ProductEntity,
     ProductTestingRequirementsEntity,
@@ -58,7 +62,6 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
             QualityReviewEntity,
             ExpiryVerificationEntity,
             FinalDispositionEntity,
-            DeviationEntity,
             ShipmentAssigneeEntity,
             ShipmentChecklistItemEntity,
             ProductEntity,
@@ -69,12 +72,14 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
             ContactEntity,
             EntityContactEntity,
             ClientInformationRecordEntity,
+            DeviationDetectionEntity,
         ]),
         HttpModule,
         AuditModule,
         ProductsModule,
         OrganizationsModule,
         UsersModule,
+        NotificationsModule,
     ],
     controllers: [ShipmentsController],
     providers: [
@@ -93,6 +98,9 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         TemplateLoaderService,
         DynamicTestRequestPdfService,
         PackagingInspectionPdfService,
+        DocumentComparisonService,
+        DeviationDetectionService,
+        DispositionDeadlineReminderService,
         // Validators
         ManufacturerValidator,
         ProductValidator,
@@ -101,4 +109,4 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
     ],
     exports: [ShipmentsService, FieldValidationService, MLPipelineService, SchemaConverterService],
 })
-export class ShipmentsModule {}
+export class ShipmentsModule { }

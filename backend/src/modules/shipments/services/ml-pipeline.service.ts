@@ -92,10 +92,72 @@ export class MLPipelineService {
     }
 
     /**
+     * Send document to ML pipeline with a custom schema (e.g., schema enriched with dynamic context)
+     * Use this when you need to inject runtime data into the schema before sending to ML
+     */
+    async processDocumentWithCustomSchema(
+        request: MLProcessingRequest,
+        customSchema: object,
+    ): Promise<MLProcessingResponse> {
+        try {
+            // For now, return mock response if ML endpoint is not configured
+            if (this.mlEndpoint.includes('localhost:5000')) {
+                this.logger.warn('ML endpoint not configured, returning mock response');
+                return this.getMockResponse(request);
+            }
+
+            const payload = {
+                file_url: request.storageUri,
+                extraction_schema: customSchema, // Use provided custom schema
+                callback_url: request.callbackUrl,
+            };
+
+            this.logger.log(`Sending request to ML endpoint with custom schema: ${this.mlEndpoint}`);
+            this.logger.log(`Payload summary: file_url="${payload.file_url}", callback_url="${payload.callback_url}"`);
+            this.logger.log(
+                `Schema structure: ${JSON.stringify(payload.extraction_schema, null, 2).substring(0, 500)}...`,
+            );
+
+            const response = await firstValueFrom(
+                this.httpService.post<MLProcessingResponse>(this.mlEndpoint, payload),
+            );
+
+            this.logger.log(`Document sent to ML pipeline: ${request.documentId}, Job ID: ${response.data.jobId}`);
+            return response.data;
+        } catch (error) {
+            this.logger.error(`Failed to send document to ML pipeline: ${error.message}`, error.stack);
+
+            if (error.response) {
+                this.logger.error(`Response status: ${error.response.status}`);
+                this.logger.error(`Response data: ${JSON.stringify(error.response.data)}`);
+            }
+
+            this.logger.warn('Falling back to mock response due to ML pipeline error');
+            return this.getMockResponse(request);
+        }
+    }
+
+    /**
+     * Load base schema for a document type and allow caller to enrich it
+     * Useful for adding dynamic context data to schemas
+     */
+    async loadAndEnrichSchema(documentType: string, enrichmentData: object): Promise<object> {
+        const baseSchema = await this.schemaConverter.loadSchema(documentType);
+        return {
+            ...baseSchema,
+            ...enrichmentData,
+        };
+    }
+
+    /**
      * Get callback URL for ML pipeline to call when processing is done
      */
-    getCallbackUrl(shipmentId: string, documentId: string): string {
-        return `${this.backendUrl}/api/v1/shipments/${shipmentId}/documents/${documentId}/ml-callback`;
+    getCallbackUrl(shipmentId: string, documentId: string, oldDocumentId?: string): string {
+        const base = `${this.backendUrl}/api/v1/shipments/${shipmentId}/documents/${documentId}/ml-callback`;
+        if (!oldDocumentId) {
+            return base;
+        }
+        return `${base}?oldDocumentId=${encodeURIComponent(oldDocumentId)}`;
     }
 
     /**

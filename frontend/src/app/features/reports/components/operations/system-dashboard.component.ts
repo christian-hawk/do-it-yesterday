@@ -1,13 +1,12 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
-import { ProgressBarModule } from 'primeng/progressbar';
-import { ChartModule } from 'primeng/chart';
 import { HeaderComponent } from '@/app/shared/components';
 import { ProductService, OrganizationService, ReportsService, AuditLogService } from '@/app/core/services';
 import { SystemMetricsService } from '@/app/core/services/system-metrics.service';
@@ -31,8 +30,6 @@ interface SystemMetric {
         ButtonModule,
         ToastModule,
         TagModule,
-        ProgressBarModule,
-        ChartModule,
         HeaderComponent,
     ],
     providers: [MessageService],
@@ -96,43 +93,6 @@ interface SystemMetric {
                 }
             </div>
 
-            <!-- Charts Section -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-                <div class="bg-white border border-neutral-150 rounded-xl p-6 shadow-sm">
-                    <h3 class="text-lg font-semibold text-gray-800 mb-4">System Activity Trend</h3>
-                    <div style="height: 280px">
-                        @if (activityChart()) {
-                            <p-chart type="line" [data]="activityChart()" [options]="lineChartOptions" />
-                        } @else {
-                            <div class="flex items-center justify-center h-full text-gray-400">
-                                <div class="text-center">
-                                    <i class="pi pi-chart-line text-4xl mb-3 block"></i>
-                                    <p class="text-sm">Activity data not available</p>
-                                    <p class="text-xs mt-1">Backend implementation required</p>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="bg-white border border-neutral-150 rounded-xl p-6 shadow-sm">
-                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Resource Distribution</h3>
-                    <div style="height: 280px">
-                        @if (resourceChart()) {
-                            <p-chart type="doughnut" [data]="resourceChart()" [options]="pieChartOptions" />
-                        } @else {
-                            <div class="flex items-center justify-center h-full text-gray-400">
-                                <div class="text-center">
-                                    <i class="pi pi-chart-pie text-4xl mb-3 block"></i>
-                                    <p class="text-sm">Resource data not available</p>
-                                    <p class="text-xs mt-1">Backend implementation required</p>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
-
             <!-- Activity Overview -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                 <!-- Recent Activity -->
@@ -166,44 +126,62 @@ interface SystemMetric {
                     </div>
                 </div>
 
-                <!-- System Health -->
+<!-- API Endpoints Health -->
                 <div class="bg-white border border-neutral-150 rounded-xl shadow-sm">
                     <div class="p-5 border-b border-neutral-100">
-                        <h3 class="text-lg font-semibold text-gray-800">System Health</h3>
+                        <h3 class="text-lg font-semibold text-gray-800">API Endpoints Health</h3>
                     </div>
                     <div class="p-5">
-                        <div class="space-y-5">
+                        <div class="grid grid-cols-1 gap-3">
                             @for (health of systemHealth(); track health.name) {
-                                <div>
-                                    <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                                    <div class="flex items-center gap-3">
+                                        <div
+                                            class="w-6 h-6 rounded-full flex items-center justify-center"
+                                            [ngClass]="{
+                                                'bg-emerald-100': health.status === 'healthy',
+                                                'bg-amber-100': health.status === 'warning',
+                                                'bg-red-100': health.status === 'critical'
+                                            }"
+                                        >
+                                            @if (health.status === 'healthy') {
+                                                <i class="pi pi-check text-sm text-emerald-600"></i>
+                                            } @else if (health.status === 'warning') {
+                                                <i class="pi pi-exclamation-triangle text-sm text-amber-600"></i>
+                                            } @else {
+                                                <i class="pi pi-times text-sm text-red-600"></i>
+                                            }
+                                        </div>
                                         <span class="text-sm font-medium text-gray-700">{{ health.name }}</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
                                         <span
-                                            class="text-sm font-semibold"
+                                            class="text-xs font-mono px-2 py-1 rounded"
+                                            [ngClass]="{
+                                                'bg-emerald-50 text-emerald-700': health.status === 'healthy',
+                                                'bg-amber-50 text-amber-700': health.status === 'warning',
+                                                'bg-red-50 text-red-700': health.status === 'critical'
+                                            }"
+                                        >
+                                            {{ health.responseTime }}ms
+                                        </span>
+                                        <span
+                                            class="text-xs font-medium capitalize"
                                             [ngClass]="{
                                                 'text-emerald-600': health.status === 'healthy',
                                                 'text-amber-600': health.status === 'warning',
                                                 'text-red-600': health.status === 'critical'
                                             }"
                                         >
-                                            {{ health.value }}%
+                                            {{ health.status }}
                                         </span>
                                     </div>
-                                    <p-progressBar
-                                        [value]="health.value"
-                                        [showValue]="false"
-                                        styleClass="h-2"
-                                        [ngClass]="{
-                                            'health-healthy': health.status === 'healthy',
-                                            'health-warning': health.status === 'warning',
-                                            'health-critical': health.status === 'critical'
-                                        }"
-                                    />
                                 </div>
                             }
                             @if (systemHealth().length === 0) {
                                 <div class="text-center py-8 text-gray-400">
-                                    <i class="pi pi-heart text-3xl mb-2 block"></i>
-                                    <p class="text-sm">Health monitoring not available</p>
+                                    <i class="pi pi-server text-3xl mb-2 block"></i>
+                                    <p class="text-sm">API health monitoring not available</p>
                                     <p class="text-xs mt-1">Backend implementation required</p>
                                 </div>
                             }
@@ -254,17 +232,6 @@ interface SystemMetric {
 
         <p-toast position="bottom-right" />
     `,
-    styles: [`
-        :host ::ng-deep .health-healthy .p-progressbar-value {
-            background: #10b981;
-        }
-        :host ::ng-deep .health-warning .p-progressbar-value {
-            background: #f59e0b;
-        }
-        :host ::ng-deep .health-critical .p-progressbar-value {
-            background: #ef4444;
-        }
-    `],
 })
 export class SystemDashboardComponent implements OnInit {
     private productService = inject(ProductService);
@@ -286,16 +253,7 @@ export class SystemDashboardComponent implements OnInit {
     recentActivity = signal<{ id: string; type: string; description: string; user: string; timestamp: string }[]>([]);
 
     // System health monitoring
-    systemHealth = signal<{ name: string; value: number; status: 'healthy' | 'warning' | 'critical' }[]>([]);
-
-    // Chart data
-    activityChart = signal<any>(null);
-
-    // Resource distribution
-    resourceChart = signal<any>(null);
-
-    lineChartOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' as const } }, scales: { y: { beginAtZero: true, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } } };
-    pieChartOptions = { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right' as const, labels: { usePointStyle: true, padding: 12 } } } };
+    systemHealth = signal<{ name: string; status: 'healthy' | 'warning' | 'critical'; responseTime: number }[]>([]);
 
     ngOnInit(): void {
         this.loadData();
@@ -308,11 +266,64 @@ export class SystemDashboardComponent implements OnInit {
             shipments: this.reportsService.getShipmentStatusDashboard(),
             products: this.productService.getAllProducts(),
             organizations: this.organizationService.getAllOrganizations(),
-            systemHealth: this.systemMetricsService.getSystemHealth(),
-            systemActivity: this.systemMetricsService.getSystemActivity(),
-            resourceDistribution: this.systemMetricsService.getResourceDistribution(),
+            systemHealth: this.systemMetricsService.getSystemHealth().pipe(
+                catchError((error) => {
+                    console.error('Failed to load system health:', error);
+                    return of(null);
+                })
+            ),
         }).subscribe({
-            next: ({ shipments, products, organizations, systemHealth, systemActivity, resourceDistribution }) => {
+            next: ({ shipments, products, organizations, systemHealth }) => {
+                // Extract data from wrapper if present
+                const healthData = (systemHealth as any)?.data || systemHealth;
+
+                // Set API health data from backend if available
+                if (healthData && healthData.database) {
+                    const mapStatus = (status: 'healthy' | 'degraded' | 'critical'): 'healthy' | 'warning' | 'critical' => {
+                        return status === 'degraded' ? 'warning' : status;
+                    };
+
+                    this.systemHealth.set([
+                        {
+                            name: 'Database',
+                            status: mapStatus(healthData.database.status),
+                            responseTime: healthData.database.responseTimeMs,
+                        },
+                        {
+                            name: 'Shipments API',
+                            status: mapStatus(healthData.shipmentsApi.status),
+                            responseTime: healthData.shipmentsApi.responseTimeMs,
+                        },
+                        {
+                            name: 'Products API',
+                            status: mapStatus(healthData.productsApi.status),
+                            responseTime: healthData.productsApi.responseTimeMs,
+                        },
+                        {
+                            name: 'Organizations API',
+                            status: mapStatus(healthData.organizationsApi.status),
+                            responseTime: healthData.organizationsApi.responseTimeMs,
+                        },
+                        {
+                            name: 'Reports API',
+                            status: mapStatus(healthData.reportsApi.status),
+                            responseTime: healthData.reportsApi.responseTimeMs,
+                        },
+                        {
+                            name: 'Audit Logs API',
+                            status: mapStatus(healthData.auditLogsApi.status),
+                            responseTime: healthData.auditLogsApi.responseTimeMs,
+                        },
+                        {
+                            name: 'Documents API',
+                            status: mapStatus(healthData.documentsApi.status),
+                            responseTime: healthData.documentsApi.responseTimeMs,
+                        },
+                    ]);
+                } else {
+                    console.error('System health data is undefined or malformed:', systemHealth);
+                }
+
                 // Load audit logs separately since it returns a Promise
                 this.auditLogService.getAllAuditLogs(100, 0).then((auditLogs) => {
                     const oneDayAgo = new Date();
@@ -322,37 +333,37 @@ export class SystemDashboardComponent implements OnInit {
                     ).length;
 
                     this.keyMetrics.set([
-                        { 
-                            label: 'Total Shipments', 
-                            value: shipments.length, 
-                            change: 12, 
+                        {
+                            label: 'Total Shipments',
+                            value: shipments.length,
+                            change: 12,
                             changeLabel: 'this month',
-                            icon: 'pi pi-truck', 
-                            iconBg: 'bg-blue-500', 
-                            link: '/reports/shipments/status-dashboard' 
+                            icon: 'pi pi-truck',
+                            iconBg: 'bg-blue-500',
+                            link: '/reports/shipments/status-dashboard'
                         },
-                        { 
-                            label: 'Active Products', 
-                            value: products.length, 
-                            change: 3, 
+                        {
+                            label: 'Active Products',
+                            value: products.length,
+                            change: 3,
                             changeLabel: 'this month',
-                            icon: 'pi pi-box', 
-                            iconBg: 'bg-emerald-500', 
-                            link: '/reports/products/master-database' 
+                            icon: 'pi pi-box',
+                            iconBg: 'bg-emerald-500',
+                            link: '/reports/products/master-database'
                         },
-                        { 
-                            label: 'Organizations', 
-                            value: organizations.length, 
-                            icon: 'pi pi-building', 
-                            iconBg: 'bg-indigo-500', 
-                            link: '/reports/organizations/directory' 
+                        {
+                            label: 'Organizations',
+                            value: organizations.length,
+                            icon: 'pi pi-building',
+                            iconBg: 'bg-indigo-500',
+                            link: '/reports/organizations/directory'
                         },
-                        { 
-                            label: 'Audit Events (24h)', 
-                            value: recentAuditCount, 
-                            icon: 'pi pi-history', 
-                            iconBg: 'bg-purple-500', 
-                            link: '/reports/audit/system-logs' 
+                        {
+                            label: 'Audit Events (24h)',
+                            value: recentAuditCount,
+                            icon: 'pi pi-history',
+                            iconBg: 'bg-purple-500',
+                            link: '/reports/audit/system-logs'
                         },
                     ]);
 
@@ -367,65 +378,20 @@ export class SystemDashboardComponent implements OnInit {
                         }))
                     );
 
-                    // Set system health data
-                    const healthStatus = (status: string) => status === 'healthy' ? 'healthy' : status === 'degraded' ? 'warning' : 'critical';
-                    this.systemHealth.set([
-                        {
-                            name: 'Database Connection',
-                            value: systemHealth.database.percentage,
-                            status: healthStatus(systemHealth.database.status),
-                        },
-                        {
-                            name: 'API Response Time',
-                            value: systemHealth.api.percentage,
-                            status: healthStatus(systemHealth.api.status),
-                        },
-                        {
-                            name: 'Document Processing',
-                            value: systemHealth.documentProcessing.percentage,
-                            status: healthStatus(systemHealth.documentProcessing.status),
-                        },
-                        {
-                            name: 'Storage Capacity',
-                            value: systemHealth.storage.percentage,
-                            status: systemHealth.storage.percentage >= 90 ? 'critical' : systemHealth.storage.percentage >= 75 ? 'warning' : 'healthy',
-                        },
-                    ]);
-
-                    // Set activity chart data
-                    this.activityChart.set({
-                        labels: systemActivity.labels,
-                        datasets: systemActivity.datasets.map((ds, idx) => ({
-                            label: ds.label,
-                            data: ds.data,
-                            borderColor: idx === 0 ? '#3b82f6' : '#8b5cf6',
-                            backgroundColor: idx === 0 ? 'rgba(59, 130, 246, 0.1)' : 'rgba(139, 92, 246, 0.1)',
-                            tension: 0.3,
-                            fill: true,
-                        })),
-                    });
-
-                    // Set resource chart data
-                    this.resourceChart.set({
-                        labels: resourceDistribution.labels,
-                        datasets: [{
-                            data: resourceDistribution.datasets[0].data,
-                            backgroundColor: ['#10b981', '#6366f1', '#3b82f6'],
-                            borderWidth: 0,
-                        }],
-                    });
-
                     this.loading.set(false);
-                }).catch(() => {
+                }).catch((error) => {
+                    console.error('Error loading audit logs:', error);
+                    // Still set loading to false and show what we have
                     this.loading.set(false);
                 });
             },
             error: (error) => {
                 console.error('Error loading system dashboard:', error);
+                console.error('Error details:', JSON.stringify(error, null, 2));
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to load system metrics',
+                    detail: `Failed to load system metrics: ${error?.error?.message || error?.message || 'Unknown error'}`,
                 });
                 this.loading.set(false);
             },

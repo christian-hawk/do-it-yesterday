@@ -27,6 +27,7 @@ interface ActionWithStoragePayload extends Action {
     challenge?: ChallengeDto;
     otpAuthUri?: string | null;
     secretKey?: string | null;
+    rememberMe?: boolean;
 }
 
 @Injectable()
@@ -79,6 +80,7 @@ export class AuthEffects {
                             refreshToken,
                             authChallengeToken,
                             challenge,
+                            rememberMe: action.credentials.rememberMe,
                         }),
                     ),
                     catchError((error: HttpErrorResponse) =>
@@ -428,7 +430,10 @@ export class AuthEffects {
                 ofType(AuthActions.refreshTokenSuccess),
                 tap(({ accessToken, refreshToken }) => {
                     if (accessToken && refreshToken) {
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
+                        // Preserve rememberMe setting from original login
+                        const rememberMe = localStorage.getItem('rememberMe') === 'true' ||
+                                         sessionStorage.getItem('rememberMe') === 'true';
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken, rememberMe);
                     }
                 }),
             ),
@@ -511,10 +516,13 @@ export class AuthEffects {
                     AuthActions.verifyMfaCodeSuccess,
                     AuthActions.verifyDeviceSuccess,
                 ),
-                tap(({ accessToken, refreshToken, authChallengeToken, challenge }) => {
+                tap(({ accessToken, refreshToken, authChallengeToken, challenge, rememberMe }) => {
                     if (accessToken && refreshToken) {
                         this.#challengeStorage.clearChallenge();
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
+                        // Check if rememberMe was set during login (for subsequent auth steps)
+                        const savedRememberMe = localStorage.getItem('rememberMe') === 'true' ||
+                                               sessionStorage.getItem('rememberMe') === 'true';
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken, rememberMe ?? savedRememberMe);
                     } else if (authChallengeToken && challenge) {
                         this.#challengeStorage.saveChallenge({
                             authChallengeToken,
@@ -604,5 +612,36 @@ export class AuthEffects {
                 }),
             ),
         { dispatch: false },
+    );
+
+    resendOtp$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.resendOtp),
+            exhaustMap(() =>
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.resendOtp.bind(this.#authChallengeService), {})
+                    .pipe(
+                        map((result) =>
+                            AuthActions.resendOtpSuccess({
+                                authChallengeToken: result.authChallengeToken!,
+                                challenge: result.challenge,
+                            }),
+                        ),
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.resendOtpFailure,
+                                'Resend OTP Failed',
+                                'Could not resend verification code. Please wait before trying again.',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
+                    ),
+            ),
+        ),
     );
 }

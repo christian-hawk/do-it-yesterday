@@ -17,6 +17,14 @@ import {
     DocumentValidator,
     SpecificationValidator,
 } from '../validators';
+import { calculateSimilarity, normalizeString } from '../utils/fuzzy-matching.util';
+
+type NumericInterval = {
+    min: number | null;
+    minInclusive: boolean;
+    max: number | null;
+    maxInclusive: boolean;
+};
 
 /**
  * Service for validating parsed document fields against Master Product Database
@@ -37,7 +45,7 @@ export class FieldValidationService {
         private readonly productValidator: ProductValidator,
         private readonly documentValidator: DocumentValidator,
         private readonly specificationValidator: SpecificationValidator,
-    ) {}
+    ) { }
 
     /**
      * Get shipment and document for validation
@@ -61,6 +69,126 @@ export class FieldValidationService {
         }
 
         return { document, shipment, error: null };
+    }
+
+    async validateManufacturingDateMatch(
+        documentId: string,
+        manufacturingDate: Date | string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('manufacturing_date', error || 'Shipment not found');
+        }
+
+        const manufacturingDateStr = String(manufacturingDate);
+        const multipleValueWarning = this.createMultipleValueWarning('manufacturing_date', manufacturingDateStr);
+
+        try {
+            const bcFields = await this.shipmentsRepo.manager.query(
+                `SELECT dpf.field_key, dpf.value_date, dpf.value_text
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = $1
+                   AND sd.type IN ('BatchCertificate')
+                   AND dpf.field_key IN ('product_information.manufacturing_date')
+                   AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
+                [shipment.id],
+            );
+
+            if (!bcFields || bcFields.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'manufacturing_date',
+                            message: 'No manufacturing date found in BatchCertificate to compare against',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Ensure BatchCertificate contains manufacturing date information'],
+                };
+            }
+
+            const providedDate = new Date(manufacturingDate);
+            if (Number.isNaN(providedDate.getTime())) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'manufacturing_date',
+                            message: 'Invalid manufacturing date format',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Provide a valid date format'],
+                };
+            }
+
+            const issues: ValidationIssue[] = [];
+            let hasMatch = false;
+
+            for (const field of bcFields) {
+                const parsedDate = field.value_date || field.value_text;
+                if (!parsedDate) continue;
+
+                const referenceDate = new Date(parsedDate);
+                if (Number.isNaN(referenceDate.getTime())) {
+                    this.logger.warn(`Invalid manufacturing date format in BatchCertificate: ${parsedDate}`);
+                    continue;
+                }
+
+                const providedDateOnly = new Date(providedDate.toISOString().split('T')[0]);
+                const referenceDateOnly = new Date(referenceDate.toISOString().split('T')[0]);
+
+                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) {
+                    hasMatch = true;
+                    break;
+                }
+
+                const diffTime = Math.abs(providedDateOnly.getTime() - referenceDateOnly.getTime());
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                issues.push({
+                    severity: diffDays <= 7 ? 'warning' : 'error',
+                    field: 'manufacturing_date',
+                    message: `Manufacturing date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but BatchCertificate shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    expected: referenceDate.toISOString().split('T')[0],
+                    actual: providedDate.toISOString().split('T')[0],
+                    autoFixable: false,
+                });
+            }
+
+            if (multipleValueWarning) {
+                issues.push(multipleValueWarning);
+            }
+
+            if (hasMatch) {
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: multipleValueWarning ? [multipleValueWarning] : [],
+                    suggestions: [],
+                };
+            }
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: ['Verify the manufacturing date matches the information in BatchCertificate'],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating manufacturing date: ${err.message}`, err.stack);
+            return this.createErrorResult('manufacturing_date', `Validation error: ${err.message}`);
+        }
     }
 
     /**
@@ -92,6 +220,10 @@ export class FieldValidationService {
 
             case ValidationType.EXPIRY_DATE_CALCULATION:
                 result = await this.validateExpiryCalculation(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.MANUFACTURING_DATE_MATCH:
+                result = await this.validateManufacturingDateMatch(documentId, fieldValue, options);
                 break;
 
             case ValidationType.DIN_NPN_MATCH:
@@ -223,6 +355,28 @@ export class FieldValidationService {
                 result = await this.validatePipLabelCode(documentId, fieldValue, options);
                 break;
 
+            case ValidationType.TEST_RESULTS_SPECIFICATION_MATCH:
+                result = await this.validateTestResultsSpecificationMatch(
+                    documentId,
+                    fieldKey,
+                    String(fieldValue),
+                    options,
+                );
+                break;
+
+            case ValidationType.TEST_RESULTS_REQUIREMENTS_COUNT:
+                result = await this.validateTestResultsRequirementsCount(documentId, options);
+                break;
+
+            case ValidationType.TESTING_LABORATORY_MATCH:
+                result = await this.validateTestingLaboratory(documentId, options);
+                break;
+
+            case ValidationType.TESTING_LABORATORY_ADDRESS_MATCH:
+                result = await this.validateTestingLaboratoryAddress(documentId, options);
+                break;
+
+
             default:
                 this.logger.warn(`Validation type ${validationType} not yet implemented`);
                 result = {
@@ -237,6 +391,1439 @@ export class FieldValidationService {
         await this.storeValidationResult(documentId, fieldKey, validationType, result, fieldValue);
 
         return result;
+    }
+
+    async validateTestResultsSpecificationMatch(
+        documentId: string,
+        fieldKey: string,
+        rowJson: string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('test_results', error || 'Shipment not found');
+        }
+        this.logger.log(`Validating Test result specificatiosn for document: ${documentId}`)
+        if (!shipment.productId) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_results',
+                        message: 'No product linked to shipment. Cannot validate COA test results against product testing requirements.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Link a product to this shipment to enable test result validation'],
+            };
+        }
+
+        let row: any;
+        try {
+            row = JSON.parse(rowJson);
+        } catch {
+            return this.createErrorResult('test_results', 'Invalid test result row JSON (expected an object)');
+        }
+
+        if (!row || typeof row !== 'object' || Array.isArray(row)) {
+            return this.createErrorResult('test_results', 'Invalid test result row (expected an object)');
+        }
+
+        // Helper function to extract value from nested structure {value, reasoning, confidence}
+        const extractValue = (field: any): string => {
+            if (!field) return '';
+            if (typeof field === 'string') return field.trim();
+            if (typeof field === 'object' && field.value !== undefined) {
+                return String(field.value || '').trim();
+            }
+            return String(field).trim();
+        };
+
+        const parsedMethod = extractValue(row.method || row.test_method);
+        const parsedResult = extractValue(row.result);
+        const parsedParameter = extractValue(row.parameter || row.test || row.name);
+        const parsedUnits = extractValue(row.units);
+        const parsedRowSpecification = extractValue(row.specification || row.test_specification);
+
+        if (!parsedMethod) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_method',
+                        message: 'Test result row is missing a test method. Cannot match to product testing requirements.',
+                        actual: rowJson,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Ensure COA extraction includes a "method" column'],
+            };
+        }
+
+        if (!parsedResult) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'test_result',
+                        message: `Missing test result for method "${parsedMethod}"${parsedParameter ? ` (${parsedParameter})` : ''}.`,
+                        actual: parsedResult,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify COA extraction for this test row'],
+            };
+        }
+
+        // Get testing category from document if available
+        const document = await this.shipmentDocsRepo.findOne({
+            where: { id: documentId },
+        });
+
+        let testingCategoryFilter = '';
+
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        const requirements: Array<{
+            test_method: string;
+            test_description: string | null;
+            test_specifications: string | null;
+            testing_organization_id: string | null;
+        }> =
+            await this.shipmentsRepo.manager.query(
+                `SELECT test_method, test_specifications, test_description, testing_organization_id
+                 FROM product_testing_requirements
+                 WHERE product_id = $1
+                   AND deleted_at IS NULL${testingCategoryFilter}`,
+                [shipment.productId],
+            );
+
+
+        if (!requirements || requirements.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_results',
+                        message: 'No product testing requirements exist for this product. Cannot validate COA test results.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Add product testing requirements for this product'],
+            };
+        }
+
+        const normalizedParsedMethod = normalizeString(parsedMethod);
+        const normalizedParsedDescription = parsedParameter ? normalizeString(parsedParameter) : '';
+
+
+        const matchedRequirement = requirements.find((req) => {
+            const methodMatches = normalizeString(String(req.test_method || '')) === normalizedParsedMethod;
+            if (!methodMatches) {
+                return false;
+            }
+
+            if (normalizedParsedDescription) {
+                const descMatches =
+                    normalizeString(String(req.test_description || '')) === normalizedParsedDescription;
+                if (!descMatches) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        if (!matchedRequirement) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_method',
+                        message: `No matching product testing requirement found for COA method "${parsedMethod}". parameter: ${parsedParameter}`,
+                        actual: parsedMethod,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Add this test method to product testing requirements or update method naming for consistency'],
+            };
+        }
+
+        const mpdSpec = String(matchedRequirement.test_specifications || '').trim();
+        if (!mpdSpec) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_specifications',
+                        message: `Test specifications are missing in product testing requirements for method "${matchedRequirement.test_method}". parameter: ${matchedRequirement.test_description}`,
+                        expected: 'Non-empty test specifications',
+                        actual: matchedRequirement.test_specifications,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Populate test specifications in product testing requirements'],
+            };
+        }
+
+        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+            this.logger.warn(
+                `COA row specification does not match MPD requirement specification for method "${matchedRequirement.test_method}". fieldKey=${fieldKey}`,
+            );
+        }
+
+        this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`);
+        const comparison = this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
+        const issues = [...comparison.issues];
+
+        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+            issues.push({
+                severity: 'warning',
+                field: 'specification',
+                message: `COA specification "${parsedRowSpecification}" does not match MPD specification "${mpdSpec}" for method "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}.`,
+                expected: mpdSpec,
+                actual: parsedRowSpecification,
+                autoFixable: false,
+            });
+        }
+
+        if (parsedParameter && !matchedRequirement.test_description) {
+            issues.push({
+                severity: 'info',
+                field: 'test_description',
+                message: 'COA provides a test description, but MPD product testing requirement has no description to compare.',
+                expected: 'Non-empty test description in MPD',
+                actual: parsedParameter,
+                autoFixable: false,
+            });
+        }
+
+        return {
+            isValid: comparison.isValid,
+            confidence: comparison.confidence,
+            issues,
+            suggestions: comparison.suggestions.length
+                ? comparison.suggestions
+                : [`Matched requirement method: "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}`],
+        };
+    }
+
+    async validateTestResultsRequirementsCount(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('test_results', error || 'Shipment not found');
+        }
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        // Count test rows in the parsed test_results table
+        const tableRows: Array<{ rows: any[] }> = await this.shipmentsRepo.manager.query(
+            `SELECT rows FROM document_tables WHERE document_id = $1 AND name = 'test_results'`,
+            [documentId],
+        );
+        const totalTestRows = tableRows.length > 0 && Array.isArray(tableRows[0].rows) ? tableRows[0].rows.length : 0;
+
+        if (!totalTestRows) {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        // Apply testing category filter (if any)
+        const document = await this.shipmentDocsRepo.findOne({ where: { id: documentId } });
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        const reqCountRows: Array<{ count: string | number }> = await this.shipmentsRepo.manager.query(
+            `SELECT COUNT(*)::int as count
+             FROM product_testing_requirements
+             WHERE product_id = $1
+               AND deleted_at IS NULL${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+        const requirementsCount = reqCountRows?.length ? Number((reqCountRows[0] as any).count || 0) : 0;
+
+        if (requirementsCount && totalTestRows > requirementsCount) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_results',
+                        message: `COA contains ${totalTestRows} test but product has only ${requirementsCount} ${(document?.testingCategory || '').toLowerCase()} testing specifications. Some tests may not be validated.`,
+                        expected: requirementsCount,
+                        actual: totalTestRows,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        return {
+            isValid: true,
+            confidence: 'high',
+            issues: [],
+            suggestions: [],
+        };
+    }
+
+    async validateTestingLaboratory(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('testing_laboratory', error || 'Shipment not found');
+        }
+
+        this.logger.log(`Validating testing laboratory for document: ${documentId}`);
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: ['No product linked to shipment. Cannot validate testing laboratory.'],
+            };
+        }
+
+        // Fetch testing_laboratory from parsed fields
+        const parsedLabResult = await this.shipmentsRepo.manager.query(
+            `SELECT value_text,accepted_value_text 
+             FROM document_parsed_fields 
+             WHERE document_id = $1 
+               AND field_key LIKE '%testing_laboratory%'
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [documentId],
+        );
+
+        if (!parsedLabResult || parsedLabResult.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: 'No testing laboratory found in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        const actualLabName = String(parsedLabResult[0].accepted_value_text || parsedLabResult[0].value_text || '').trim();
+        if (!actualLabName) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: 'Testing laboratory field is empty in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        // Apply testing category filter (if any)
+        const document = await this.shipmentDocsRepo.findOne({ where: { id: documentId } });
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        // Get all testing requirements with testing_organization_id
+        const requirements: Array<{
+            test_method: string;
+            test_description: string | null;
+            testing_organization_id: string | null;
+        }> = await this.shipmentsRepo.manager.query(
+            `SELECT test_method, test_description, testing_organization_id
+             FROM product_testing_requirements
+             WHERE product_id = $1
+               AND deleted_at IS NULL
+               ${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+
+        if (!requirements || requirements.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: `No ${document?.testingCategory} testing requirements found for this product.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        // Collect all unique organization IDs
+        const orgIds = [...new Set(requirements.map((r) => r.testing_organization_id).filter((id) => id))];
+
+        if (orgIds.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'testing_laboratory',
+                        message: `No ${document?.testingCategory} testing organizations assigned to product testing requirements.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [],
+            };
+        }
+
+        // Fetch all organization names
+        const organizations = await this.shipmentsRepo.manager.query(
+            `SELECT id, organization_name 
+             FROM organizations 
+             WHERE id = ANY($1::uuid[]) 
+               AND deleted_at IS NULL`,
+            [orgIds],
+        );
+
+        if (!organizations || organizations.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory',
+                        message: 'Could not find testing organization records for product testing requirements.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify organization records exist for testing requirements.'],
+            };
+        }
+
+        const normalizedActualLab = normalizeString(actualLabName);
+        const issues: ValidationIssue[] = [];
+
+        const orgNameById = new Map<string, string>();
+        for (const org of organizations) {
+            const id = String((org as any).id || '').trim();
+            if (!id) continue;
+            orgNameById.set(id, String((org as any).organization_name || '').trim());
+        }
+
+        const totalRequirements = requirements.length;
+        let matchCount = 0;
+        const mismatchedRequirements: Array<{ test_method: string; expectedOrgName: string }> = [];
+
+        for (const req of requirements) {
+            const orgId = String((req as any).testing_organization_id || '').trim();
+            const expectedOrgName = orgId ? String(orgNameById.get(orgId) || '').trim() : '';
+            const normalizedExpected = normalizeString(expectedOrgName);
+
+            if (normalizedExpected && normalizedExpected === normalizedActualLab) {
+                matchCount++;
+            } else {
+                mismatchedRequirements.push({
+                    test_method: String((req as any).test_method || '').trim(),
+                    expectedOrgName,
+                });
+            }
+        }
+
+        const categoryLabel = String((document as any)?.testingCategory || '').trim() || 'RELEASE';
+        const expectedLabNames = organizations
+            .map((o: any) => String(o.organization_name || '').trim())
+            .filter((n: string) => n)
+            .join(', ');
+
+        if (matchCount === totalRequirements) {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        if (matchCount === 0) {
+            console.log('actualLabName', actualLabName, 'does not match any', expectedLabNames, 'testing requirement organizations.');
+            issues.push({
+                severity: 'error',
+                field: 'testing_laboratory',
+                message: `COA testing laboratory "${actualLabName}" does not match any ${categoryLabel} testing requirement organizations. Expected one of: ${expectedLabNames}`,
+                expected: expectedLabNames,
+                actual: actualLabName,
+                autoFixable: false,
+            });
+
+            this.logger.warn(
+                `Testing laboratory mismatch (none match): COA has "${actualLabName}", expected one of: ${expectedLabNames}`,
+            );
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: ['Verify that the correct testing organization is assigned to product testing requirements.'],
+            };
+        }
+
+        const mismatchedSummary = mismatchedRequirements
+            .slice(0, 5)
+            .map((r) => `${r.test_method || '(no method)'} → ${r.expectedOrgName || '(missing org)'}`)
+            .join('; ');
+        const remainingCount = Math.max(0, mismatchedRequirements.length - 5);
+        const suffix = remainingCount ? ` (+${remainingCount} more)` : '';
+
+        issues.push({
+            severity: 'warning',
+            field: 'testing_laboratory',
+            message: `COA testing laboratory "${actualLabName}" matches ${matchCount}/${totalRequirements} ${categoryLabel} testing requirement organizations. Some testing requirements are linked to a different testing organization.${mismatchedSummary ? ` Examples: ${mismatchedSummary}${suffix}` : ''}`,
+            expected: expectedLabNames,
+            actual: actualLabName,
+            autoFixable: false,
+        });
+
+        this.logger.warn(
+            `Testing laboratory partial mismatch: COA has "${actualLabName}", matched ${matchCount}/${totalRequirements}; expected one of: ${expectedLabNames}`,
+        );
+
+        return {
+            isValid: true,
+            confidence: 'medium',
+            issues,
+            suggestions: ['Verify that the correct testing organization is assigned to all product testing requirements.'],
+        };
+    }
+
+    async validateTestingLaboratoryAddress(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('testing_laboratory_address', error || 'Shipment not found');
+        }
+
+        this.logger.log(`Validating testing laboratory address for document: ${documentId}`);
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: ['No product linked to shipment. Cannot validate testing laboratory address.'],
+            };
+        }
+
+        // Fetch testing_laboratory_address from parsed fields
+        const parsedAddressResult = await this.shipmentsRepo.manager.query(
+            `SELECT value_text, accepted_value_text
+             FROM document_parsed_fields
+             WHERE document_id = $1
+               AND field_key LIKE '%testing_laboratory_address%'
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [documentId],
+        );
+
+        if (!parsedAddressResult || parsedAddressResult.length === 0) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'No testing laboratory address found in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Ensure COA extraction includes testing laboratory address.'],
+            };
+        }
+
+        const actualAddress = String(
+            parsedAddressResult[0].accepted_value_text || parsedAddressResult[0].value_text || '',
+        ).trim();
+
+        if (!actualAddress) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'Testing laboratory address field is empty in COA document.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Review the extracted testing laboratory address value.'],
+            };
+        }
+
+        // Apply testing category filter (if any)
+        const document = await this.shipmentDocsRepo.findOne({ where: { id: documentId } });
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        const requirements: Array<{ testing_organization_id: string | null }> = await this.shipmentsRepo.manager.query(
+            `SELECT testing_organization_id
+             FROM product_testing_requirements
+             WHERE product_id = $1
+               AND deleted_at IS NULL
+               ${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+
+        if (!requirements || requirements.length === 0) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: `No ${document?.testingCategory} testing requirements found for this product.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Configure product testing requirements to enable address validation.'],
+            };
+        }
+
+        const orgIds = [...new Set(requirements.map((r) => r.testing_organization_id).filter((id) => id))];
+        if (orgIds.length === 0) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: `No ${document?.testingCategory} testing organizations assigned to product testing requirements.`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Assign testing organizations to product testing requirements to enable address validation.'],
+            };
+        }
+
+        const organizations = await this.shipmentsRepo.manager.query(
+            `SELECT id, organization_name, address
+             FROM organizations
+             WHERE id = ANY($1::uuid[])
+               AND deleted_at IS NULL`,
+            [orgIds],
+        );
+
+        if (!organizations || organizations.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'Could not find testing organization records for product testing requirements.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify organization records exist for testing requirements.'],
+            };
+        }
+
+        const expectedAddresses = organizations
+            .map((o: any) => ({
+                name: String(o.organization_name || '').trim(),
+                address: String(o.address || '').trim(),
+            }))
+            .filter((o: any) => o.address);
+
+        if (expectedAddresses.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: 'No testing organization addresses configured for comparison.',
+                        actual: actualAddress,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Populate organization addresses in MPD.'],
+            };
+        }
+
+        const normalizedActual = normalizeString(actualAddress);
+
+        let best: { similarity: number; name: string; address: string } | null = null;
+        for (const candidate of expectedAddresses) {
+            const normalizedExpected = normalizeString(candidate.address);
+            const similarity = calculateSimilarity(normalizedActual, normalizedExpected);
+            if (!best || similarity > best.similarity) {
+                best = { similarity, name: candidate.name, address: candidate.address };
+            }
+        }
+
+        const bestSimilarity = best?.similarity ?? 0;
+        const bestSimilarityPct = (bestSimilarity * 100).toFixed(1);
+
+        if (bestSimilarity >= 0.8) {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        if (bestSimilarity >= 0.65) {
+            return {
+                isValid: true,
+                confidence: 'medium',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'testing_laboratory_address',
+                        message: `COA testing laboratory address is similar to expected address.`,
+                        expected: best?.address || expectedAddresses.map((x) => x.address).join('; '),
+                        actual: actualAddress,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Review testing laboratory address formatting differences.'],
+            };
+        }
+
+        return {
+            isValid: true,
+            confidence: 'low',
+            issues: [
+                {
+                    severity: 'warning',
+                    field: 'testing_laboratory_address',
+                    message: `COA testing laboratory address does not closely match any expected testing organization address.`,
+                    expected: best?.address || expectedAddresses.map((x) => x.address).join('; '),
+                    actual: actualAddress,
+                    autoFixable: false,
+                },
+            ],
+            suggestions: ['Verify the testing laboratory address in COA and organization address in MPD.'],
+        };
+    }
+
+    private compareTestResultToSpecification(
+        specification: string,
+        result: string,
+        units?: string,
+    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
+        const clauses = this.splitSpecificationClauses(specification);
+        if (clauses.length > 1) {
+            const clauseComparisons = clauses.map((clause) =>
+                this.compareTestResultToSingleSpecificationClause(clause, result, units),
+            );
+
+            const confidenceRank = (c: 'high' | 'medium' | 'low') => (c === 'high' ? 3 : c === 'medium' ? 2 : 1);
+            const best = clauseComparisons
+                .slice()
+                .sort(
+                    (a, b) =>
+                        Number(b.isValid) - Number(a.isValid) ||
+                        confidenceRank(b.confidence) - confidenceRank(a.confidence),
+                )[0];
+
+            if (!best) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'test_specifications',
+                            message: 'No specification provided for validation.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Populate product testing requirements specification'],
+                };
+            }
+
+            if (best.isValid) {
+                return {
+                    ...best,
+                    suggestions: best.suggestions.length
+                        ? best.suggestions
+                        : ['Specification contains multiple clauses; at least one clause matched the result'],
+                };
+            }
+
+            return {
+                isValid: false,
+                confidence: best.confidence,
+                issues: best.issues.length
+                    ? best.issues
+                    : [
+                        {
+                            severity: 'error',
+                            field: 'test_result',
+                            message: 'Test result does not match any of the specification clauses.',
+                            expected: clauses.join(' OR '),
+                            actual: result,
+                            autoFixable: false,
+                        },
+                    ],
+                suggestions: [
+                    'Review the result against each specification clause',
+                    `Clauses: ${clauses.join(' | ')}`,
+                ],
+            };
+        }
+
+        return this.compareTestResultToSingleSpecificationClause(specification, result, units);
+    }
+
+    private compareTestResultToSingleSpecificationClause(
+        specification: string,
+        result: string,
+        units?: string,
+    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
+        const spec = this.normalizeSpecText(specification);
+        const res = this.normalizeSpecText(result);
+
+        if (!spec) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_specifications',
+                        message: 'No specification provided for validation.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Populate product testing requirements specification'],
+            };
+        }
+
+        if (!res) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'test_result',
+                        message: 'No test result provided for validation.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Ensure COA extraction includes result values'],
+            };
+        }
+
+        const specNorm = normalizeString(spec);
+        const resNorm = normalizeString(res);
+
+        if (specNorm.includes('comply') && resNorm.includes('comply')) {
+            return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+        }
+
+        const similarAllowed = this.parseSimilarToAllowed(spec);
+        if (similarAllowed) {
+            const match = similarAllowed.allowed.some((a) => this.resultContainsAllowedToken(res, a));
+            if (match) {
+                return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+            }
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'test_result',
+                        message: 'Test result does not match allowed "Similar to" outcomes.',
+                        expected: similarAllowed.allowed.join(' or '),
+                        actual: result,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [`Allowed outcomes: ${similarAllowed.allowed.join(', ')}`],
+            };
+        }
+
+        const specInterval = this.parseNumericConstraint(spec);
+        const resultInterval = this.parseResultNumericInterval(res);
+
+        if (specInterval && resultInterval) {
+            const subset = this.isIntervalSubset(resultInterval, specInterval);
+            if (subset) {
+                const unitIssue = this.maybeCreateUnitsWarning(spec, units);
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: unitIssue ? [unitIssue] : [],
+                    suggestions: [],
+                };
+            }
+
+            const intersects = this.isIntervalIntersecting(resultInterval, specInterval);
+            if (intersects) {
+                return {
+                    isValid: true,
+                    confidence: 'medium',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'test_result',
+                            message: 'Result is expressed as an inequality and cannot be conclusively validated against the specification, but appears compatible.',
+                            expected: specification,
+                            actual: result,
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Review the reported inequality result and confirm against the specification'],
+                };
+            }
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'test_result',
+                        message: 'Test result is outside the specification limits.',
+                        expected: specification,
+                        actual: result,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify the result value and units', 'Investigate potential OOS (out-of-spec) result'],
+            };
+        }
+
+        if (specInterval && !resultInterval) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_result',
+                        message: 'Specification appears numeric but result could not be parsed as numeric.',
+                        expected: specification,
+                        actual: result,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Confirm that the extracted result is a numeric value'],
+            };
+        }
+
+        const textualMatch = this.tryTextualSpecificationMatch(spec, res);
+        if (textualMatch) {
+            return textualMatch;
+        }
+
+        const similarity = calculateSimilarity(specNorm, resNorm);
+        if (similarity >= 0.9) {
+            return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+        }
+
+        if (similarity >= 0.75) {
+            return {
+                isValid: true,
+                confidence: 'medium',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_result',
+                        message: 'Result is similar to specification text but not an exact match.',
+                        expected: specification,
+                        actual: result,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Review textual specification vs reported result'],
+            };
+        }
+
+        return {
+            isValid: false,
+            confidence: 'low',
+            issues: [
+                {
+                    severity: 'warning',
+                    field: 'test_specifications',
+                    message: 'Mismatch between test result and specification.',
+                    expected: specification,
+                    actual: result,
+                    autoFixable: false,
+                },
+            ],
+            suggestions: ['Populate product testing requirements specification'],
+        };
+    }
+
+    private tryTextualSpecificationMatch(
+        specification: string,
+        result: string,
+    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } | null {
+        const specNorm = normalizeString(specification);
+        const resNorm = normalizeString(result);
+
+        if (!specNorm || !resNorm) {
+            return null;
+        }
+
+        if (specNorm === resNorm) {
+            return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+        }
+
+        if (specNorm.includes(resNorm) || resNorm.includes(specNorm)) {
+            return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+        }
+
+        const options = this.parseTextOptions(specification);
+        if (options.length > 1) {
+            const match = options.some((o) => {
+                const oNorm = normalizeString(o);
+                return oNorm === resNorm || this.resultContainsAllowedToken(result, o);
+            });
+
+            if (match) {
+                return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+            }
+        }
+
+        const specTokens = this.getMeaningfulTokens(specification);
+        const resTokens = this.getMeaningfulTokens(result);
+
+        if (resTokens.length >= 2 && specTokens.length >= 2) {
+            const specSet = new Set(specTokens);
+            const intersection = resTokens.filter((t) => specSet.has(t)).length;
+            const overlapRatio = intersection / resTokens.length;
+
+            if (overlapRatio >= 0.9) {
+                return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
+            }
+
+            if (overlapRatio >= 0.75) {
+                return { isValid: true, confidence: 'medium', issues: [], suggestions: [] };
+            }
+        }
+
+        return null;
+    }
+
+    private splitSpecificationClauses(specification: string): string[] {
+        const raw = String(specification || '').trim();
+        if (!raw) {
+            return [];
+        }
+
+        const firstPass = raw
+            .split(/[\n;]+/)
+            .map((x) => x.trim())
+            .filter(Boolean);
+
+        // Some specs contain multiple numeric constraints in a single string (e.g. release + shelf-life)
+        const constraintToken = /(?:^|\s)(?:NMT|NLT|≤|≥|<|>)/g;
+
+        const splitByConstraintTokens = (s: string): string[] => {
+            const indices: number[] = [];
+            const re = new RegExp(constraintToken);
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(s)) !== null) {
+                indices.push(m.index);
+            }
+
+            if (indices.length <= 1) {
+                return [s.trim()].filter(Boolean);
+            }
+
+            const chunks: string[] = [];
+            for (let i = 0; i < indices.length; i++) {
+                const start = indices[i];
+                const end = i + 1 < indices.length ? indices[i + 1] : s.length;
+                const chunk = s.slice(start, end).trim();
+                if (chunk) {
+                    chunks.push(chunk);
+                }
+            }
+            return chunks;
+        };
+
+        const clauses: string[] = [];
+        for (const clause of firstPass) {
+            const tokenMatches = clause.match(constraintToken);
+            if ((tokenMatches?.length || 0) > 1) {
+                const chunks = splitByConstraintTokens(clause);
+                if (chunks.length > 1) {
+                    clauses.push(...chunks);
+                    continue;
+                }
+            }
+            clauses.push(clause);
+        }
+
+        return clauses.map((x) => x.trim()).filter(Boolean);
+    }
+
+    private parseTextOptions(specification: string): string[] {
+        const raw = String(specification || '').trim();
+        if (!raw) return [];
+
+        const hasDelimiter = /\//.test(raw) || /\bor\b/i.test(raw) || /,/.test(raw) || /;/.test(raw);
+        if (!hasDelimiter) return [];
+
+        return raw
+            .split(/\s*(?:\/|\bor\b|,|;|\|)\s*/i)
+            .map((s) => s.trim())
+            .filter((s) => s);
+    }
+
+    private getMeaningfulTokens(value: string): string[] {
+        const normalized = normalizeString(value);
+        if (!normalized) return [];
+
+        const stop = new Set([
+            'a',
+            'an',
+            'the',
+            'and',
+            'or',
+            'to',
+            'of',
+            'from',
+            'in',
+            'on',
+            'at',
+            'as',
+            'with',
+            'without',
+            'essentially',
+            'free',
+            'visible',
+            'visibly',
+            'matter',
+        ]);
+
+        return normalized
+            .split(/[^a-z0-9]+/)
+            .map((t) => t.trim())
+            .filter((t) => t && !stop.has(t));
+    }
+
+    private normalizeSpecText(value: string): string {
+        return String(value || '')
+            .replace(/[\u2013\u2014]/g, '-')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    private maybeCreateUnitsWarning(specification: string, units?: string): ValidationIssue | null {
+        if (!units) {
+            return null;
+        }
+
+        const normalizedUnits = normalizeString(units);
+        const specNorm = normalizeString(specification);
+
+        if (normalizedUnits && !specNorm.includes(normalizedUnits)) {
+            return {
+                severity: 'info',
+                field: 'units',
+                message: `Result units "${units}" are not explicitly present in the specification text.`,
+                expected: specification,
+                actual: units,
+                autoFixable: false,
+            };
+        }
+
+        return null;
+    }
+
+    private parseSimilarToAllowed(specification: string): { allowed: string[] } | null {
+        const lower = specification.toLowerCase();
+        if (!lower.includes('similar to')) {
+            return null;
+        }
+
+        const after = specification.split(/similar to/i)[1] || '';
+        const cleaned = after.replace(/[()]/g, ' ').trim();
+        const parts = cleaned.split(/\s+or\s+/i).map((p) => p.trim()).filter(Boolean);
+        if (parts.length === 0) {
+            return null;
+        }
+
+        return { allowed: parts };
+    }
+
+    private resultContainsAllowedToken(result: string, token: string): boolean {
+        const resultText = this.normalizeSpecText(result).toLowerCase();
+        const tokenText = this.normalizeSpecText(token).toLowerCase();
+
+        if (!tokenText) {
+            return false;
+        }
+
+        if (tokenText.length <= 2) {
+            const escaped = tokenText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`\\b${escaped}\\b`, 'i');
+            return re.test(resultText);
+        }
+
+        return normalizeString(resultText).includes(normalizeString(tokenText));
+    }
+
+    private parseNumericConstraint(specification: string): NumericInterval | null {
+        const s = this.normalizeSpecText(specification);
+        const lower = s.toLowerCase();
+
+        const plusMinusMatch = s.match(/([0-9]+(?:[\.,][0-9]+)?)\s*(?:±|\+\/-|\+\s*\/\s*-)\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (plusMinusMatch) {
+            const center = this.toNumber(plusMinusMatch[1]);
+            const tol = this.toNumber(plusMinusMatch[2]);
+            if (Number.isFinite(center) && Number.isFinite(tol)) {
+                return {
+                    min: center - tol,
+                    minInclusive: true,
+                    max: center + tol,
+                    maxInclusive: true,
+                };
+            }
+        }
+
+        const nmtMatch = lower.match(/\b(nmt|not more than)\b\s*([<>]?)\s*([0-9]+(?:[\.,][0-9]+)?)/i);
+        if (nmtMatch) {
+            const value = this.toNumber(nmtMatch[3]);
+            return { min: null, minInclusive: false, max: value, maxInclusive: true };
+        }
+
+        const nltMatch = lower.match(/\b(nlt|not less than)\b\s*([<>]?)\s*([0-9]+(?:[\.,][0-9]+)?)/i);
+        if (nltMatch) {
+            const value = this.toNumber(nltMatch[3]);
+            return { min: value, minInclusive: true, max: null, maxInclusive: false };
+        }
+
+        const opMatch = s.match(/(<=|≥|>=|≤|<|>)\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (opMatch) {
+            const op = opMatch[1];
+            const value = this.toNumber(opMatch[2]);
+            if (op === '<' || op === '≤' || op === '<=') {
+                return { min: null, minInclusive: false, max: value, maxInclusive: true };
+            }
+            if (op === '>' || op === '≥' || op === '>=') {
+                return { min: value, minInclusive: true, max: null, maxInclusive: false };
+            }
+        }
+
+        const rangeMatch = s.match(/([0-9]+(?:[\.,][0-9]+)?)\s*(?:-|to)\s*([0-9]+(?:[\.,][0-9]+)?)/i);
+        if (rangeMatch) {
+            const min = this.toNumber(rangeMatch[1]);
+            const max = this.toNumber(rangeMatch[2]);
+            return { min, minInclusive: true, max, maxInclusive: true };
+        }
+
+        const numbers = s.match(/[-+]?\d+(?:[\.,]\d+)?/g);
+        if (numbers && numbers.length === 2 && !lower.match(/\b(nmt|nlt|not more than|not less than)\b/i)) {
+            const min = this.toNumber(numbers[0]);
+            const max = this.toNumber(numbers[1]);
+            return { min, minInclusive: true, max, maxInclusive: true };
+        }
+
+        return null;
+    }
+
+    private parseResultNumericInterval(result: string): NumericInterval | null {
+        const r = this.normalizeSpecText(result);
+
+        const nmtMatch = r.match(/\b(nmt|not more than)\b\s*([0-9]+(?:[\.,][0-9]+)?)/i);
+        if (nmtMatch) {
+            const value = this.toNumber(nmtMatch[2]);
+            return { min: null, minInclusive: false, max: value, maxInclusive: true };
+        }
+
+        const nltMatch = r.match(/\b(nlt|not less than)\b\s*([0-9]+(?:[\.,][0-9]+)?)/i);
+        if (nltMatch) {
+            const value = this.toNumber(nltMatch[2]);
+            return { min: value, minInclusive: true, max: null, maxInclusive: false };
+        }
+
+        const ltMatch = r.match(/^\s*<+\s*<?\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (ltMatch) {
+            const value = this.toNumber(ltMatch[1]);
+            return { min: null, minInclusive: false, max: value, maxInclusive: false };
+        }
+
+        const lteMatch = r.match(/^\s*(<=|≤)\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (lteMatch) {
+            const value = this.toNumber(lteMatch[2]);
+            return { min: null, minInclusive: false, max: value, maxInclusive: true };
+        }
+
+        const gtMatch = r.match(/^\s*>\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (gtMatch) {
+            const value = this.toNumber(gtMatch[1]);
+            return { min: value, minInclusive: false, max: null, maxInclusive: false };
+        }
+
+        const gteMatch = r.match(/^\s*(>=|≥)\s*([0-9]+(?:[\.,][0-9]+)?)/);
+        if (gteMatch) {
+            const value = this.toNumber(gteMatch[2]);
+            return { min: value, minInclusive: true, max: null, maxInclusive: false };
+        }
+
+        const plain = r.match(/([-+]?\d+(?:[\.,]\d+)?)/);
+        if (plain) {
+            const value = this.toNumber(plain[1]);
+            return { min: value, minInclusive: true, max: value, maxInclusive: true };
+        }
+
+        return null;
+    }
+
+    private toNumber(value: string): number {
+        return Number(String(value).replace(',', '.'));
+    }
+
+    private isIntervalSubset(a: NumericInterval, b: NumericInterval): boolean {
+        const lowerOk = b.min === null
+            ? true
+            : a.min === null
+                ? false
+                : b.minInclusive
+                    ? a.min >= b.min
+                    : a.min > b.min;
+
+        const upperOk = b.max === null
+            ? true
+            : a.max === null
+                ? false
+                : b.maxInclusive
+                    ? a.max <= b.max
+                    : a.max < b.max;
+
+        return lowerOk && upperOk;
+    }
+
+    private isIntervalIntersecting(a: NumericInterval, b: NumericInterval): boolean {
+        const aMin = a.min ?? -Infinity;
+        const aMax = a.max ?? Infinity;
+        const bMin = b.min ?? -Infinity;
+        const bMax = b.max ?? Infinity;
+
+        return aMin <= bMax && bMin <= aMax;
     }
 
     /**
@@ -523,7 +2110,7 @@ export class FieldValidationService {
 
         // Delegate to ProductValidator
         const result = await this.productValidator.validateDinNpn(shipment.productId, parsedDinNpn, options);
-        
+
         // Add multiple value warning if applicable
         return this.addMultipleValueWarning(result, 'din_npn', parsedDinNpn);
     }
@@ -673,7 +2260,7 @@ export class FieldValidationService {
             this.shipmentsRepo.manager,
             options,
         );
-        
+
         // Add multiple value warning if applicable
         return this.addMultipleValueWarning(result, 'lot_number', parsedLotNumber);
     }

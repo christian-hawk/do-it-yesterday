@@ -170,4 +170,13 @@ export class CreateDispositionProcessConfigRequestDto {
     @IsArray()
     @Type(() => DispositionProcessContactDto)
     contacts?: DispositionProcessContactDto[];
+
+    /**
+     * IDs of contacts to be deleted from the disposition process
+     * @example ['123e4567-e89b-12d3-a456-426614174004', '123e4567-e89b-12d3-a456-426614174005']
+     */
+    @IsOptional()
+    @IsArray()
+    @IsUUID('4', { each: true })
+    deletedContactIds?: string[];
 }

@@ -7,11 +7,16 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DropdownModule } from 'primeng/dropdown';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { DialogModule } from 'primeng/dialog';
+import { takeUntil } from 'rxjs/operators';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection/organization-selector.component';
 import { WarehouseContactsManagerComponent } from '../../../../../shared/components/entity-selection/warehouse-contacts-manager.component';
 import { ContactWithRole } from '../../../../../shared/interfaces/contact.interface';
+import {
+    SopManagerComponent,
+    SopWithRelationship,
+} from '../../../../../shared/components/sop-manager/sop-manager.component';
 
 @Component({
     selector: 'qc-warehouse-details-form',
@@ -27,6 +32,7 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
         DialogModule,
         OrganizationSelectorComponent,
         WarehouseContactsManagerComponent,
+        SopManagerComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -123,6 +129,214 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                     </div>
                 </div>
 
+                <div class="border-b border-b-gray-200 pb-6" formGroupName="warehouseProductManagement">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Product Management</h4>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">How is the product status controlled? </label>
+                            <p-dropdown
+                                formControlName="statusControlPrimary"
+                                [options]="statusControlPrimaryOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select option"
+                                class="w-full"
+                                [disabled]="isReadOnly"
+                                (onChange)="emitFormChange()"
+                            >
+                            </p-dropdown>
+                        </div>
+
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">WMS System Name</label>
+                            <input
+                                pInputText
+                                formControlName="wmsSystemName"
+                                placeholder="System name"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                            />
+                        </div>
+
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">Placard Control SOP/Reference</label>
+                            <input
+                                pInputText
+                                formControlName="placardControlRef"
+                                placeholder="W3-02"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                            />
+                        </div>
+
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">Product Tracking Unit</label>
+                            <p-dropdown
+                                formControlName="productTrackingUnit"
+                                [options]="productTrackingUnitOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select option"
+                                class="w-full"
+                                [disabled]="isReadOnly"
+                                (onChange)="emitFormChange()"
+                            >
+                            </p-dropdown>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">New Product Setup Process</label>
+                            <textarea
+                                pTextarea
+                                formControlName="newProductSetupProcess"
+                                placeholder="Describe the new product setup process"
+                                rows="3"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <label class="block text-sm font-medium text-gray-800 mb-3">Storage Capabilities</label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="flex items-start space-x-3">
+                                <p-checkbox formControlName="storageAmbient15_30C" [binary]="true" inputId="storageAmbient15_30C">
+                                </p-checkbox>
+                                <div class="flex-1">
+                                    <label for="storageAmbient15_30C" class="block cursor-pointer">Ambient 15-30°C</label>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <p-checkbox formControlName="storageAmbient15_25C" [binary]="true" inputId="storageAmbient15_25C">
+                                </p-checkbox>
+                                <div class="flex-1">
+                                    <label for="storageAmbient15_25C" class="block cursor-pointer">Ambient 15-25°C</label>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <p-checkbox formControlName="storageColdChain2_8C" [binary]="true" inputId="storageColdChain2_8C">
+                                </p-checkbox>
+                                <div class="flex-1">
+                                    <label for="storageColdChain2_8C" class="block cursor-pointer">Cold Chain 2-8°C</label>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <p-checkbox formControlName="storageAerosolCage" [binary]="true" inputId="storageAerosolCage"> </p-checkbox>
+                                <div class="flex-1">
+                                    <label for="storageAerosolCage" class="block cursor-pointer">Aerosol Cage</label>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <p-checkbox
+                                    formControlName="storageControlledDrugCage"
+                                    [binary]="true"
+                                    inputId="storageControlledDrugCage"
+                                >
+                                </p-checkbox>
+                                <div class="flex-1">
+                                    <label for="storageControlledDrugCage" class="block cursor-pointer">Controlled Drug Cage</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">Other Storage Description</label>
+                            <textarea
+                                pTextarea
+                                formControlName="storageOtherDesc"
+                                placeholder="Describe any other storage capability"
+                                rows="3"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <label class="block text-sm font-medium text-gray-800 mb-3">Is a WMS Screenshot Required on Receipt?</label>
+                        <div class="space-y-2">
+                            <div class="flex items-start space-x-3">
+                                <input
+                                    type="checkbox"
+                                    id="wmsScreenshotOnReceiptYes"
+                                    class="mt-1"
+                                    [checked]="form.get('warehouseProductManagement.wmsScreenshotOnReceipt')?.value === true"
+                                    (change)="form.get('warehouseProductManagement.wmsScreenshotOnReceipt')?.setValue(true); emitFormChange()"
+                                    [disabled]="isReadOnly"
+                                />
+                                <div class="flex-1">
+                                    <label for="wmsScreenshotOnReceiptYes" class="block cursor-pointer">Yes</label>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <input
+                                    type="checkbox"
+                                    id="wmsScreenshotOnReceiptNo"
+                                    class="mt-1"
+                                    [checked]="form.get('warehouseProductManagement.wmsScreenshotOnReceipt')?.value === false"
+                                    (change)="form.get('warehouseProductManagement.wmsScreenshotOnReceipt')?.setValue(false); emitFormChange()"
+                                    [disabled]="isReadOnly"
+                                />
+                                <div class="flex-1">
+                                    <label for="wmsScreenshotOnReceiptNo" class="block cursor-pointer">No</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <label class="block text-sm font-medium text-gray-800 mb-3">Is a WMS Screenshot Required at Time of Disposition?</label>
+                        <div class="space-y-2">
+                            <div class="flex items-start space-x-3">
+                                <input
+                                    type="checkbox"
+                                    id="wmsScreenshotOnDispositionYes"
+                                    class="mt-1"
+                                    [checked]="form.get('warehouseProductManagement.wmsScreenshotOnDisposition')?.value === true"
+                                    (change)="form.get('warehouseProductManagement.wmsScreenshotOnDisposition')?.setValue(true); emitFormChange()"
+                                    [disabled]="isReadOnly"
+                                />
+                                <div class="flex-1">
+                                    <label for="wmsScreenshotOnDispositionYes" class="block cursor-pointer">Yes</label>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <input
+                                    type="checkbox"
+                                    id="wmsScreenshotOnDispositionNo"
+                                    class="mt-1"
+                                    [checked]="form.get('warehouseProductManagement.wmsScreenshotOnDisposition')?.value === false"
+                                    (change)="form.get('warehouseProductManagement.wmsScreenshotOnDisposition')?.setValue(false); emitFormChange()"
+                                    [disabled]="isReadOnly"
+                                />
+                                <div class="flex-1">
+                                    <label for="wmsScreenshotOnDispositionNo" class="block cursor-pointer">No</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <div class="form-field">
+                            <label class="block text-sm mb-1">Notes</label>
+                            <textarea
+                                pTextarea
+                                formControlName="notes"
+                                placeholder="Additional notes about product management"
+                                rows="4"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                            ></textarea>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Quality Management</h4>
 
@@ -205,7 +419,7 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                                     </p-checkbox>
                                     <div class="flex-1">
                                         <label for="tempMonitoringAutomatedAlerts" class="block cursor-pointer">
-                                            Automated Alerts
+                                            Automated reports
                                         </label>
                                         <p class="text-xs text-gray-500 mt-1">
                                             Are automated reports with alerts and alarms emailed?
@@ -222,7 +436,7 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                                     </p-checkbox>
                                     <div class="flex-1">
                                         <label for="tempMonitoringClientDownloads" class="block cursor-pointer">
-                                            Client Downloads
+                                            Client downloads and sends
                                         </label>
                                         <p class="text-xs text-gray-500 mt-1">
                                             Does the client download and send reports?
@@ -239,7 +453,7 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                                     </p-checkbox>
                                     <div class="flex-1">
                                         <label for="tempMonitoringSelfInspection" class="block cursor-pointer">
-                                            Self Inspection
+                                            Reviewed during Self Inspection
                                         </label>
                                         <p class="text-xs text-gray-500 mt-1">
                                             Is temperature monitoring reviewed during self inspection?
@@ -279,6 +493,39 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                             </p-dropdown>
                         </div>
 
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-800 mb-3">Sanitation - Reports provided</label>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="flex items-start space-x-3">
+                                    <p-checkbox
+                                        formControlName="sanitationSelfInspection"
+                                        [binary]="true"
+                                        inputId="sanitationSelfInspection"
+                                    >
+                                    </p-checkbox>
+                                    <div class="flex-1">
+                                        <label for="sanitationSelfInspection" class="block cursor-pointer">
+                                            Reviewed during Self Inspection
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start space-x-3">
+                                    <p-checkbox
+                                        formControlName="sanitationClientDownloads"
+                                        [binary]="true"
+                                        inputId="sanitationClientDownloads"
+                                    >
+                                    </p-checkbox>
+                                    <div class="flex-1">
+                                        <label for="sanitationClientDownloads" class="block cursor-pointer">
+                                            Client downloads and sends
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="form-field">
                             <label class="block text-sm mb-1"> Pest Control Vendor </label>
                             <input
@@ -301,6 +548,53 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                                 class="w-full"
                             >
                             </p-dropdown>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-800 mb-3">Pest Control - Reports provided</label>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="flex items-start space-x-3">
+                                    <p-checkbox
+                                        formControlName="pestControlAutomatedAlerts"
+                                        [binary]="true"
+                                        inputId="pestControlAutomatedAlerts"
+                                    >
+                                    </p-checkbox>
+                                    <div class="flex-1">
+                                        <label for="pestControlAutomatedAlerts" class="block cursor-pointer">
+                                            Automated reports
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start space-x-3">
+                                    <p-checkbox
+                                        formControlName="pestControlClientDownloads"
+                                        [binary]="true"
+                                        inputId="pestControlClientDownloads"
+                                    >
+                                    </p-checkbox>
+                                    <div class="flex-1">
+                                        <label for="pestControlClientDownloads" class="block cursor-pointer">
+                                            Client downloads and sends
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start space-x-3">
+                                    <p-checkbox
+                                        formControlName="pestControlSelfInspection"
+                                        [binary]="true"
+                                        inputId="pestControlSelfInspection"
+                                    >
+                                    </p-checkbox>
+                                    <div class="flex-1">
+                                        <label for="pestControlSelfInspection" class="block cursor-pointer">
+                                            Reviewed during Self Inspection
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -416,12 +710,27 @@ import { ContactWithRole } from '../../../../../shared/interfaces/contact.interf
                     >
                     </textarea>
                 </div>
+
+                <div class="border-b border-b-gray-200 pb-6">
+                    <qc-sop-manager
+                        label="3PL/Warehouse SOPs"
+                        [required]="false"
+                        [disabled]="isReadOnly"
+                        [deferredSave]="true"
+                        [initialSops]="initialSopsValue"
+                        (sopsUpdated)="onSopsUpdated($event)"
+                        (sopAdded)="onSopAdded($event)"
+                        (sopRemoved)="onSopRemoved($event)"
+                    />
+                </div>
             </form>
         </div>
     `,
 })
 export class WarehouseDetailsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.WAREHOUSE_DETAILS;
+
+    initialSopsValue: SopWithRelationship[] = [];
 
     @ViewChild('organizationSelector') organizationSelector!: OrganizationSelectorComponent;
 
@@ -446,6 +755,20 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         { label: 'Own Warehouse', value: 'OWN_WAREHOUSE' },
     ];
 
+    statusControlPrimaryOptions = [
+        { label: 'System (electronic WMS)', value: 'System (electronic WMS)' },
+        { label: 'Placard(physical label)', value: 'Placard(physical label)' },
+        { label: 'Both System & Placard', value: 'Both System & Placard' },
+    ];
+
+    productTrackingUnitOptions = [
+        { label: 'Unit', value: 'Unit' },
+        { label: 'Case', value: 'Case' },
+        { label: 'Inner case', value: 'Inner case' },
+        { label: 'Refer to WMS item master', value: 'Refer to WMS item master' },
+        { label: 'Other', value: 'Other' },
+    ];
+
     createForm(): FormGroup {
         return this.fb.group({
             id: [''],
@@ -455,6 +778,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             warehouseWebsite: [''],
             warehouseContactId: [null],
             contacts: [[]],
+            sops: [[]],
             storageType: [''],
             clientImporterDelAnnex: [false],
             hasOwnQms: [false],
@@ -466,8 +790,13 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             tempMonitoringSelfInspection: [false],
             sanitationPerformedBy: [''],
             sanitationSelfInspectionFreq: [''],
+            sanitationSelfInspection: [false],
+            sanitationClientDownloads: [false],
             pestControlVendor: [''],
             pestControlSelfInspectionFreq: [''],
+            pestControlSelfInspection: [false],
+            pestControlClientDownloads: [false],
+            pestControlAutomatedAlerts: [false],
             temperatureControlled: [false],
             temperatureRange: [''],
             gmpCertified: [false],
@@ -476,6 +805,23 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             gdpCertificationNumber: [''],
             specialHandlingRequirements: [''],
             notes: [''],
+            warehouseProductManagement: this.fb.group({
+                id: [''],
+                statusControlPrimary: [''],
+                wmsSystemName: [''],
+                placardControlRef: [''],
+                productTrackingUnit: [''],
+                newProductSetupProcess: [''],
+                storageAmbient15_30C: [false],
+                storageAmbient15_25C: [false],
+                storageColdChain2_8C: [false],
+                storageAerosolCage: [false],
+                storageControlledDrugCage: [false],
+                storageOtherDesc: [''],
+                wmsScreenshotOnReceipt: [false],
+                wmsScreenshotOnDisposition: [false],
+                notes: [''],
+            }),
         });
     }
 
@@ -494,13 +840,55 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
         this.warehouseContacts = this.buildInitialWarehouseContacts();
         this.form.patchValue({
-            contacts: this.warehouseContacts.map((c) => ({
-                contactId: c.id,
-                roleDescription: c.roleDescription,
-                context: c.context,
-            })),
+            contacts: this.buildWarehouseContactsPayload(),
         });
 
+        const sops = (this.initialData as any)?.sops;
+        const sopsArray = Array.isArray(sops) ? sops : [];
+        const sopsHaveIds = sopsArray.some((s: any) => s?.id);
+
+        if (sopsHaveIds) {
+            this.initialSopsValue = sopsArray
+                .filter((s: any) => s && typeof s === 'object' && s.id)
+                .map((s: any) => ({ sop: s }));
+            this.form.patchValue({ sops: this.initialSopsValue }, { emitEvent: false });
+        } else {
+            this.initialSopsValue = [];
+            this.form.patchValue({ sops: [] }, { emitEvent: false });
+        }
+
+        this.emitFormChange();
+    }
+
+    protected override setupFormSubscriptions(): void {
+        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((value) => {
+            this.formChange.emit(this.buildEmitPayload(value));
+        });
+
+        this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
+            this.validationChange.emit(this.isValid);
+        });
+    }
+
+    onSopsUpdated(sops: SopWithRelationship[]): void {
+        this.form.patchValue({ sops: sops });
+        this.emitFormChange();
+    }
+
+    onSopAdded(sopWithRel: SopWithRelationship): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = [...currentSops, sopWithRel];
+        this.form.patchValue({ sops: updatedSops });
+        this.emitFormChange();
+    }
+
+    onSopRemoved(sopId: string): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
+            const id = (sopWithRel as any)?.sop?.id ?? (sopWithRel as any)?.sopId;
+            return id !== sopId;
+        });
+        this.form.patchValue({ sops: updatedSops });
         this.emitFormChange();
     }
 
@@ -570,7 +958,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.form.patchValue({
             organizationId: '',
         });
-        this.formChange.emit(this.form.value);
+        this.formChange.emit(this.buildEmitPayload(this.form.value));
         this.validationChange.emit(this.isValid);
     }
 
@@ -609,11 +997,36 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         }
 
         this.form.patchValue({
-            contacts: this.warehouseContacts.map((c) => ({
-                contactId: c.id,
-                roleDescription: c.roleDescription,
-                context: c.context,
-            })),
+            contacts: this.buildWarehouseContactsPayload(),
+        });
+
+        this.formChange.emit(this.buildEmitPayload(this.form.value));
+        this.validationChange.emit(this.isValid);
+    }
+    onWarehouseContactCreated(contact: any): void {
+
+        const contactData = {
+            ...contact,
+            id: '',
+            _isNew: true,
+        };
+
+        this.form.patchValue({
+            warehouseContactId: '',
+        });
+
+
+        const formData = this.form.value;
+        formData.newContact = contactData;
+        formData._isNew = !formData.id;
+
+        this.formChange.emit(formData);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onWarehouseContactCleared(): void {
+        this.form.patchValue({
+            contacts: this.buildWarehouseContactsPayload(),
         });
         this.emitFormChange();
     }
@@ -621,25 +1034,106 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     onWarehouseContactRemoved(contactId: string): void {
         this.warehouseContacts = this.warehouseContacts.filter((c) => c.id !== contactId);
         this.form.patchValue({
-            contacts: this.warehouseContacts.map((c) => ({
-                contactId: c.id,
-                roleDescription: c.roleDescription,
-                context: c.context,
-            })),
+            contacts: this.buildWarehouseContactsPayload(),
         });
         this.emitFormChange();
     }
 
-    private emitFormChange(): void {
+    private buildWarehouseContactsPayload(): any[] {
+        return (this.warehouseContacts || [])
+            .filter((c: any) => c?.id)
+            .map((c: any) => {
+                const isTemp = typeof c.id === 'string' && c.id.startsWith('temp-');
+                const isNew = !!c._isNew || isTemp;
+
+                if (isNew) {
+                    return {
+                        id: c.id,
+                        _isNew: true,
+                        fullName: c.fullName,
+                        positionTitle: c.positionTitle,
+                        email: c.email,
+                        phone: c.phone,
+                        roleDescription: c.roleDescription,
+                        context: c.context,
+                    };
+                }
+
+                return {
+                    contactId: c.id,
+                    _isUpdated: !!c._isUpdated,
+                    fullName: c.fullName,
+                    positionTitle: c.positionTitle,
+                    email: c.email,
+                    phone: c.phone,
+                    roleDescription: c.roleDescription,
+                    context: c.context,
+                };
+            });
+    }
+
+    emitFormChange(): void {
         const isValid = this.validateFormBeforeSubmission();
-        this.formChange.emit(this.form.value);
+        this.formChange.emit(this.buildEmitPayload(this.form.value));
         this.validationChange.emit(isValid);
     }
 
-    /**
-     * Validates the form before submission
-     * @returns boolean indicating if the form is valid
-     */
+    private buildEmitPayload(rawValue: any): any {
+        const formData = { ...(rawValue as any) } as any;
+
+        if (formData.sops && Array.isArray(formData.sops)) {
+            formData.sops = formData.sops
+                .map((sopWithRel: any) => {
+                    if (sopWithRel?.sopId) {
+                        return sopWithRel;
+                    }
+
+                    const sop = sopWithRel?.sop?.data || sopWithRel?.sop;
+                    if (!sop?.id) {
+                        return null;
+                    }
+
+                    const sopFields: any = {
+                        zenqmsId: sop.zenqmsId,
+                        sopNumber: sop.sopNumber,
+                        sopTitle: sop.sopTitle,
+                        sopRevision: sop.sopRevision,
+                        revisionDate: sop.revisionDate,
+                        nextReviewDate: sop.nextReviewDate,
+                        documentUrl: sop.documentUrl,
+                        managedBy: sop.managedBy,
+                        context: sop.context,
+                        qncSop: sop.qncSop,
+                        lastSyncedAt: sop.lastSyncedAt,
+                        syncStatus: sop.syncStatus,
+                        warehouseDetailId: sop.warehouseDetailId,
+                    };
+
+                    Object.keys(sopFields).forEach((key) => {
+                        if (sopFields[key] === undefined) {
+                            delete sopFields[key];
+                        }
+                    });
+
+                    if (sop._isNew || (typeof sop.id === 'string' && sop.id.startsWith('temp-'))) {
+                        return {
+                            id: sop.id,
+                            _isNew: true,
+                            ...sopFields,
+                        };
+                    }
+
+                    return {
+                        sopId: sop.id,
+                        ...sopFields,
+                    };
+                })
+                .filter(Boolean);
+        }
+
+        return formData;
+    }
+
     validateFormBeforeSubmission(): boolean {
         Object.keys(this.form.controls).forEach((key) => {
             const control = this.form.get(key);
@@ -653,7 +1147,8 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             this.form.get('warehouseName')?.value ||
             this.form.get('warehouseAddress')?.value ||
             this.form.get('warehouseWebsite')?.value ||
-            (Array.isArray(this.form.get('contacts')?.value) && this.form.get('contacts')?.value.length > 0);
+            this.form.get('warehouseContactId')?.value;
+        (Array.isArray(this.form.get('contacts')?.value) && this.form.get('contacts')?.value.length > 0);
 
         if (hasData) {
             const requiredFields = ['organizationId', 'warehouseName', 'storageType'];

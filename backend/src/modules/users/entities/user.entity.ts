@@ -30,6 +30,14 @@ export class UserEntity implements User {
     @Index()
     email: string;
 
+    @ApiProperty({ example: 'John', description: 'User first name', nullable: true })
+    @Column({ type: 'varchar', length: 100, name: 'first_name', nullable: true })
+    firstName: string | null;
+
+    @ApiProperty({ example: 'Doe', description: 'User last name', nullable: true })
+    @Column({ type: 'varchar', length: 100, name: 'last_name', nullable: true })
+    lastName: string | null;
+
     @Exclude()
     @Column({ type: 'varchar', length: 255, select: false })
     password: string;
@@ -63,6 +71,10 @@ export class UserEntity implements User {
     passwordResetToken?: string | null;
 
     @Exclude()
+    @Column({ type: 'timestamp', name: 'password_changed_at', nullable: true, select: false })
+    passwordChangedAt?: Date | null;
+
+    @Exclude()
     @Column({ type: 'varchar', nullable: true, select: false })
     verificationToken?: string | null;
 
@@ -86,7 +98,7 @@ export class UserEntity implements User {
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
 
-    @ApiProperty({ description: 'Timestamp when the record was deleted' })
+    @Exclude()
     @DeleteDateColumn({ type: 'timestamp' })
     deletedAt: Date;
 
@@ -142,4 +154,5 @@ export const ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof UserEntity> = [
     'passwordResetToken',
     'verificationToken',
     'failedLoginAttempts',
+    'passwordChangedAt',
 ];

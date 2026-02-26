@@ -1,0 +1,136 @@
+import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { ClientRecordsService } from '../../../../core/services/client-records.service';
+import { OrganizationResponseDto, ContactWithRoleResponseDto, TESTER_ORGANIZATION_TYPES } from '@qc/shared';
+
+type ContactWithRole = ContactWithRoleResponseDto;
+
+@Component({
+    selector: 'qc-tester-tab',
+    standalone: true,
+    imports: [CommonModule],
+    template: `
+        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc overflow-hidden">
+            <div class="p-6 border-b border-gray-200">
+                <h3 class="text-xl font-semibold text-gray-800">Tester</h3>
+                <p class="text-gray-600 mt-1">Organizations responsible for testing activities</p>
+            </div>
+            <div *ngIf="isLoading()" class="flex justify-center py-8">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
+            </div>
+            <div *ngIf="!isLoading()" class="divide-y divide-gray-200">
+                <div *ngFor="let org of organizations()" class="p-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2">
+                            <div class="flex items-start justify-between mb-4">
+                                <div>
+                                    <h4 class="text-lg font-medium text-gray-900">{{ org.organizationName }}</h4>
+                                    <span class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 mt-1">
+                                        {{ org.organizationType }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Address</label>
+                                    <div class="text-sm font-medium text-gray-900">{{ org.address || 'Not specified' }}</div>
+                                </div>
+                            </div>
+
+                            <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">Notes</label>
+                                <div class="text-sm font-medium text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-1">
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <h5 class="font-medium text-gray-900 mb-3">Key Contacts</h5>
+                                <div class="space-y-2">
+                                    <div *ngFor="let contact of getOrganizationContacts(org.id)">
+                                        <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
+                                        <div class="text-gray-600">{{ contact.positionTitle || '-' }}</div>
+                                        <div *ngIf="contact.roleDescription" class="text-blue-600 text-xs">
+                                            {{ contact.roleDescription }}
+                                        </div>
+                                        <div *ngIf="contact.context" class="text-gray-500 text-xs">
+                                            {{ contact.context }}
+                                        </div>
+                                        <div class="text-gray-500">{{ contact.email || '-' }}</div>
+                                    </div>
+                                    <div *ngIf="getOrganizationContacts(org.id).length === 0" class="text-gray-500">No contacts assigned</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div *ngIf="organizations().length === 0" class="text-center py-8 text-gray-500">
+                    No tester organizations found for this client record
+                </div>
+            </div>
+        </div>
+    `,
+})
+export class TesterTabComponent implements OnInit {
+    private clientRecordsService = inject(ClientRecordsService);
+
+    @Input() clientRecordId!: string;
+
+    isLoading = signal<boolean>(false);
+    organizations = signal<OrganizationResponseDto[]>([]);
+    organizationContacts = signal<Map<string, ContactWithRole[]>>(new Map());
+
+    ngOnInit(): void {
+        this.loadOrganizations();
+    }
+
+    private loadOrganizations() {
+        this.isLoading.set(true);
+
+        this.clientRecordsService
+            .getOrganizationsForClient(this.clientRecordId)
+            .pipe(
+                map((organizations) => {
+                    const orgList = Array.isArray(organizations) ? organizations : [];
+                    const filtered = orgList.filter((org) =>
+                        (TESTER_ORGANIZATION_TYPES as readonly string[]).includes(org.organizationType)
+                    );
+                    this.organizations.set(filtered);
+
+                    const contactsMap = new Map<string, ContactWithRole[]>();
+                    filtered.forEach((org) => {
+                        if (org.contacts && Array.isArray(org.contacts)) {
+                            contactsMap.set(org.id, org.contacts);
+                        } else {
+                            contactsMap.set(org.id, []);
+                        }
+                    });
+                    return contactsMap;
+                }),
+                catchError((error) => {
+                    console.error('Error loading organizations:', error);
+                    this.organizations.set([]);
+                    return of(new Map());
+                }),
+            )
+            .subscribe({
+                next: (contactsMap) => {
+                    this.organizationContacts.set(contactsMap);
+                    this.isLoading.set(false);
+                },
+                error: (error) => {
+                    console.error('Unexpected error:', error);
+                    this.organizations.set([]);
+                    this.organizationContacts.set(new Map());
+                    this.isLoading.set(false);
+                },
+            });
+    }
+
+    getOrganizationContacts(organizationId: string): ContactWithRole[] {
+        return this.organizationContacts().get(organizationId) || [];
+    }
+}

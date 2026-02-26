@@ -2,63 +2,236 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/certificate_of_conformance.schema.json",
   "title": "Certificate of Conformance",
-  "description": "Standardized schema for parsing and validating Certificate of Conformance (CoC) documents, including alias extraction to support LLM-based document understanding.",
+  "description": "Standardized schema for CoC documents featuring qualitative certainty assessments and technical reasoning for every extracted field.",
   "type": "object",
+  "definitions": {
+    "confidence_metadata": {
+      "type": "object",
+      "required": [
+        "value",
+        "confidence",
+        "reasoning"
+      ],
+      "properties": {
+        "value": {
+          "description": "The extracted value from the source text."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Heuristic confidence score (0.00 to 1.00). Higher scores reflect a definitive match."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Technical justification of the confidence score."
+        }
+      }
+    }
+  },
   "properties": {
     "metadata": {
       "type": "object",
       "description": "Document-level metadata and identifiers.",
       "properties": {
         "document_title": {
-          "type": "string",
-          "description": "Title of the document (Certificate of Conformance or Certificate of Compliance).",
-          "aliases": ["Certificate of Compliance", "Certificate of Conformance"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Title of the document (Certificate of Conformance or Certificate of Compliance).",
+                  "aliases": [
+                    "Certificate of Compliance",
+                    "Certificate of Conformance"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "document_issue_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Date the certificate was generated or issued.",
-          "aliases": ["Date of Issue", "Issue Date"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Date the certificate was generated or issued.",
+                  "aliases": [
+                    "Date of Issue",
+                    "Issue Date"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "manufacturer_name": {
-          "type": "string",
-          "description": "Name of the manufacturing company issuing the certificate.",
-          "aliases": ["Manufacturer", "Producer", "Supplier", "Company Name"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Name of the manufacturing company issuing the certificate.",
+                  "aliases": [
+                    "Manufacturer",
+                    "Producer",
+                    "Supplier",
+                    "Company Name"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "manufacturer_address": {
-          "type": "string",
-          "description": "Full manufacturer address including contact details (address, phone, fax).",
-          "aliases": ["Manufacturer Address", "Company Address", "Address"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Full manufacturer address including contact details (address, phone, fax).",
+                  "aliases": [
+                    "Manufacturer Address",
+                    "Company Address",
+                    "Address"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "product_description": {
-          "type": "string",
-          "description": "Name and description of the product being certified.",
-          "aliases": ["Product", "Product Description", "Item Name", "Description of Product"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Name and description of the product being certified.",
+                  "aliases": [
+                    "Product",
+                    "Product Description",
+                    "Item Name",
+                    "Description of Product"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "manufacturer_lot_number": {
-          "type": "string",
-          "description": "Unique batch or lot identifier assigned by manufacturer.",
-          "aliases": ["Lot No.", "Scapa Lot#", "Fill#", "Batch"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Unique batch or lot identifier assigned by manufacturer.",
+                  "aliases": [
+                    "Lot No.",
+                    "Scapa Lot#",
+                    "Fill#",
+                    "Batch"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "approved_by": {
-          "type": "object",
-          "description": "Information about the authorized approver or certifier.",
-          "properties": {
-            "name": { "type": "string" },
-            "title": { "type": "string" }
-          },
-          "aliases": ["Approved By", "Signature", "QA Manager", "Quality Manager", "Batch Release Specialist"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "object",
+                  "description": "Information about the authorized approver or certifier.",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "aliases": [
+                    "Approved By",
+                    "Signature",
+                    "QA Manager",
+                    "Quality Manager",
+                    "Batch Release Specialist"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "certification_standards": {
-          "type": "array",
-          "description": "List of applicable quality standards or certifications.",
-          "items": { "type": "string" },
-          "aliases": ["Quality Compliance", "GMP", "cGMP", "ISO 9001", "ISO 13485", "FDA Registration"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "description": "List of applicable quality standards or certifications.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "aliases": [
+                    "Quality Compliance",
+                    "GMP",
+                    "cGMP",
+                    "ISO 9001",
+                    "ISO 13485",
+                    "FDA Registration"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "comments": {
-          "type": "string",
-          "description": "Any special instructions, storage conditions, or remarks.",
-          "aliases": ["Comments", "Special Instructions", "Handling Notes", "Storage Conditions"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Any special instructions, storage conditions, or remarks.",
+                  "aliases": [
+                    "Comments",
+                    "Special Instructions",
+                    "Handling Notes",
+                    "Storage Conditions"
+                  ]
+                }
+              }
+            }
+          ]
         }
       },
       "required": [
@@ -74,52 +247,187 @@
       "description": "Operational and traceability fields found in most certificates.",
       "properties": {
         "customer_name": {
-          "type": "string",
-          "description": "Recipient or buyer of the product.",
-          "aliases": ["Customer Name", "Client", "Buyer"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Recipient or buyer of the product.",
+                  "aliases": [
+                    "Customer Name",
+                    "Client",
+                    "Buyer"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "manufacturer_part_number": {
-          "type": "string",
-          "description": "Internal SKU or part number assigned by manufacturer.",
-          "aliases": ["Manufacturer PN", "Scapa PN#", "Finished Goods No."]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Internal SKU or part number assigned by manufacturer.",
+                  "aliases": [
+                    "Manufacturer PN",
+                    "Scapa PN#",
+                    "Finished Goods No."
+                  ]
+                }
+              }
+            }
+          ]
         },
         "manufacturing_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Date the product was manufactured.",
-          "aliases": ["Date of Manufacture", "Date/Mfg."]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Date the product was manufactured.",
+                  "aliases": [
+                    "Date of Manufacture",
+                    "Date/Mfg."
+                  ]
+                }
+              }
+            }
+          ]
         },
         "expiry_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Expiration or shelf-life end date.",
-          "aliases": ["Expiry Date", "Expiration Date"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Expiration or shelf-life end date.",
+                  "aliases": [
+                    "Expiry Date",
+                    "Expiration Date"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "quantity": {
-          "type": "string",
-          "description": "Quantity of product produced or shipped, with units.",
-          "aliases": ["Quantity", "Shippable Quantity", "Quantity Shipped"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Quantity of product produced or shipped, with units.",
+                  "aliases": [
+                    "Quantity",
+                    "Shippable Quantity",
+                    "Quantity Shipped"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "form_number": {
-          "type": "string",
-          "description": "Internal template identifier for the document form.",
-          "aliases": ["Form No.", "Form Number", "Document Template ID"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Internal template identifier for the document form.",
+                  "aliases": [
+                    "Form No.",
+                    "Form Number",
+                    "Document Template ID"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "form_revision": {
-          "type": "string",
-          "description": "Version or revision number of the certificate form.",
-          "aliases": ["Form Rev.", "Revision", "Form Revision"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Version or revision number of the certificate form.",
+                  "aliases": [
+                    "Form Rev.",
+                    "Revision",
+                    "Form Revision"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "batch_record_references": {
-          "type": "array",
-          "description": "List of related batch record identifiers.",
-          "items": { "type": "string" },
-          "aliases": ["Master BR #", "MBR #", "Pkg. Batch Set Rev.", "Chem. Batch Set Rev."]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "description": "List of related batch record identifiers.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "aliases": [
+                    "Master BR #",
+                    "MBR #",
+                    "Pkg. Batch Set Rev.",
+                    "Chem. Batch Set Rev."
+                  ]
+                }
+              }
+            }
+          ]
         },
         "deviation_status": {
-          "type": "string",
-          "description": "Indicates if there were manufacturing deviations or reworks.",
-          "aliases": ["Deviation", "Any Reworks/Deviations"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Indicates if there were manufacturing deviations or reworks.",
+                  "aliases": [
+                    "Deviation",
+                    "Any Reworks/Deviations"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -128,88 +436,287 @@
       "description": "Optional fields present in 1-2 manufacturer templates or for regulatory completeness.",
       "properties": {
         "customer_part_number": {
-          "type": "string",
-          "description": "Part number assigned by customer.",
-          "aliases": ["Customer PN#", "Customer Part Number"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Part number assigned by customer.",
+                  "aliases": [
+                    "Customer PN#",
+                    "Customer Part Number"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "customer_lot_number": {
-          "type": "string",
-          "description": "Lot number assigned by customer.",
-          "aliases": ["Customer Lot#", "Customer Lot Number"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Lot number assigned by customer.",
+                  "aliases": [
+                    "Customer Lot#",
+                    "Customer Lot Number"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "purchase_order_number": {
-          "type": "string",
-          "description": "Purchase order identifier provided by the customer.",
-          "aliases": ["Customer PO#", "PO Number"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Purchase order identifier provided by the customer.",
+                  "aliases": [
+                    "Customer PO#",
+                    "PO Number"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "package_size": {
-          "type": "string",
-          "description": "Volume or weight of the package.",
-          "aliases": ["Package Size", "Net Contents"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Volume or weight of the package.",
+                  "aliases": [
+                    "Package Size",
+                    "Net Contents"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "package_type": {
-          "type": "string",
-          "description": "Type of container (e.g., bottle, tube, jar).",
-          "aliases": ["Package Type", "Container Type"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Type of container (e.g., bottle, tube, jar).",
+                  "aliases": [
+                    "Package Type",
+                    "Container Type"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "formula_number": {
-          "type": "string",
-          "description": "Internal formulation or recipe identifier.",
-          "aliases": ["Formula No.", "Formula Number"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Internal formulation or recipe identifier.",
+                  "aliases": [
+                    "Formula No.",
+                    "Formula Number"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "dosage_form": {
-          "type": "string",
-          "description": "Formulation type (e.g., liquid, cream, gel, lip balm).",
-          "aliases": ["Dosage Form", "Form Type"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Formulation type (e.g., liquid, cream, gel, lip balm).",
+                  "aliases": [
+                    "Dosage Form",
+                    "Form Type"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "strength_composition": {
-          "type": "string",
-          "description": "Active ingredient concentration or composition details.",
-          "aliases": ["Strength", "Composition", "Active Ingredient Concentration"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Active ingredient concentration or composition details.",
+                  "aliases": [
+                    "Strength",
+                    "Composition",
+                    "Active Ingredient Concentration"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "material_component_list": {
-          "type": "array",
-          "description": "List of materials or components used (if detailed table available).",
-          "items": {
-            "type": "object",
-            "properties": {
-              "component_name": { "type": "string" },
-              "component_lot_number": { "type": "string" }
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "description": "List of materials or components used (if detailed table available).",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "component_name": {
+                        "type": "string"
+                      },
+                      "component_lot_number": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "aliases": [
+                    "Material List",
+                    "Component List",
+                    "Bill of Materials"
+                  ]
+                }
+              }
             }
-          },
-          "aliases": ["Material List", "Component List", "Bill of Materials"]
+          ]
         },
         "prepared_by": {
-          "type": "object",
-          "description": "Individual who prepared the certificate.",
-          "properties": {
-            "name": { "type": "string" },
-            "title": { "type": "string" }
-          },
-          "aliases": ["Prepared By"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "object",
+                  "description": "Individual who prepared the certificate.",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "aliases": [
+                    "Prepared By"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "reviewed_by": {
-          "type": "object",
-          "description": "Individual who reviewed the certificate.",
-          "properties": {
-            "name": { "type": "string" },
-            "title": { "type": "string" }
-          },
-          "aliases": ["Reviewed By"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "object",
+                  "description": "Individual who reviewed the certificate.",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "aliases": [
+                    "Reviewed By"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "regulatory_product_numbers": {
-          "type": "array",
-          "description": "Regulatory identifiers such as DIN, NPN, or similar.",
-          "items": { "type": "string" },
-          "aliases": ["DIN #", "NPN #", "Regulatory Product Number"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "description": "Regulatory identifiers such as DIN, NPN, or similar.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "aliases": [
+                    "DIN #",
+                    "NPN #",
+                    "Regulatory Product Number"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "importing_country": {
-          "type": "string",
-          "description": "Destination market or importing country.",
-          "aliases": ["Country of Import", "Destination Country"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Destination market or importing country.",
+                  "aliases": [
+                    "Country of Import",
+                    "Destination Country"
+                  ]
+                }
+              }
+            }
+          ]
         }
       }
     }
   },
-  "required": ["metadata"]
+  "required": [
+    "metadata"
+  ]
 }

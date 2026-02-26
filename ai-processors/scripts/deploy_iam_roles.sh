@@ -14,7 +14,7 @@ if [ -f "${ENV_FILE}" ]; then
 fi
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 
 # Colors for output
 GREEN='\033[0;32m'

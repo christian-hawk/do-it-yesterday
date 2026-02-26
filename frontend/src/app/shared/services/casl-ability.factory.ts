@@ -66,17 +66,6 @@ export class CaslAbilityFactory {
                 can([CaslAction.Create, CaslAction.Read, CaslAction.Update, CaslAction.Delete], RbacSubjects.ORGANIZATIONS);
                 break;
 
-            case UserRole.DISPOSITION_CONSULTANT:
-                // Disposition Consultant permissions
-                can(CaslAction.Read, RbacSubjects.CLIENTS);
-                can([CaslAction.Read, CaslAction.Update], RbacSubjects.PROJECTS);
-                can([CaslAction.Read, CaslAction.Update], RbacSubjects.DOCUMENTS);
-                can([CaslAction.Read, CaslAction.Update], RbacSubjects.PRODUCTS);
-                can(CaslAction.Read, RbacSubjects.USERS);
-                can(CaslAction.Read, RbacSubjects.ORGANIZATIONS);
-                // No system config access
-                break;
-
             case UserRole.AUDITOR:
                 // Auditor: Read-only access to everything
                 can(CaslAction.Read, RbacSubjects.CLIENTS);
@@ -128,15 +117,6 @@ export class CaslAbilityFactory {
                 permissions[RbacSubjects.USERS] = ['read'];
                 permissions[RbacSubjects.SYSTEM_CONFIG] = ['read'];
                 permissions[RbacSubjects.ORGANIZATIONS] = ['create', 'read', 'update', 'delete'];
-                break;
-
-            case UserRole.DISPOSITION_CONSULTANT:
-                permissions[RbacSubjects.CLIENTS] = ['read'];
-                permissions[RbacSubjects.PROJECTS] = ['read', 'update'];
-                permissions[RbacSubjects.DOCUMENTS] = ['read', 'update'];
-                permissions[RbacSubjects.PRODUCTS] = ['read', 'update'];
-                permissions[RbacSubjects.USERS] = ['read'];
-                permissions[RbacSubjects.ORGANIZATIONS] = ['read'];
                 break;
 
             case UserRole.AUDITOR:

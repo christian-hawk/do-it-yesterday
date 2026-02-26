@@ -30,7 +30,7 @@ import { AuditLogService, AuditLog } from '@/app/core/services';
                     severity="secondary"
                     variant="outlined"
                     icon="pi pi-arrow-left"
-                    [routerLink]="['/reports/confirmatory-testing', scheduleId()]"
+                    [routerLink]="['/stability/confirmatory-testing', scheduleId()]"
                 />
                 <p-button
                     label="Refresh"

@@ -30,6 +30,22 @@ export class OrganizationsController {
         return plainToInstance(OrganizationResponseDto, organization, { excludeExtraneousValues: true });
     }
 
+    @Post('batch')
+    @ApiOperation({ summary: 'Get organizations by IDs' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                ids: { type: 'array', items: { type: 'string', format: 'uuid' } },
+            },
+            required: ['ids'],
+        },
+    })
+    async findManyByIds(@Body() body: { ids: string[] }): Promise<OrganizationResponseDto[]> {
+        const organizations = await this.organizationService.findByIds(body?.ids);
+        return plainToInstance(OrganizationResponseDto, organizations, { excludeExtraneousValues: true });
+    }
+
     @Get()
     @ApiOperation({ summary: 'Get all organizations with pagination' })
     @ApiPaginatedResponse(OrganizationResponseDto)
@@ -76,6 +92,13 @@ export class OrganizationsController {
     async getContactsForOrganization(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
         const contacts = await this.organizationService.getContacts(id);
         return contacts;
+    }
+
+    @Get(':id/contacts/all')
+    @ApiOperation({ summary: 'Get contacts for an organization id across ORGANIZATION and CLIENT_RECORD entity types' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    async getAllContactsForOrganizationId(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
+        return this.organizationService.getContactsForOrganizationOrClientRecord(id);
     }
 
     @Post(':id/contacts')

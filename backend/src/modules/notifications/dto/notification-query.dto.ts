@@ -36,5 +36,10 @@ export class NotificationQueryDto {
     @IsOptional()
     @IsString()
     isRead?: string;
+
+    @ApiProperty({ example: 'false', description: 'Filter by archived status (true/false)', required: false })
+    @IsOptional()
+    @IsString()
+    isArchived?: string;
 }
 

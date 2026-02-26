@@ -11,7 +11,7 @@ import { PaginatedResult } from '@qc/modules/common';
 import { ConfirmatoryTestingScheduleRepository, YearlyTestRecordRepository } from '../repositories';
 import { ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity } from '../entities';
 import { ProductService } from '@qc/modules/products/services/products.service';
-import { TestingStatus } from '@qc/shared/enums';
+import { TestingStatus, UserRole } from '@qc/shared/enums';
 import { AuditLogService } from '@qc/modules/audit/services/audit-log.service';
 import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
 
@@ -39,7 +39,7 @@ export class ConfirmatoryTestingService {
         private readonly auditLogService: AuditLogService,
     ) {}
 
-    async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ConfirmatoryTestingScheduleEntity>> {
+    async findAll(query: PaginationQueryDto, userId?: string, userRole?: string): Promise<PaginatedResult<ConfirmatoryTestingScheduleEntity>> {
         const { page = 1, limit = 10, search } = query;
         const offset = (page - 1) * limit;
 
@@ -53,6 +53,22 @@ export class ConfirmatoryTestingService {
             qb.andWhere(
                 'schedule.productNumber ILIKE :like OR schedule.productBrandName ILIKE :like OR schedule.din ILIKE :like OR schedule.npn ILIKE :like',
                 { like },
+            );
+        }
+
+        // Non-admin users only see schedules for products linked to their accessible clients
+        if (userId && userRole && userRole !== UserRole.SYSTEM_ADMIN) {
+            qb.andWhere(
+                `schedule.productId IN (
+                    SELECT cirp.product_id
+                    FROM client_information_record_products cirp
+                    WHERE cirp.client_information_record_id IN (
+                        SELECT uca.client_information_record_id
+                        FROM user_client_access uca
+                        WHERE uca.user_id = :userId
+                    )
+                )`,
+                { userId },
             );
         }
 

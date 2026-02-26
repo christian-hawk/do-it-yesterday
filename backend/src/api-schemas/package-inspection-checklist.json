@@ -1,0 +1,531 @@
+{
+  "title": "PackagingInspectionChecklist",
+  "type": "object",
+  "definitions": {
+    "confidence_metadata": {
+      "type": "object",
+      "required": [
+        "value",
+        "confidence",
+        "reasoning"
+      ],
+      "properties": {
+        "value": {
+          "description": "The extracted value from the source text."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Heuristic confidence score (0.00 to 1.00). Higher scores reflect a definitive match."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Technical justification of the confidence score."
+        }
+      }
+    }
+  },
+  "properties": {
+    "document_info": {
+      "type": "object",
+      "properties": {
+        "quality_record_number": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "The QR code number, e.g., QR-014-4"
+                }
+              }
+            }
+          ]
+        },
+        "company_name": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "The client company name, e.g., GEA Farm Technologies Inc."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "section_1_receiving": {
+      "type": "object",
+      "properties": {
+        "receiving_date": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          ]
+        },
+        "receiving_number": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "product_name": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Full brand name, strength, and size"
+                }
+              }
+            }
+          ]
+        },
+        "product_code": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "lot_number": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "quantity_received": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
+        },
+        "damages": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "integer",
+                  "default": 0
+                }
+              }
+            }
+          ]
+        },
+        "retains_samples": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "integer",
+                  "default": 0
+                }
+              }
+            }
+          ]
+        },
+        "quantity_disposition": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "integer",
+                  "description": "Final quantity available for use"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "section_2_product_inspection": {
+      "type": "object",
+      "properties": {
+        "visual_inspection_acceptable": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "inspection_details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "container_type": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/confidence_metadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "Primary",
+                          "Secondary",
+                          "Insert",
+                          "French Insert"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "din_npn": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/confidence_metadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
+              "lot_number_shown": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/confidence_metadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
+              "expiry_date_shown": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/confidence_metadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "comments": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "inspected_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "inspection_date": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "section_3_packaging_component_codes": {
+      "type": "object",
+      "properties": {
+        "primary_front_label_code": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "primary_back_label_code": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "secondary_carton_code": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "insert_code": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "french_insert_code": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "inspected_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "inspection_date": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "section_4_approvals": {
+      "type": "object",
+      "properties": {
+        "meets_packaging_inspection": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "meets_unique_identifier_certificate": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "physical_uic_confirmed": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "deviation_number": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          ]
+        },
+        "approved_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "approval_date_time": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Full timestamp of the digital signature"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "section_1_receiving",
+    "section_4_approvals"
+  ]
+}

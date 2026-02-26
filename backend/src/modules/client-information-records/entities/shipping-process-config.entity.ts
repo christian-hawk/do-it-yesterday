@@ -36,11 +36,11 @@ export class ShippingProcessConfigEntity {
     tempDataLoggersUsed: boolean;
 
     @ApiProperty({ example: 'LIBERO CB, Sensitech', description: 'Type of logger' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
+    @Column({ type: 'text', nullable: true })
     loggerType: string;
 
     @ApiProperty({ example: 'Internal', description: 'Logger location (Internal, External for inbound)' })
-    @Column({ type: 'varchar', length: 50, nullable: true })
+    @Column({ type: 'text', nullable: true })
     loggerLocation: string;
 
     @ApiProperty({ example: true, description: 'Is heated service required?' })
@@ -48,7 +48,7 @@ export class ShippingProcessConfigEntity {
     heatedServiceRequired: boolean;
 
     @ApiProperty({ example: 'November-March', description: 'Date range for heated service' })
-    @Column({ type: 'varchar', length: 100, nullable: true })
+    @Column({ type: 'text', nullable: true })
     heatedServiceDateRange: string;
 
     @ApiProperty({ example: true, description: 'Protect from freezing required (for Outbound)' })
@@ -59,7 +59,7 @@ export class ShippingProcessConfigEntity {
         example: 'DHL Global Forwarding, FedEx Custom Critical, ATS',
         description: 'Transportation provider name',
     })
-    @Column({ type: 'varchar', length: 255, nullable: true })
+    @Column({ type: 'text', nullable: true })
     transportationProviderName: string;
 
     @ApiProperty({ description: 'Client logistics contact ID' })

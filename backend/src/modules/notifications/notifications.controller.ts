@@ -214,6 +214,25 @@ export class NotificationsController {
         return await this.notificationService.findOne(id, userId);
     }
 
+    @Patch(':id/archive')
+    @ApiOperation({ summary: 'Archive a notification' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid', description: 'Notification ID' })
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiResponse({
+        status: 204,
+        description: 'Notification archived successfully',
+    })
+    @ApiResponse({
+        status: 404,
+        description: 'Notification not found',
+    })
+    async archive(
+        @Param('id', ParseUUIDPipe) id: string,
+        @GetCurrentUser('id') userId: string,
+    ): Promise<void> {
+        await this.notificationService.archive(id, userId);
+    }
+
     @Patch(':id/read')
     @ApiOperation({ summary: 'Mark a notification as read' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid', description: 'Notification ID' })
@@ -234,6 +253,17 @@ export class NotificationsController {
         return await this.notificationService.markAsRead(id, userId);
     }
 
+    @Patch('archive-all')
+    @ApiOperation({ summary: 'Archive all notifications for the current user' })
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiResponse({
+        status: 204,
+        description: 'All notifications archived successfully',
+    })
+    async archiveAll(@GetCurrentUser('id') userId: string): Promise<void> {
+        await this.notificationService.archiveAll(userId);
+    }
+
     @Patch('mark-all-read')
     @ApiOperation({ summary: 'Mark all notifications as read for the current user' })
     @HttpCode(HttpStatus.NO_CONTENT)
@@ -243,6 +273,21 @@ export class NotificationsController {
     })
     async markAllAsRead(@GetCurrentUser('id') userId: string): Promise<void> {
         await this.notificationService.markAllAsRead(userId);
+    }
+
+    @Delete()
+    @ApiOperation({ summary: 'Delete all notifications for the current user (optionally filtered by archived status)' })
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiResponse({
+        status: 204,
+        description: 'All notifications deleted successfully',
+    })
+    async removeAll(
+        @GetCurrentUser('id') userId: string,
+        @Query('isArchived') isArchived?: string,
+    ): Promise<void> {
+        const archivedFilter = isArchived === 'true' ? true : isArchived === 'false' ? false : undefined;
+        await this.notificationService.removeAll(userId, archivedFilter);
     }
 
     @Delete(':id')

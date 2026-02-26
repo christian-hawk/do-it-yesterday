@@ -106,6 +106,7 @@ export class SopManagerComponent implements OnInit, OnDestroy {
     label = input<string>('SOPs');
     required = input<boolean>(false);
     disabled = input<boolean>(false);
+    deferredSave = input<boolean>(false);
     initialSops = input<SopWithRelationship[]>([]);
 
     sops = signal<SopWithRelationship[]>([]);
@@ -166,6 +167,8 @@ export class SopManagerComponent implements OnInit, OnDestroy {
             componentInstance.initialData = sopToEdit;
         }
 
+        componentInstance.deferredSave = this.deferredSave();
+
         componentInstance.sopSaved.pipe(takeUntil(this.destroy$)).subscribe((savedSop: SopResponseDto) => {
             const sopWithRel: SopWithRelationship = {
                 sop: savedSop,
@@ -207,6 +210,14 @@ export class SopManagerComponent implements OnInit, OnDestroy {
 
         if (!sopToRemove || !sopToRemove.sop) return;
 
+        if (this.deferredSave()) {
+            const updatedSops = currentSops.filter((sopWithRel) => sopWithRel.sop && sopWithRel.sop.id !== sopId);
+            this.sops.set(updatedSops);
+            this.sopRemoved.emit(sopId);
+            this.sopsUpdated.emit(updatedSops);
+            return;
+        }
+
         this.confirmationService.confirm({
             message: `Are you sure you want to delete SOP "${sopToRemove.sop.sopNumber}"? This action cannot be undone.`,
             header: 'Confirm Delete',
@@ -242,3 +253,4 @@ export class SopManagerComponent implements OnInit, OnDestroy {
         });
     }
 }
+

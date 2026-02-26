@@ -1,7 +1,7 @@
 import { IsNotEmpty, IsString } from 'class-validator';
 
 export class RefreshTokenRequestDto {
-    @IsNotEmpty()
-    @IsString()
+    @IsNotEmpty({ message: 'Invalid request' })
+    @IsString({ message: 'Invalid request' })
     refreshToken: string;
 }

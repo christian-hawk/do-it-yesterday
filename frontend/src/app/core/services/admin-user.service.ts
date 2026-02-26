@@ -41,6 +41,10 @@ export class AdminUserService extends ApiService {
         return this.get<UserResponseDto>(userId).pipe(map((response) => response.data));
     }
 
+    deleteUser(userId: string): Observable<{ message: string }> {
+        return this.delete<{ message: string }>(userId).pipe(map((response) => response.data));
+    }
+
     blockUser(userId: string): Observable<void> {
         return this.postVoid(`${userId}/block`);
     }
@@ -51,5 +55,18 @@ export class AdminUserService extends ApiService {
 
     assignUserRole(userId: string, role: UserRole): Observable<void> {
         return this.putVoid(`${userId}/role`, { role });
+    }
+
+    resetUserMfa(userId: string): Observable<{ message: string; deletedCount: number }> {
+        return this.post<{ message: string; deletedCount: number }>(`${userId}/reset-mfa`, {}).pipe(
+            map((response) => response.data),
+        );
+    }
+
+    updateUser(
+        userId: string,
+        data: { firstName?: string; lastName?: string; email?: string },
+    ): Observable<{ message: string }> {
+        return this.put<{ message: string }>(userId, data).pipe(map((response) => response.data));
     }
 }

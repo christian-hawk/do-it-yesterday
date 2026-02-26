@@ -21,9 +21,11 @@ export class SchemaConverterService {
         LabReport: 'lab-report.json',
         ReceivingInspectionForm: 'receiving-form.json',
         PhysicalInspectionPhoto: 'package-inspection.json',
+        PhysicalInspectionChecklist: 'package-inspection-checklist.json',
         ClientInformationRecord: 'cir.json',
         MasterProductDatabase: 'mpd.json',
         ApprovedCarrier: 'approved-carrier.json',
+        FinishedProductSpecification: 'finished-product-specification.json',
     };
 
     // Map document types to schema names within OpenAPI
@@ -65,6 +67,10 @@ export class SchemaConverterService {
         if (schema.$schema) {
             // Already in JSON Schema format, return as-is
             this.logger.log(`Loaded JSON Schema for ${documentType} from ${filename}`);
+            return schema;
+        } else if (schema.type && schema.properties) {
+            // JSON-Schema-like format (no $schema field). Accept as-is.
+            this.logger.log(`Loaded JSON schema-like format for ${documentType} from ${filename}`);
             return schema;
         } else if (schema.components && schema.components.schemas) {
             // OpenAPI format, convert it

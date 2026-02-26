@@ -277,12 +277,6 @@
                 "qc_regulatory_responsible_for_product_lifecycle": {
                     "type": "boolean"
                 },
-                "test_specifications": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/$defs/TestSpecification"
-                    }
-                },
                 "primary_label_item_codes": {
                     "type": "array",
                     "items": {
@@ -431,23 +425,6 @@
                     "type": "string"
                 },
                 "report_number": {
-                    "type": "string"
-                }
-            }
-        },
-        "TestSpecification": {
-            "type": "object",
-            "properties": {
-                "test_method_name": {
-                    "type": "string"
-                },
-                "test_method_revision_number": {
-                    "type": "string"
-                },
-                "test_method_validation": {
-                    "type": "string"
-                },
-                "validation_approved_date": {
                     "type": "string"
                 }
             }

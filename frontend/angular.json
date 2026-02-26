@@ -22,7 +22,9 @@
                         "outputPath": "dist/frontend",
                         "index": "src/index.html",
                         "browser": "src/main.ts",
-                        "polyfills": ["zone.js"],
+                        "polyfills": [
+                            "zone.js"
+                        ],
                         "tsConfig": "tsconfig.app.json",
                         "inlineStyleLanguage": "css",
                         "assets": [
@@ -45,6 +47,7 @@
                     },
                     "configurations": {
                         "production": {
+                            "sourceMap": false,
                             "budgets": [
                                 {
                                     "type": "initial",
@@ -79,7 +82,7 @@
                         "staging": {
                             "optimization": false,
                             "extractLicenses": false,
-                            "sourceMap": true,
+                            "sourceMap": false,
                             "fileReplacements": [
                                 {
                                     "replace": "src/environments/environment.ts",
@@ -126,7 +129,10 @@
                 "test": {
                     "builder": "@angular-devkit/build-angular:karma",
                     "options": {
-                        "polyfills": ["zone.js", "zone.js/testing"],
+                        "polyfills": [
+                            "zone.js",
+                            "zone.js/testing"
+                        ],
                         "tsConfig": "tsconfig.spec.json",
                         "inlineStyleLanguage": "css",
                         "assets": [
@@ -147,9 +153,9 @@
         }
     },
     "cli": {
-      "cache": {
-        "enabled": false
-      },
-      "analytics": "b11b5a58-1d7b-409d-a080-921de1ab63c1"
+        "cache": {
+            "enabled": false
+        },
+        "analytics": "b11b5a58-1d7b-409d-a080-921de1ab63c1"
     }
 }

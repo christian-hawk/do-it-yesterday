@@ -50,6 +50,10 @@ export enum NotificationType {
     // DOCUMENT WORKFLOW
     // ============================================
     DOCUMENT_UPLOADED = 'DOCUMENT_UPLOADED',
+    DOCUMENT_PROCESSING_COMPLETED = 'DOCUMENT_PROCESSING_COMPLETED',
+    DOCUMENT_PROCESSING_FAILED = 'DOCUMENT_PROCESSING_FAILED',
+    DOCUMENT_PROCESSING_REJECTED = 'DOCUMENT_PROCESSING_REJECTED',
+    DOCUMENT_PROCESSING_STALLED = 'DOCUMENT_PROCESSING_STALLED',
     DOCUMENT_REVIEW_REQUEST = 'DOCUMENT_REVIEW_REQUEST',
     DOCUMENT_APPROVAL_REQUEST = 'DOCUMENT_APPROVAL_REQUEST',
     DOCUMENT_APPROVED = 'DOCUMENT_APPROVED',
@@ -123,6 +127,7 @@ export interface Notification {
     relatedEntityId: string | null;
     relatedEntityType: string | null;
     isRead: boolean;
+    isArchived?: boolean;
     readAt: Date | null;
     createdAt: Date;
     updatedAt?: Date;
@@ -200,6 +205,7 @@ export interface NotificationQueryParams {
     page?: number;
     limit?: number;
     isRead?: boolean;
+    isArchived?: string;
     category?: NotificationCategory;
     priority?: NotificationPriority;
     startDate?: string;

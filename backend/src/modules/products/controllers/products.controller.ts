@@ -18,18 +18,22 @@ import {
     Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { validateFileContent } from '@qc/modules/common/utils/file-validation.util';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
-import { JWTAuthGuard, Public } from '@qc/modules/auth';
+import { JWTAuthGuard, Public, GetCurrentUser } from '@qc/modules/auth';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import { InProcessDocumentDto, DocumentStatusDto } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
+import { UserBasicInfo } from '@qc/modules/users/interfaces';
 import {
     PaginationQueryDto,
     CreateProductRequestDto,
     UpdateProductRequestDto,
     ProductResponseDto,
     ProductOrganizationRoleResponseDto,
+    CreateProductOrganizationRoleRequestDto,
+    UpdateProductOrganizationRoleRequestDto,
     CreateApprovedCarrierRequestDto,
     UpdateApprovedCarrierRequestDto
 } from '@qc/shared/dto/backend';
@@ -44,6 +48,7 @@ import { PackagingComponentsService } from '../services/packaging-components.ser
 import { BatchRecordsService } from '../services/batch-records.service';
 import { ChangeControlFormsService } from '../services/change-control-forms.service';
 import { DeviationsService } from '../services/deviations.service';
+import { ProductVersioningService } from '../services/product-versioning.service';
 import {
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
@@ -78,6 +83,7 @@ export class ProductController {
         private readonly deviationsService: DeviationsService,
         private readonly mlJobStatusService: MLJobStatusService,
         private readonly organizationService: OrganizationService,
+        private readonly productVersioningService: ProductVersioningService,
     ) { }
 
     private parseDate(dateString?: string): Date | null {
@@ -122,6 +128,23 @@ export class ProductController {
                     format: 'binary',
                     description: 'The PDF or Excel file to upload',
                 },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Optional. Client Information Record ID to associate products with',
+                },
+                targetVersionMajor: {
+                    type: 'string',
+                    description: 'Optional. Target major version number',
+                },
+                targetVersionMinor: {
+                    type: 'string',
+                    description: 'Optional. Target minor version number',
+                },
+                upgradeMajor: {
+                    type: 'string',
+                    description: 'Optional. Whether to upgrade to major version (true/false)',
+                },
             },
             required: ['pdfFile'],
         },
@@ -142,7 +165,18 @@ export class ProductController {
     })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<any> {
+    async uploadPdf(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: {
+            clientRecordId?: string;
+            targetVersionMajor?: string;
+            targetVersionMinor?: string;
+            upgradeMajor?: string;
+            isCreateNew?: string;
+            comment?: string;
+        },
+        @GetCurrentUser() user: UserBasicInfo,
+    ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
@@ -153,7 +187,19 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
-        return await this.productService.processAndStoreDocument(file);
+        validateFileContent(file);
+
+        // Parse version parameters
+        const versionConfig = {
+            clientRecordId: body?.clientRecordId,
+            targetVersionMajor: body?.targetVersionMajor ? Number.parseInt(body.targetVersionMajor, 10) : undefined,
+            targetVersionMinor: body?.targetVersionMinor ? Number.parseInt(body.targetVersionMinor, 10) : undefined,
+            upgradeMajor: body?.upgradeMajor === 'true',
+            isCreateNew: body?.isCreateNew === 'true',
+            comment: body?.comment,
+        };
+
+        return await this.productService.processAndStoreDocument(file, user.id, versionConfig);
     }
 
     @Public()
@@ -171,6 +217,18 @@ export class ProductController {
         return await this.productService.handleMLCallback(documentId, payload);
     }
 
+    @Get('documents/all')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all MPD documents with their processing status' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of all MPD documents',
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getAllDocuments(): Promise<any[]> {
+        return await this.productService.getAllDocuments();
+    }
+
     @Get('documents/in-process')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all MPD documents currently being processed by ML pipeline' })
@@ -180,8 +238,8 @@ export class ProductController {
         type: [InProcessDocumentDto],
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.getInProcessDocuments('MPD');
+    async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.syncAllInProcessDocuments('MPD');
     }
 
     @Post('documents/:documentId/sync-status')
@@ -205,6 +263,169 @@ export class ProductController {
         // Fetch updated document to return status
         const doc = await this.productService.getDocumentById(documentId);
 
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        return {
+            documentId: doc.id,
+            mlJobStatus: doc.mlJobStatus!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            mlValidationStatus: doc.mlValidationStatus || undefined,
+            parseStatus: doc.parseStatus || 'Pending',
+            mlErrorMessage: doc.mlErrorMessage || undefined,
+        };
+    }
+
+    @Post('documents/:documentId/cancel')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Cancel ML processing job for an MPD document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'ML processing job cancelled successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                message: { type: 'string' },
+                documentId: { type: 'string', format: 'uuid' },
+                mlJobStatus: { type: 'string' },
+            },
+        },
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request - Document not in cancellable state' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async cancelMLJob(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<any> {
+        return await this.productService.cancelMLJob(documentId);
+    }
+
+    @Post('finished-product-specifications/upload')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Upload Finished Product Specification document (PDF) for AI processing and extraction' })
+    @ApiBody({
+        description:
+            'Finished Product Specification document upload. Use multipart/form-data with fields: file (file) and productId (string UUID).',
+        schema: {
+            type: 'object',
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                    description: 'The PDF file to upload',
+                },
+                productId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Product ID to associate this document with.',
+                },
+            },
+            required: ['file', 'productId'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully and sent to ML pipeline for processing' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadFinishedProductSpecifications(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: { productId: string; upgradeMajor?: string | boolean; comment?: string },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        if (!body?.productId) {
+            throw new BadRequestException('productId is required');
+        }
+
+        const allowedMimeTypes = ['application/pdf'];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF files are allowed');
+        }
+
+        validateFileContent(file);
+
+        return await this.productService.processAndStoreFinishedProductSpecificationDocument(
+            body.productId,
+            userId,
+            file,
+            body.upgradeMajor,
+            body.comment,
+        );
+    }
+
+    @Public()
+    @Post('finished-product-specifications/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Finished Product Specification document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleFinishedProductSpecificationsMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleFinishedProductSpecificationMLCallback(documentId, payload);
+    }
+
+    @Get('finished-product-specifications/documents/in-process')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all Finished Product Specification documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getFinishedProductSpecificationsInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('FINISHED_PRODUCT_SPECIFICATION');
+    }
+
+    @Get(':productId/finished-product-specification-document')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get the latest Finished Product Specification document for a product' })
+    @ApiParam({ name: 'productId', description: 'Product ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Latest FPS document metadata' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Product or document not found' })
+    async getLatestFPSDocumentForProduct(
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<any> {
+        const product = await this.productService.findOne(productId);
+        if (!product) {
+            throw new NotFoundException('Product not found');
+        }
+
+        const document = await this.productService.getLatestFinishedProductSpecificationByProductId(productId);
+        return document;
+    }
+
+    @Post('finished-product-specifications/documents/:documentId/sync-status')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually sync ML job status for a Finished Product Specification document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document status synced successfully',
+        type: DocumentStatusDto,
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async syncFinishedProductSpecificationsDocumentStatus(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<DocumentStatusDto> {
+        await this.mlJobStatusService.syncJobStatus(documentId, 'FINISHED_PRODUCT_SPECIFICATION');
+
+        const doc = await this.productService.getFinishedProductSpecificationDocumentById(documentId);
         if (!doc) {
             throw new NotFoundException('Document not found');
         }
@@ -248,7 +469,8 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadApprovedCarrier(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { clientRecordId: string },
+        @Body() body: { clientRecordId: string; upgradeMajor?: string | boolean; comment?: string },
+        @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -267,7 +489,15 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
         }
 
-        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, file);
+        validateFileContent(file);
+
+        return await this.productService.processAndStoreApprovedCarrierDocument(
+            body.clientRecordId,
+            userId,
+            file,
+            body.upgradeMajor,
+            body.comment,
+        );
     }
 
     @Public()
@@ -334,8 +564,8 @@ export class ProductController {
     @Get()
     @ApiOperation({ summary: 'Get all products with pagination' })
     @ApiPaginatedResponse(ProductResponseDto, { description: 'Products retrieved successfully' })
-    async findAll(@Query() query: PaginationQueryDto) {
-        const products = await this.productService.findAll(query);
+    async findAll(@Query() query: PaginationQueryDto, @GetCurrentUser() user: UserBasicInfo) {
+        const products = await this.productService.findAll(query, user.id, user.role);
         return {
             ...products,
             items: plainToInstance(ProductResponseDto, products.items),
@@ -400,7 +630,13 @@ export class ProductController {
         await this.productService.findOne(id);
 
         const roles = await this.productOrganizationRoleService.findByProductId(id);
-        return plainToInstance(ProductOrganizationRoleResponseDto, roles);
+        return plainToInstance(
+            ProductOrganizationRoleResponseDto,
+            roles.map((role: any) => ({
+                ...role,
+                organizationName: role?.organization?.organizationName,
+            })),
+        );
     }
 
     @Post(':id/organization-roles')
@@ -421,8 +657,7 @@ export class ProductController {
     @ApiResourceResponse(ProductOrganizationRoleResponseDto, { status: 201 })
     async addOrganizationRole(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body()
-        body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+        @Body() body: CreateProductOrganizationRoleRequestDto,
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.create({
             productId: id,
@@ -431,7 +666,10 @@ export class ProductController {
             isPrimaryForRole: body.isPrimaryForRole || false,
             notes: body.notes,
         });
-        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+        return plainToInstance(ProductOrganizationRoleResponseDto, {
+            ...(role as any),
+            organizationName: (role as any)?.organization?.organizationName,
+        });
     }
 
     @Patch(':id/organization-roles/:roleId')
@@ -452,10 +690,13 @@ export class ProductController {
     async updateOrganizationRole(
         @Param('id', ParseUUIDPipe) id: string,
         @Param('roleId', ParseUUIDPipe) roleId: string,
-        @Body() body: { roleType?: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+        @Body() body: UpdateProductOrganizationRoleRequestDto,
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.update(roleId, body);
-        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+        return plainToInstance(ProductOrganizationRoleResponseDto, {
+            ...(role as any),
+            organizationName: (role as any)?.organization?.organizationName,
+        });
     }
 
     @Delete(':id/organization-roles/:roleId')
@@ -561,6 +802,133 @@ export class ProductController {
         @Param('carrierId', ParseUUIDPipe) carrierId: string,
     ): Promise<void> {
         await this.productService.deleteApprovedCarrier(id, carrierId);
+    }
+
+    @Get(':id/testing-requirements/pending')
+    @ApiOperation({ summary: 'Get pending testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Pending testing requirements retrieved successfully',
+        type: [ProductTestingRequirementsEntity],
+    })
+    async getPendingTestingRequirements(@Param('id', ParseUUIDPipe) id: string): Promise<ProductTestingRequirementsEntity[]> {
+        await this.productService.findOne(id);
+        const requirements = await this.productTestingRequirementsService.findByProductIdAndStatus(id, 'Pending');
+        return plainToInstance(ProductTestingRequirementsEntity, requirements);
+    }
+
+    @Get(':id/testing-requirements/pending/count')
+    @ApiOperation({ summary: 'Get count of pending testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Pending count retrieved successfully' })
+    async getPendingTestingRequirementsCount(@Param('id', ParseUUIDPipe) id: string): Promise<{ count: number }> {
+        // Verify product exists and user has access
+        await this.productService.findOne(id);
+
+        const count = await this.productTestingRequirementsService.countByProductIdAndStatus(id, 'Pending');
+        return { count };
+    }
+
+    @Post(':id/testing-requirements/review')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Review and approve pending testing requirements with version upgrade' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                upserts: {
+                    type: 'array',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            testMethod: { type: 'string' },
+                            testDescription: { type: 'string' },
+                            testSpecifications: { type: 'string' },
+                            testRevision: { type: 'string' },
+                            isIdentity: { type: 'boolean' },
+                            isConfirmatory: { type: 'boolean' },
+                            isRelease: { type: 'boolean' },
+                            isFull: { type: 'boolean' },
+                        },
+                    },
+                },
+                deletes: { type: 'array', items: { type: 'string', format: 'uuid' } },
+                upgradeMajor: { type: 'boolean' },
+                comment: { type: 'string' },
+                fpsDocumentMetadata: {
+                    type: 'object',
+                    properties: {
+                        documentTitle: { type: 'string' },
+                        documentVersion: { type: 'string' },
+                        documentNumber: { type: 'string' },
+                    },
+                },
+            },
+            required: ['upserts', 'deletes', 'upgradeMajor', 'comment'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'Testing requirements reviewed and version upgraded' })
+    async reviewPendingTestingRequirements(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body()
+        body: {
+            upserts: Array<{
+                id?: string;
+                testMethod?: string;
+                testDescription?: string;
+                testSpecifications?: string;
+                testRevision?: string;
+                isIdentity?: boolean;
+                isConfirmatory?: boolean;
+                isRelease?: boolean;
+                isFull?: boolean;
+            }>;
+            deletes: string[];
+            upgradeMajor: boolean;
+            comment: string;
+            fpsDocumentMetadata?: {
+                documentTitle?: string;
+                documentVersion?: string;
+                documentNumber?: string;
+            };
+        },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
+        return await this.productService.reviewPendingTestingRequirements(id, body, userId);
+    }
+
+    @Post(':id/testing-requirements/reject-pending')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Reject all pending testing requirements without version upgrade' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                comment: { type: 'string' },
+            },
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'Pending testing requirements rejected',
+        schema: {
+            type: 'object',
+            properties: {
+                success: { type: 'boolean' },
+                deletedCount: { type: 'number' },
+            },
+        },
+    })
+    async rejectPendingTestingRequirements(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: { comment?: string },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<{ success: boolean; deletedCount: number }> {
+        return await this.productService.rejectPendingTestingRequirements(id, body.comment, userId);
     }
 
     @Post(':id/testing-requirements')
@@ -1109,6 +1477,99 @@ export class ProductController {
             uicExpiry: this.parseDate(updateProductDto.uicExpiry),
         } as any);
         return plainToInstance(ProductResponseDto, product);
+    }
+
+    @Patch(':id/bulk-update')
+    @ApiOperation({ summary: 'Bulk update a product (basic info + nested sections) in a single transaction' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateProductRequestDto })
+    @ApiResourceResponse(ProductResponseDto, { description: 'Product bulk-updated successfully' })
+    async bulkUpdate(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: any,
+        @GetCurrentUser() user: UserBasicInfo,
+    ): Promise<ProductResponseDto> {
+        const updateData = {
+            ...body,
+            userId: body?.userId || user?.id,
+        };
+        const product = await this.productService.bulkUpdate(id, updateData);
+        return plainToInstance(ProductResponseDto, product);
+    }
+
+    // ============================================
+    // VERSIONING ENDPOINTS
+    // ============================================
+
+    @Get(':id/versions')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get version history for a product' })
+    @ApiParam({ name: 'id', description: 'Product ID' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version history retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    versionMajor: { type: 'number' },
+                    versionMinor: { type: 'number' },
+                    versionString: { type: 'string' },
+                    versionCreatedAt: { type: 'string', format: 'date-time' },
+                    versionCreatedBy: { type: 'string', format: 'uuid' },
+                    creatorEmail: { type: 'string' },
+                },
+            },
+        },
+    })
+    async getVersionHistory(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
+        const product = await this.productService.findOne(id);
+        if (!product) {
+            throw new NotFoundException('Product not found');
+        }
+        return await this.productVersioningService.getVersionHistory(id);
+    }
+
+    @Get(':id/versions/:versionMajor/:versionMinor/changes')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get changes for a specific version' })
+    @ApiParam({ name: 'id', description: 'Product ID' })
+    @ApiParam({ name: 'versionMajor', description: 'Major version number' })
+    @ApiParam({ name: 'versionMinor', description: 'Minor version number' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version changes retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    changeType: { type: 'string' },
+                    fieldName: { type: 'string' },
+                    fieldLabel: { type: 'string' },
+                    oldValue: { type: 'string' },
+                    newValue: { type: 'string' },
+                    changeCategory: { type: 'string' },
+                    createdAt: { type: 'string', format: 'date-time' },
+                },
+            },
+        },
+    })
+    async getVersionChanges(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('versionMajor') versionMajor: string,
+        @Param('versionMinor') versionMinor: string,
+    ): Promise<any[]> {
+        const major = parseInt(versionMajor, 10);
+        const minor = parseInt(versionMinor, 10);
+
+        if (isNaN(major) || isNaN(minor)) {
+            throw new BadRequestException('Invalid version numbers');
+        }
+
+        return await this.productVersioningService.getVersionChanges(id, major, minor);
     }
 
     @Delete(':id')

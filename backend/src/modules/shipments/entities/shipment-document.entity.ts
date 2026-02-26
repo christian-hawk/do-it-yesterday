@@ -39,6 +39,9 @@ export class ShipmentDocumentEntity {
     @Column({ type: 'text', nullable: true, name: 'storage_uri' })
     storageUri: string | null;
 
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'text', nullable: true, name: 'sha256' })
     sha256: string | null;
 
@@ -59,6 +62,23 @@ export class ShipmentDocumentEntity {
 
     @Column({ type: 'decimal', precision: 5, scale: 4, nullable: true, name: 'confidence' })
     confidence: number | null; // Document-level confidence from ML pipeline (0-1 range)
+
+    // When a document is replaced by a new version, this points to the replacement document.
+    // Documents with replacedById set should be excluded from Review Parsed Data view,
+    // but remain in the disposition for audit trail purposes.
+    @Column({ type: 'uuid', nullable: true, name: 'replaced_by_id' })
+    replacedById: string | null;
+
+    @ManyToOne(() => ShipmentDocumentEntity, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'replaced_by_id' })
+    replacedBy: ShipmentDocumentEntity | null;
+
+    @ApiProperty({
+        description: 'Testing category for CertificateOfAnalysis documents: RELEASE, FULL, CONFIRMATORY, IDENTITY',
+        nullable: true
+    })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'testing_category' })
+    testingCategory: string | null;
 
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;

@@ -68,7 +68,7 @@ export class NotificationsService implements OnDestroy {
      */
     private playNotificationSound(): void {
         const prefs = this.preferencesSignal();
-        
+
         // Only play sound if preferences are loaded and sound is enabled
         if (prefs && prefs.soundEnabled && this.notificationAudio) {
             this.notificationAudio.currentTime = 0; // Reset to start
@@ -237,6 +237,45 @@ export class NotificationsService implements OnDestroy {
     }
 
     /**
+     * Delete all notifications (optionally filtered by archived status)
+     */
+    deleteAllNotifications(isArchived?: string): Observable<void> {
+        return this.apiService.deleteAllNotifications(isArchived).pipe(
+            tap(() => {
+                this.notificationsSignal.set([]);
+                this.unreadCountSignal.set(0);
+                this.statsSignal.set(null);
+            })
+        );
+    }
+
+    /**
+     * Archive a notification
+     */
+    archiveNotification(notificationId: string): Observable<void> {
+        return this.apiService.archiveNotification(notificationId).pipe(
+            tap(() => {
+                this.notificationsSignal.update((notifications: Notification[]) =>
+                    notifications.filter((n) => n.id !== notificationId)
+                );
+            })
+        );
+    }
+
+    /**
+     * Archive all notifications
+     */
+    archiveAllNotifications(): Observable<void> {
+        return this.apiService.archiveAllNotifications().pipe(
+            tap(() => {
+                this.notificationsSignal.set([]);
+                this.unreadCountSignal.set(0);
+                this.statsSignal.set(null);
+            })
+        );
+    }
+
+    /**
      * Get notifications by category
      */
     getNotificationsByCategory(category: NotificationCategory): Observable<Notification[]> {
@@ -311,7 +350,7 @@ export class NotificationsService implements OnDestroy {
      */
     addNotification(notification: Notification): void {
         this.notificationsSignal.update((notifications: Notification[]) => [notification, ...notifications]);
-        
+
         // Update total count in stats
         const currentStats = this.statsSignal();
         if (currentStats) {
@@ -406,6 +445,10 @@ export class NotificationsService implements OnDestroy {
 
             // Documents
             DOCUMENT_UPLOADED: NotificationCategory.DOCUMENT_WORKFLOW,
+            DOCUMENT_PROCESSING_COMPLETED: NotificationCategory.DOCUMENT_WORKFLOW,
+            DOCUMENT_PROCESSING_FAILED: NotificationCategory.DOCUMENT_WORKFLOW,
+            DOCUMENT_PROCESSING_REJECTED: NotificationCategory.DOCUMENT_WORKFLOW,
+            DOCUMENT_PROCESSING_STALLED: NotificationCategory.DOCUMENT_WORKFLOW,
             DOCUMENT_REVIEW_REQUEST: NotificationCategory.DOCUMENT_WORKFLOW,
             DOCUMENT_APPROVAL_REQUEST: NotificationCategory.DOCUMENT_WORKFLOW,
             DOCUMENT_APPROVED: NotificationCategory.DOCUMENT_WORKFLOW,

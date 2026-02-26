@@ -6,7 +6,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class ProductTestingRequirementsService {
-    constructor(private readonly productTestingRequirementsRepository: ProductTestingRequirementsRepository) {}
+    constructor(private readonly productTestingRequirementsRepository: ProductTestingRequirementsRepository) { }
 
     async create(data: Partial<ProductTestingRequirementsEntity>): Promise<ProductTestingRequirementsEntity> {
         const testingRequirement = this.productTestingRequirementsRepository.create(data);
@@ -19,7 +19,7 @@ export class ProductTestingRequirementsService {
 
         const [items, totalCount] = await this.productTestingRequirementsRepository.findAndCountExtended({
             where: {},
-            orderBy: { field: 'testType', direction: 'ASC' },
+            orderBy: { field: 'testMethod', direction: 'ASC' },
             limit,
             offset,
         });
@@ -50,8 +50,22 @@ export class ProductTestingRequirementsService {
     async findByProductId(productId: string): Promise<ProductTestingRequirementsEntity[]> {
         return await this.productTestingRequirementsRepository.findAllExtended({
             where: { productId },
-            orderBy: { field: 'testType', direction: 'ASC' },
+            orderBy: { field: 'testMethod', direction: 'ASC' },
         });
+    }
+
+    async findByProductIdAndStatus(productId: string, status: string): Promise<ProductTestingRequirementsEntity[]> {
+        return await this.productTestingRequirementsRepository.findAllExtended({
+            where: { productId, status },
+            orderBy: { field: 'testMethod', direction: 'ASC' },
+        });
+    }
+
+    async countByProductIdAndStatus(productId: string, status: string): Promise<number> {
+        const items = await this.productTestingRequirementsRepository.findAllExtended({
+            where: { productId, status },
+        });
+        return items.length;
     }
 
     async update(

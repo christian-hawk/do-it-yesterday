@@ -94,8 +94,9 @@ export class ProductOrganizationRoleService {
     async update(id: string, data: Partial<ProductOrganizationRoleEntity>): Promise<ProductOrganizationRoleEntity> {
         const productOrganizationRole = await this.findOne(id);
 
-        if (data.isPrimaryForRole && data.roleType) {
-            await this.clearPrimaryForRole(productOrganizationRole.productId, data.roleType);
+        const roleTypeToCheck = data.roleType || productOrganizationRole.roleType;
+        if (data.isPrimaryForRole && roleTypeToCheck) {
+            await this.clearPrimaryForRole(productOrganizationRole.productId, roleTypeToCheck);
         }
 
         Object.assign(productOrganizationRole, data);

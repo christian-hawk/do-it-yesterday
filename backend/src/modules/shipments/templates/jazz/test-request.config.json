@@ -13,6 +13,13 @@
       "description": "Select product from shipment"
     },
     {
+      "name": "documentNumber",
+      "label": "Document Number",
+      "type": "text",
+      "required": true,
+      "description": "Enter document number (e.g., JV-QDOC-XXXXX)"
+    },
+    {
       "name": "batchNumber",
       "label": "Batch/Lot Number",
       "type": "text",
@@ -44,6 +51,13 @@
         }
       ],
       "description": "Select type of testing"
+    },
+    {
+      "name": "signature",
+      "label": "Signature",
+      "type": "dropdown",
+      "required": false,
+      "description": "Select user for digital signature"
     }
   ],
   "pdfConfig": {

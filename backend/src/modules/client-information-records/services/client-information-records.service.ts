@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { DataSource } from 'typeorm';
 import {
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
@@ -6,15 +8,32 @@ import {
     ClientInformationRecordProductStorageRepository,
     CirDocumentsRepository,
 } from '../repositories';
-import { ClientInformationRecordEntity } from '../entities';
+import { ClientInformationRecordEntity, ChangeCategory, ClientInformationRecordDocumentApprovalEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
-import { EntityContactService } from '@qc/modules/contacts';
+import { EntityContactService, ContactService } from '@qc/modules/contacts';
 import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole, OrganizationType, ServicesProvidedType } from '@qc/shared/enums';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { CirVersioningService } from './cir-versioning.service';
+import { NotificationService } from '@qc/modules/notifications/services';
+import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { v4 as uuid } from 'uuid';
+import {
+    RecallProcessConfigService,
+    DispositionProcessConfigService,
+    ComplaintsProcessConfigService,
+    PvProcessConfigService,
+    TempExcursionPostReleaseConfigService,
+    ReturnsProcessConfigService,
+    DestructionProcessConfigService,
+    HcLotReleaseConfigService,
+    MedicalDeviceReleaseConfigService,
+    MandatoryProblemReportingConfigService,
+    ShippingProcessConfigService,
+} from './index';
+import { WarehouseDetailsService } from '@qc/modules/warehouses/services';
 
 interface CreateClientInformationRecordData
     extends Omit<
@@ -42,6 +61,7 @@ interface UpdateClientInformationRecordData
 export class ClientInformationRecordService {
     private readonly logger = new Logger(ClientInformationRecordService.name);
 
+
     constructor(
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
         private readonly generalOverviewRepository: ClientInformationRecordGeneralOverviewRepository,
@@ -50,9 +70,14 @@ export class ClientInformationRecordService {
         private readonly productService: ProductService,
         private readonly organizationService: OrganizationService,
         private readonly entityContactService: EntityContactService,
+        private readonly contactService: ContactService,
         private readonly cirDocumentsRepository: CirDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        private readonly cirVersioningService: CirVersioningService,
+        private readonly notificationService: NotificationService,
+        private readonly dataSource: DataSource,
+        private readonly moduleRef: ModuleRef,
     ) { }
 
     /**
@@ -187,12 +212,24 @@ export class ClientInformationRecordService {
      * @returns Promise containing the updated client information record entity
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
-    async update(id: string, data: UpdateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
+    async update(id: string, data: UpdateClientInformationRecordData, userId?: string, versionUpgrade?: any): Promise<ClientInformationRecordEntity> {
         const { generalOverview, licensableActivities, productStorageConfigs, clientQualityManualContactIds, ...clientRecordData } = data;
 
         const clientRecord = await this.findOne(id);
 
-        // Check if document number is being changed and if it already exists
+        // Store old data for version tracking (before any changes)
+        let oldDataForTracking: any = null;
+        if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId) {
+            // Fetch full record with relations to get array data
+            const oldRecord = await this.findOne(id);
+            oldDataForTracking = {
+                ...oldRecord,
+                generalOverview: oldRecord.generalOverview || [],
+                licensableActivities: oldRecord.licensableActivities || [],
+                productStorageConfigs: oldRecord.productStorageConfigs || [],
+            };
+        }
+
         if (clientRecordData.documentNumber && clientRecordData.documentNumber !== clientRecord.documentNumber) {
             const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber, id);
             if (exists) {
@@ -200,8 +237,26 @@ export class ClientInformationRecordService {
             }
         }
 
+        if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined) {
+
+            // Calculate next version
+            const nextVersion = this.cirVersioningService.calculateNextVersion(
+                {
+                    versionMajor: clientRecord.versionMajor,
+                    versionMinor: clientRecord.versionMinor,
+                    versionString: clientRecord.versionString,
+                },
+                versionUpgrade.upgradeMajor,
+            );
+
+            // Update version fields
+            clientRecord.versionMajor = nextVersion.versionMajor;
+            clientRecord.versionMinor = nextVersion.versionMinor;
+        }
+
         Object.assign(clientRecord, clientRecordData);
-        const updatedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
+        await this.clientInformationRecordRepository.save(clientRecord);
+
 
         if (generalOverview !== undefined) {
             await this.updateGeneralOverview(id, generalOverview);
@@ -219,8 +274,84 @@ export class ClientInformationRecordService {
             await this.updateClientQualityManualContacts(id, clientQualityManualContactIds);
         }
 
+        const updatedClientRecord = await this.findOne(id);
+
+        if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId && oldDataForTracking) {
+            const changes: any[] = [];
+
+
+            this.cirVersioningService.trackBasicInfoChanges(
+                changes,
+                oldDataForTracking,
+                updatedClientRecord,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+
+            const oldGeneralOverview = this.normalizeOldArrayData(oldDataForTracking.generalOverview, 'overviewType');
+            const newGeneralOverview = this.normalizeNewArrayData(generalOverview, updatedClientRecord.generalOverview, 'overviewType');
+            await this.trackArrayPropertyChanges(
+                changes,
+                oldGeneralOverview,
+                newGeneralOverview,
+                'generalOverview',
+                'General Overview',
+                ChangeCategory.GENERAL_OVERVIEW,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+            const oldLicensableActivities = this.normalizeOldArrayData(oldDataForTracking.licensableActivities, 'activityType');
+            const newLicensableActivities = this.normalizeNewArrayData(licensableActivities, updatedClientRecord.licensableActivities, 'activityType');
+            await this.trackArrayPropertyChanges(
+                changes,
+                oldLicensableActivities,
+                newLicensableActivities,
+                'licensableActivities',
+                'Licensable Activities',
+                ChangeCategory.LICENSABLE_ACTIVITIES,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+            const oldProductStorageConfigs = this.normalizeOldArrayData(oldDataForTracking.productStorageConfigs, 'storageType');
+            const newProductStorageConfigs = this.normalizeNewArrayData(productStorageConfigs, updatedClientRecord.productStorageConfigs, 'storageType');
+            await this.trackArrayPropertyChanges(
+                changes,
+                oldProductStorageConfigs,
+                newProductStorageConfigs,
+                'productStorageConfigs',
+                'Product Storage',
+                ChangeCategory.PRODUCT_STORAGE,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+            if (changes.length > 0) {
+                await this.clientInformationRecordRepository.manager.save('cir_version_changes', changes);
+
+                await this.cirVersioningService.logVersionUpdateAudit(
+                    userId,
+                    id,
+                    updatedClientRecord.versionMajor,
+                    updatedClientRecord.versionMinor,
+                    changes,
+                );
+            }
+        }
+
         return await this.findOne(id);
     }
+
 
     /**
      * Removes a client information record from the database using soft deletion.
@@ -257,7 +388,7 @@ export class ClientInformationRecordService {
             throw new NotFoundException(`Product with ID "${productId}" not found`);
         }
 
-        if (!clientRecord.products.some((p) => p.id === productId)) {
+        if (!clientRecord.products.some((p) => p.id === productId || p.productName === product.productName)) {
             clientRecord.products.push(product);
             await this.clientInformationRecordRepository.save(clientRecord);
         }
@@ -535,7 +666,20 @@ export class ClientInformationRecordService {
                 .andWhere('record.deleted_at IS NULL')
                 .getCount();
 
-            return count > 0;
+            if (count > 0) return true;
+
+            // Also check if user has access through shipment assignments
+            const assignedCount = await this.clientInformationRecordRepository.manager.query(
+                `SELECT 1 FROM shipment_assignees sa
+                 JOIN shipments s ON s.id = sa.shipment_id
+                 WHERE sa.user_id = $1
+                 AND s.customer = $2
+                 AND s.deleted_at IS NULL
+                 LIMIT 1`,
+                [userId, clientId],
+            );
+
+            return assignedCount.length > 0;
         } catch {
             // If there's an error (e.g., record doesn't exist), return false
             return false;
@@ -567,9 +711,8 @@ export class ClientInformationRecordService {
                 throw new NotFoundException(`User with ID ${userId} not found`);
             }
 
-            // Prevent granting access to System Admins and QC Officers as they already have full access
-            if (user.role === 'System Administrator' || user.role === 'Quality Control Officer') {
-                console.log(`Skipping access grant for ${user.role} - they already have full access`);
+            // Prevent granting access to System Admins as they already have full access
+            if (user.role === UserRole.SYSTEM_ADMIN) {
                 return; // Skip granting access as they already have it through their role
             }
 
@@ -683,7 +826,7 @@ export class ClientInformationRecordService {
         documentNumber?: string,
         userId?: string,
     ): Promise<[ClientInformationRecordEntity[], number]> {
-        // First, get the client IDs that the user has access to
+        // Get client IDs from explicit user_client_access grants
         const accessQuery = this.clientInformationRecordRepository.manager
             .createQueryBuilder()
             .select('uca.client_information_record_id')
@@ -691,7 +834,25 @@ export class ClientInformationRecordService {
             .where('uca.user_id = :userId', { userId });
 
         const clientIds = await accessQuery.getRawMany();
-        const clientIdList = clientIds.map((item: any) => item.uca_client_information_record_id as string);
+        const clientIdSet = new Set(
+            clientIds.map((item: any) => item.uca_client_information_record_id as string),
+        );
+
+        // Also get client IDs from shipment assignments
+        const assignedClients = await this.clientInformationRecordRepository.manager.query(
+            `SELECT DISTINCT s.customer
+             FROM shipment_assignees sa
+             JOIN shipments s ON s.id = sa.shipment_id
+             WHERE sa.user_id = $1
+             AND s.customer IS NOT NULL
+             AND s.deleted_at IS NULL`,
+            [userId],
+        );
+        for (const row of assignedClients) {
+            clientIdSet.add(row.customer as string);
+        }
+
+        const clientIdList = Array.from(clientIdSet);
 
         if (clientIdList.length === 0) {
             return [[], 0];
@@ -724,7 +885,7 @@ export class ClientInformationRecordService {
      * @returns boolean - True if the role has full access
      */
     private hasFullAccess(userRole: UserRole): boolean {
-        return userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER;
+        return userRole === UserRole.SYSTEM_ADMIN;
     }
 
     /**
@@ -767,8 +928,8 @@ export class ClientInformationRecordService {
                 .leftJoin('client_information_records', 'cir', 'cir.id = uca.client_information_record_id')
                 .where('u.deleted_at IS NULL')
                 .andWhere('cir.deleted_at IS NULL')
-                .andWhere('u.role NOT IN (:...adminRoles)', {
-                    adminRoles: ['System Administrator', 'Quality Control Officer'],
+                .andWhere('u.role != :adminRole', {
+                    adminRole: UserRole.SYSTEM_ADMIN,
                 })
                 .orderBy('uca.created_at', 'DESC');
 
@@ -799,6 +960,14 @@ export class ClientInformationRecordService {
     async processAndStoreDocument(
         clientRecordId: string | undefined,
         file: Express.Multer.File | undefined,
+        userId?: string,
+        versionConfig?: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+            isCreateNew?: boolean;
+            comment?: string;
+        },
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -808,6 +977,7 @@ export class ClientInformationRecordService {
         // Use document ID as the unique identifier until client record is created
         const doc = await this.cirDocumentsRepository.save({
             clientInformationRecordId: clientRecordId || null, // Only set if provided, otherwise null
+            uploadedBy: userId || null, // Track who uploaded the document
             type: 'ClientInformationRecord',
             filename: file.originalname,
             mimeType: file.mimetype,
@@ -857,6 +1027,12 @@ export class ClientInformationRecordService {
 
             this.logger.log(`CIR document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
 
+            // Store version configuration in the document record for stateless retrieval during callback
+            if (versionConfig) {
+                await this.cirDocumentsRepository.update({ id: doc.id } as any, { versionConfig } as any);
+                this.logger.log(`Persisted version config for document ${doc.id}: ${JSON.stringify(versionConfig)}`);
+            }
+
             return {
                 documentId: doc.id,
                 clientRecordId: clientRecordId || null,
@@ -892,23 +1068,68 @@ export class ClientInformationRecordService {
 
         // Handle FAILED status
         if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for CIR document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
             await this.cirDocumentsRepository.update(
                 { id: documentId } as any,
                 {
                     parseStatus: 'Failed',
                     mlJobStatus: payload.status,
                     mlProcessingCompletedAt: new Date(),
-                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                    mlErrorMessage: extractedErrorMessage,
                 } as any,
             );
 
-            this.logger.error(`ML processing failed for CIR document ${documentId}: ${payload.errorMessage || payload.rejectionReason}`);
-            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+            if ((doc as any).uploadedBy) {
+                await this.createNotification((doc as any).uploadedBy, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (CIR)`,
+                    message: `${doc.filename} • ${extractedErrorMessage}`,
+                    actionUrl: '/clients/records',
+                    metadata: { entityType: 'CIR', documentId, mlJobId: doc.mlJobId, status: payload.status },
+                });
+            }
+
+            this.logger.error(`ML processing failed for CIR document ${documentId}: ${extractedErrorMessage}`);
+            return { status: 'failed', message: extractedErrorMessage };
         }
 
         // Handle COMPLETED status
         if (payload.status === 'COMPLETED') {
+
             try {
+                const jobStatus = (doc as any).mlJobStatus;
+                const alreadyCompletedOnce =
+                    jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                    (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
+                    !!(doc as any).parsedAt;
+
+                if (alreadyCompletedOnce) {
+                    this.logger.warn(`Duplicate completed callback ignored for CIR document ${documentId}`);
+                    return {
+                        status: 'success',
+                        confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                    };
+                }
                 // Download extracted data from S3
                 if (!payload.resultUrl) {
                     throw new Error('Missing resultUrl in callback payload');
@@ -917,8 +1138,6 @@ export class ClientInformationRecordService {
                 this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
-                // Get or create client record ID
-                // If document already has a client_information_record_id, use it; otherwise create new one
                 let finalClientRecordId = (doc as any).clientInformationRecordId;
 
                 if (!finalClientRecordId) {
@@ -929,9 +1148,14 @@ export class ClientInformationRecordService {
                     this.logger.log(`Using existing client information record ID: ${finalClientRecordId}`);
                 }
 
-                // Store extracted data in database (this will create the client record if it doesn't exist)
-                // Returns the actual client record ID used (may differ if found by document_number)
-                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData);
+                // Retrieve persisted version config from document
+                const versionConfig = (doc as any).versionConfig;
+                if (versionConfig) {
+                    this.logger.log(`Retrieved version config from document ${documentId}: ${JSON.stringify(versionConfig)}`);
+                }
+
+                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData, (doc as any).uploadedBy, versionConfig, (doc as any).mlJobId);
+
 
                 // Update document with client_information_record_id and mark as parsed
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
@@ -950,34 +1174,93 @@ export class ClientInformationRecordService {
 
                 this.logger.log(`Successfully processed ML callback for CIR document ${documentId}, linked to client record ${actualClientRecordId}`);
 
+                // Send success notification to the user who uploaded the document
+                if ((doc as any).uploadedBy) {
+                    try {
+                        // Fetch the client record to get document number and version info
+                        const clientRecord = await this.clientInformationRecordRepository.findOne({
+                            where: { id: actualClientRecordId } as any,
+                        });
+
+                        if (clientRecord) {
+                            const isNewVersion = versionConfig && (versionConfig.targetVersionMajor || versionConfig.upgradeMajor);
+
+                            await this.notificationService.create({
+                                userId: (doc as any).uploadedBy,
+                                type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                                priority: NotificationPriority.NORMAL,
+                                title: isNewVersion ? 'CIR Version Upgrade Successful' : 'CIR Import Successful',
+                                message: isNewVersion
+                                    ? `Client Information Record "${clientRecord.documentNumber}" has been successfully upgraded to version ${clientRecord.versionString}.`
+                                    : `Client Information Record "${clientRecord.documentNumber}" (${clientRecord.clientName}) has been successfully imported as version ${clientRecord.versionString}.`,
+                                metadata: {
+                                    documentNumber: clientRecord.documentNumber,
+                                    clientRecordId: actualClientRecordId,
+                                    version: clientRecord.versionString,
+                                    versionMajor: clientRecord.versionMajor,
+                                    versionMinor: clientRecord.versionMinor,
+                                    confidence: payload.confidence,
+                                },
+                                actionUrl: `/clients/records/${actualClientRecordId}`,
+                                relatedEntityId: actualClientRecordId,
+                                relatedEntityType: 'client_information_record',
+                            });
+                        }
+                    } catch (notificationError) {
+                        this.logger.error(`Failed to send success notification: ${notificationError.message}`);
+                    }
+                }
+
                 return {
                     status: 'success',
                     clientRecordId: actualClientRecordId,
                     confidence: payload.confidence,
                 };
             } catch (error) {
-                this.logger.error(`Failed to process extracted data: ${error.message}`, error.stack);
+                this.logger.error(`Failed to process ML callback for document ${documentId}: ${error.message}`, error.stack);
 
+                // Update document status to failed
                 await this.cirDocumentsRepository.update(
                     { id: documentId } as any,
                     {
                         parseStatus: 'Failed',
                         mlJobStatus: 'FAILED',
                         mlProcessingCompletedAt: new Date(),
-                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                        mlErrorMessage: error.message,
                     } as any,
                 );
+
+                // Send failure notification to the user who uploaded the document
+                if ((doc as any).uploadedBy) {
+                    try {
+                        await this.notificationService.create({
+                            userId: (doc as any).uploadedBy,
+                            type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                            category: NotificationCategory.DOCUMENT_WORKFLOW,
+                            priority: NotificationPriority.HIGH,
+                            title: 'CIR Import Failed',
+                            message: `Failed to process Client Information Record document. Error: ${error.message}`,
+                            metadata: {
+                                documentId: documentId,
+                                errorMessage: error.message,
+                            },
+                            relatedEntityId: documentId,
+                            relatedEntityType: 'cir_document',
+                        });
+                    } catch (notificationError) {
+                        this.logger.error(`Failed to send failure notification: ${notificationError.message}`);
+                    }
+                }
 
                 throw error;
             }
         }
-
-        return { status: 'unknown' };
     }
 
     /**
-     * Get a CIR document by ID
-     */
+    * Get a CIR document by ID
+    */
     async getDocumentById(documentId: string) {
         return await this.cirDocumentsRepository.findOne({ where: { id: documentId } as any });
     }
@@ -989,6 +1272,14 @@ export class ClientInformationRecordService {
     async storeExtractedData(
         clientRecordId: string,
         extractedData: any,
+        userId?: string, // Optional user ID for versioning
+        versionConfig?: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+            comment?: string;
+        },
+        mlJobId?: string, // ML job ID for document tracking
     ): Promise<string> {
         this.logger.log(`Storing extracted data for client record ${clientRecordId}`);
 
@@ -1004,11 +1295,15 @@ export class ClientInformationRecordService {
                 // Step 1: Update Client Information Record and get client organization ID
                 let clientOrgId: string | null = null;
                 if (extractedData.client_information_record) {
+                    this.logger.log(`Updating client record ${clientRecordId}`);
                     const result = await this.updateClientRecord(
                         clientRecordId,
                         extractedData.client_information_record,
                         manager,
                         contactMap,
+                        userId, // Pass userId for versioning
+                        versionConfig, // Pass version config
+                        mlJobId
                     );
                     clientOrgId = result.clientOrgId;
                     actualClientRecordId = result.finalClientRecordId;
@@ -1019,12 +1314,22 @@ export class ClientInformationRecordService {
                     for (const org of extractedData.organizations) {
                         const orgId = await this.processOrganization(org, manager);
                         if (orgId) {
-                            organizationMap.set(org.organization_name, orgId);
-                            await manager.query(
-                                `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
-                                     VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+                            const orgType = org.organization_type || OrganizationType.CLIENT;
+                            organizationMap.set(this.buildOrganizationTypeNameKey(org.organization_name, orgType), orgId);
+                            organizationMap.set(this.buildOrganizationNameKey(org.organization_name), orgId);
+                            const existingCirOrgLink = await manager.query(
+                                `SELECT 1 FROM client_information_record_organizations
+                                 WHERE client_information_record_id = $1 AND organization_id = $2
+                                 LIMIT 1`,
                                 [actualClientRecordId, orgId],
                             );
+                            if (!existingCirOrgLink || existingCirOrgLink.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
+                                     VALUES ($1, $2)`,
+                                    [actualClientRecordId, orgId],
+                                );
+                            }
                             // }
 
                             // Process contacts for this organization
@@ -1072,12 +1377,19 @@ export class ClientInformationRecordService {
                             productMap.set(product.product_name, productId);
 
                             // Link product to client record
-                            await manager.query(
-                                `INSERT INTO client_information_record_products (client_information_record_id, product_id)
-                             VALUES ($1, $2)
-                             ON CONFLICT DO NOTHING`,
+                            const existingCirProductLink = await manager.query(
+                                `SELECT 1 FROM client_information_record_products
+                                 WHERE client_information_record_id = $1 AND product_id = $2
+                                 LIMIT 1`,
                                 [actualClientRecordId, productId],
                             );
+                            if (!existingCirProductLink || existingCirProductLink.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO client_information_record_products (client_information_record_id, product_id)
+                                     VALUES ($1, $2)`,
+                                    [actualClientRecordId, productId],
+                                );
+                            }
 
                             // Process product-organization roles
                             await this.processProductOrganizationRoles(product, productId, organizationMap, manager);
@@ -1113,6 +1425,22 @@ export class ClientInformationRecordService {
                     await this.processDocumentApproval(actualClientRecordId, extractedData.client_information_record.approval, manager);
                 }
 
+                // Step 7: Track version changes AFTER all entities have been saved
+                const versionInfo = (manager as any).__versionInfo;
+                if (versionInfo) {
+                    this.logger.log(`Tracking version changes for ${versionInfo.versionMajor}.${versionInfo.versionMinor}`);
+                    await this.trackVersionChanges(
+                        versionInfo.recordId,
+                        versionInfo.versionMajor,
+                        versionInfo.versionMinor,
+                        versionInfo.userId,
+                        manager,
+                        versionInfo.oldData,
+                        versionInfo.mlJobId,
+                        versionInfo.comment,
+                    );
+                }
+
                 this.logger.log(`Successfully stored all extracted data for client record ${actualClientRecordId} (original ID: ${clientRecordId})`);
             });
 
@@ -1124,33 +1452,90 @@ export class ClientInformationRecordService {
     }
 
     /**
-     * Helper: Create or update client record with extracted data
-     * Returns the client organization ID and the final client record ID used
-     */
+    * Helper: Create or update client record with extracted data
+    * Returns the client organization ID and the final client record ID used
+    */
     private async updateClientRecord(
         clientRecordId: string,
         cirData: any,
         manager: any,
         contactMap: Map<string, string>,
+        userId?: string, // Optional user ID for versioning
+        versionConfig?: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+            isCreateNew?: boolean; // Flag to indicate if user selected "Create New"
+            comment?: string;
+        },
+        mlJobId?: string,
     ): Promise<{ clientOrgId: string | null; finalClientRecordId: string }> {
         let finalClientRecordId = clientRecordId;
 
         try {
             let existing = await manager.query(
-                `SELECT id FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                `SELECT id, version_major, version_minor, version_string,
+                        client_name, client_address, client_website, as_of_date, 
+                        services_provided_by_qc, general_overview_notes, document_control_to_client, 
+                        sop_training_delivery_electronically, sop_training_delivery_onsite, sop_training_arranged_by
+                 FROM client_information_records 
+                 WHERE id = $1 AND deleted_at IS NULL`,
                 [clientRecordId],
             );
+            this.logger.log(`Found existing client record by ID: ${clientRecordId}`);
 
             finalClientRecordId = clientRecordId;
-            if ((!existing || existing.length === 0) && cirData.document_number && cirData.client_name) {
-                const existingByDocNumberAndClientName = await manager.query(
-                    `SELECT id FROM client_information_records WHERE document_number = $1 AND client_name = $2 AND deleted_at IS NULL`,
+            let isNewDocument = false;
+
+
+            if ((!existing || existing.length === 0) && cirData.document_number) {
+                const existingByDocNumber = await manager.query(
+                    `SELECT id, version_major, version_minor, version_string, 
+                            client_name, client_address, client_website, as_of_date, 
+                            services_provided_by_qc, general_overview_notes, document_control_to_client, 
+                            sop_training_delivery_electronically, sop_training_delivery_onsite, sop_training_arranged_by
+                     FROM client_information_records 
+                     WHERE document_number = $1 AND client_name = $2 AND deleted_at IS NULL`,
                     [cirData.document_number, cirData.client_name],
                 );
-                if (existingByDocNumberAndClientName && existingByDocNumberAndClientName.length > 0) {
-                    finalClientRecordId = existingByDocNumberAndClientName[0].id;
-                    existing = existingByDocNumberAndClientName;
-                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number} and client_name: ${cirData.client_name}, using ID: ${finalClientRecordId}`);
+                if (existingByDocNumber && existingByDocNumber.length > 0) {
+                    // Check if user selected "Create New" but document already exists
+                    if (versionConfig?.isCreateNew && userId) {
+                        this.logger.warn(`User selected "Create New" but document ${cirData.document_number} and client_name: ${cirData.client_name} already exists`);
+
+                        // Send notification to user about duplicate document
+                        try {
+                            await this.notificationService.create({
+                                userId: userId,
+                                type: NotificationType.CIR_DUPLICATE_DOCUMENT_ERROR,
+                                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                                priority: NotificationPriority.HIGH,
+                                title: 'Failed to Create New Client',
+                                message: `Failed to create new Client Information Record. Document "${cirData.document_number}" and Client: ${cirData.client_name} already exists in the system.`,
+                                metadata: {
+                                    documentNumber: cirData.document_number,
+                                    existingRecordId: existingByDocNumber[0].id,
+                                    existingVersion: existingByDocNumber[0].version_string,
+                                },
+                                actionUrl: `/clients/records/${existingByDocNumber[0].id}`,
+                                relatedEntityId: existingByDocNumber[0].id,
+                                relatedEntityType: 'client_information_record',
+                            });
+                        } catch (notificationError) {
+                            this.logger.error(`Failed to send duplicate document notification: ${notificationError.message}`);
+                        }
+
+                        throw new ConflictException(`Document "${cirData.document_number}" already exists. Please select "Update Existing Client" instead.`);
+                    }
+
+                    finalClientRecordId = existingByDocNumber[0].id;
+                    existing = existingByDocNumber;
+
+                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number} and client_name: ${cirData.client_name}, will create minor version upgrade`);
+                } else {
+                    // New document - will create v1.0
+                    isNewDocument = true;
+                    this.logger.log(`New document detected: ${cirData.document_number} and client_name: ${cirData.client_name}, will create v1.0`);
                 }
             }
 
@@ -1161,6 +1546,7 @@ export class ClientInformationRecordService {
             if (cirData.client_name) updateData.clientName = cirData.client_name;
             if (cirData.client_address) updateData.clientAddress = cirData.client_address;
             if (cirData.client_website) updateData.clientWebsite = cirData.client_website;
+            if (cirData.mah_holder !== undefined) updateData.mahHolder = cirData.mah_holder;
             if (cirData.services_provided_by_qc) {
                 updateData.servicesProvidedByQc = cirData.services_provided_by_qc as ServicesProvidedType;
             }
@@ -1193,14 +1579,43 @@ export class ClientInformationRecordService {
                 }
             }
 
-            if (!existing || existing.length === 0) {
+            // Handle versioning based on document status
+            if (isNewDocument || (!existing || existing.length === 0)) {
+
+                let initialVersionMajor = 1;
+                let initialVersionMinor = 0;
+
+
+                const deletedRecords = await manager.query(
+                    `SELECT version_major, version_minor
+                     FROM client_information_records
+                     WHERE document_number = $1
+                     AND deleted_at IS NOT NULL
+                     ORDER BY version_major DESC, version_minor DESC
+                     LIMIT 1`,
+                    [updateData.documentNumber],
+                );
+
+                if (deletedRecords && deletedRecords.length > 0) {
+                    const highestDeletedMajor = deletedRecords[0].version_major;
+                    initialVersionMajor = highestDeletedMajor + 1;
+                    initialVersionMinor = 0;
+                    this.logger.log(
+                        `Found deleted client record "${updateData.documentNumber}" with version ${highestDeletedMajor}.${deletedRecords[0].version_minor}. Starting new record at version ${initialVersionMajor}.${initialVersionMinor}`,
+                    );
+                } else {
+                    this.logger.log(`No deleted records found for "${updateData.documentNumber}". Starting at version 1.0`);
+                }
+
+                this.logger.log(`Creating new client information record v${initialVersionMajor}.${initialVersionMinor} for document: ${finalClientRecordId}`);
                 const newRecord = await manager.query(
                     `INSERT INTO client_information_records 
-                 (id, document_number, as_of_date, client_name, client_address, client_website, services_provided_by_qc, 
+                 (id, document_number, as_of_date, client_name, client_address, client_website, mah_holder, services_provided_by_qc, 
                   general_overview_notes, document_control_to_client, sop_training_provided, sop_training_delivery_electronically, 
                   sop_training_delivery_onsite, sop_training_arranged_by, gmp_training_provided, gmp_training_delivery_electronically,
-                  gmp_training_delivery_onsite, gmp_training_arranged_by, client_quality_manual_reference_number)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                  gmp_training_delivery_onsite, gmp_training_arranged_by, client_quality_manual_reference_number,version_major, version_minor, 
+                  version_created_at, version_created_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                  RETURNING id`,
                     [
                         finalClientRecordId,
@@ -1209,6 +1624,7 @@ export class ClientInformationRecordService {
                         updateData.clientName || null,
                         updateData.clientAddress || null,
                         updateData.clientWebsite || null,
+                        updateData.mahHolder ?? null,
                         updateData.servicesProvidedByQc || null,
                         updateData.generalOverviewNotes || null,
                         updateData.documentControlToClient || null,
@@ -1221,9 +1637,101 @@ export class ClientInformationRecordService {
                         updateData.gmpTrainingDeliveryOnsite || false,
                         updateData.gmpTrainingArrangedBy || null,
                         updateData.clientQualityManualReferenceNumber || null,
+                        initialVersionMajor,
+                        initialVersionMinor,
+                        new Date(), // version_created_at
+                        userId || null, // version_created_by
                     ],
                 );
-                this.logger.log(`Created new client information record with ID: ${finalClientRecordId}`);
+                this.logger.log(`Created new client information record v${initialVersionMajor}.${initialVersionMinor} with ID: ${finalClientRecordId}`);
+            } else if (existing && existing.length > 0) {
+                // EXISTING DOCUMENT: Create NEW version record and mark old as not latest
+                this.logger.log(`Creating new version record for document: ${finalClientRecordId}`);
+                const previousRecord = existing[0];
+
+                // Calculate version based on config or default logic
+                let newVersionMajor: number;
+                let newVersionMinor: number;
+
+                if (versionConfig?.targetVersionMajor !== undefined && versionConfig?.targetVersionMinor !== undefined) {
+                    // Use user-specified target version
+                    newVersionMajor = versionConfig.targetVersionMajor;
+                    newVersionMinor = versionConfig.targetVersionMinor;
+                    this.logger.log(`Using user-specified version: ${newVersionMajor}.${newVersionMinor}`);
+                } else if (versionConfig?.upgradeMajor) {
+                    // User chose major upgrade
+                    newVersionMajor = previousRecord.version_major + 1;
+                    newVersionMinor = 0;
+                    this.logger.log(`User selected major upgrade: ${newVersionMajor}.${newVersionMinor}`);
+                } else {
+
+                    newVersionMajor = previousRecord.version_major;
+                    newVersionMinor = previousRecord.version_minor + 1;
+
+                }
+
+                const newVersionString = `${newVersionMajor}.${newVersionMinor}`;
+
+                // Fetch ALL old data BEFORE updating (for change tracking)
+                const oldData = await this.fetchCompleteRecordData(previousRecord.id, manager);
+
+                // Update existing record with new version data (keep same ID)
+                await manager.query(
+                    `UPDATE client_information_records 
+                     SET document_number = $1,
+                         as_of_date = $2,
+                         client_name = $3,
+                         client_address = $4,
+                         client_website = $5,
+                         mah_holder = $6,
+                         services_provided_by_qc = $7,
+                         general_overview_notes = $8,
+                         document_control_to_client = $9,
+                         sop_training_delivery_electronically = $10,
+                         sop_training_delivery_onsite = $11,
+                         sop_training_arranged_by = $12,
+                         version_major = $13,
+                         version_minor = $14,
+                         version_created_at = $15,
+                         version_created_by = $16,
+                         updated_at = NOW()
+                     WHERE id = $17`,
+                    [
+                        updateData.documentNumber || previousRecord.document_number,
+                        updateData.asOfDate || null,
+                        updateData.clientName || null,
+                        updateData.clientAddress || null,
+                        updateData.clientWebsite || null,
+                        updateData.mahHolder ?? null,
+                        updateData.servicesProvidedByQc || null,
+                        updateData.generalOverviewNotes || null,
+                        updateData.documentControlToClient || null,
+                        updateData.sopTrainingDeliveryElectronically || false,
+                        updateData.sopTrainingDeliveryOnsite || false,
+                        updateData.sopTrainingArrangedBy || null,
+                        newVersionMajor,
+                        newVersionMinor,
+                        new Date(), // version_created_at
+                        userId || null, // version_created_by
+                        previousRecord.id, // Keep same ID
+                    ],
+                );
+
+                // Keep using the same record ID
+                finalClientRecordId = previousRecord.id;
+
+                this.logger.log(`Updated record to version ${newVersionString} for document ${cirData.document_number}, ID: ${finalClientRecordId}`);
+
+                // Store version info for later use
+                (manager as any).__versionInfo = {
+                    recordId: previousRecord.id,
+                    versionMajor: newVersionMajor,
+                    versionMinor: newVersionMinor,
+                    userId: userId || null,
+                    oldData: oldData,
+                    mlJobId: mlJobId,
+                    comment: versionConfig?.comment,
+                };
             }
 
             // Update general overview, licensable activities, and product storage
@@ -1275,11 +1783,7 @@ export class ClientInformationRecordService {
                 }
             }
 
-            // Update existing record if it exists and there's data to update
-            if ((existing && existing.length > 0) && Object.keys(updateData).length > 0) {
-                await manager.update('client_information_records', { id: finalClientRecordId }, updateData);
-                this.logger.log(`Updated existing client information record with ID: ${finalClientRecordId}`);
-            }
+
 
             // Step: Create or find client organization and link it to the client record
             let clientOrgId: string | null = null;
@@ -1323,12 +1827,19 @@ export class ClientInformationRecordService {
                 }
 
                 // Link client organization to client record
-                await manager.query(
-                    `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
-                 VALUES ($1, $2)
-                 ON CONFLICT DO NOTHING`,
+                const existingClientOrgLink = await manager.query(
+                    `SELECT 1 FROM client_information_record_organizations
+                     WHERE client_information_record_id = $1 AND organization_id = $2
+                     LIMIT 1`,
                     [finalClientRecordId, clientOrgId],
                 );
+                if (!existingClientOrgLink || existingClientOrgLink.length === 0) {
+                    await manager.query(
+                        `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
+                         VALUES ($1, $2)`,
+                        [finalClientRecordId, clientOrgId],
+                    );
+                }
             }
 
             // Step: Process client contacts and link them to the client record
@@ -1440,6 +1951,12 @@ export class ClientInformationRecordService {
                     hasMdel: orgData.has_mdel !== undefined ? orgData.has_mdel : false,
                     hasNhpSiteLicence: orgData.has_nhp_site_licence !== undefined ? orgData.has_nhp_site_licence : false,
                     hasDealersLicence: orgData.has_dealers_licence !== undefined ? orgData.has_dealers_licence : false,
+                    qualityAgreement: orgData.quality_agreement || null,
+                    isWholesaleLicenseConfirmed:
+                        orgData.wholesale_licence_status?.is_confirmed !== undefined
+                            ? orgData.wholesale_licence_status?.is_confirmed
+                            : null,
+                    wholesaleLicenseMethod: orgData.wholesale_licence_status?.confirmation_method || null,
                     sampleRetentionAnnex: orgData.sample_retention_annex || null,
                     additionalLicensableActivities: orgData.additional_licensable_activities || null,
                     notes: orgData.notes || null,
@@ -1466,9 +1983,10 @@ export class ClientInformationRecordService {
                     `INSERT INTO organizations
                      (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence,
                       dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence,
+                      quality_agreement, is_wholesale_license_confirmed, wholesale_license_method,
                       sample_retention_annex, additional_licensable_activities, notes,
                       testing_service_api, testing_service_id, testing_service_confirmatory, testing_service_stability)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                      RETURNING id`,
                     [
                         orgData.organization_name,
@@ -1484,6 +2002,11 @@ export class ClientInformationRecordService {
                         orgData.has_mdel || false,
                         orgData.has_nhp_site_licence || false,
                         orgData.has_dealers_licence || false,
+                        orgData.quality_agreement || null,
+                        orgData.wholesale_licence_status?.is_confirmed !== undefined
+                            ? orgData.wholesale_licence_status?.is_confirmed
+                            : null,
+                        orgData.wholesale_licence_status?.confirmation_method || null,
                         orgData.sample_retention_annex || null,
                         orgData.additional_licensable_activities || null,
                         orgData.notes || null,
@@ -1501,6 +2024,91 @@ export class ClientInformationRecordService {
             this.logger.error(`Failed to process organization ${orgData.organization_name}: ${error.message}`, error.stack);
             throw error;
         }
+    }
+
+    private normalizeOrganizationNameForKey(name: string): string {
+        return String(name || '').trim().toLowerCase();
+    }
+
+    private buildOrganizationNameKey(name: string): string {
+        return `__org__name__:${this.normalizeOrganizationNameForKey(name)}`;
+    }
+
+    private buildOrganizationTypeNameKey(name: string, orgType: OrganizationType): string {
+        return `__org__type__:${orgType}:${this.normalizeOrganizationNameForKey(name)}`;
+    }
+
+    private getOrganizationIdFromMap(
+        organizationMap: Map<string, string>,
+        organizationName: string,
+        orgType?: OrganizationType,
+        strictType: boolean = false,
+    ): string | null {
+        if (!organizationName) {
+            return null;
+        }
+
+        if (orgType) {
+            const typed = organizationMap.get(this.buildOrganizationTypeNameKey(organizationName, orgType)) || null;
+            if (typed || strictType) {
+                return typed;
+            }
+        }
+
+        return organizationMap.get(this.buildOrganizationNameKey(organizationName)) || null;
+    }
+
+    private tryParseJson(value: string): any | null {
+        try {
+            return JSON.parse(value);
+        } catch {
+            return null;
+        }
+    }
+
+    private extractMlErrorMessage(raw: any): string | undefined {
+        if (!raw) {
+            return undefined;
+        }
+
+        if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+
+            const asJson = this.tryParseJson(trimmed);
+            if (asJson && typeof asJson.errorMessage === 'string') {
+                return asJson.errorMessage;
+            }
+            if (asJson && typeof asJson.message === 'string') {
+                return asJson.message;
+            }
+
+            const firstBrace = trimmed.indexOf('{');
+            const lastBrace = trimmed.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                const jsonSlice = trimmed.slice(firstBrace, lastBrace + 1);
+                const parsed = this.tryParseJson(jsonSlice);
+                if (parsed && typeof parsed.errorMessage === 'string') {
+                    return parsed.errorMessage;
+                }
+                if (parsed && typeof parsed.message === 'string') {
+                    return parsed.message;
+                }
+            }
+
+            return trimmed;
+        }
+
+        if (typeof raw === 'object') {
+            const obj = raw as Record<string, any>;
+            if (typeof obj.errorMessage === 'string') {
+                return obj.errorMessage;
+            }
+            if (typeof obj.message === 'string') {
+                return obj.message;
+            }
+        }
+
+        return undefined;
     }
 
     /**
@@ -1591,7 +2199,12 @@ export class ClientInformationRecordService {
 
                 let mahOrganizationId: string | null = null;
                 if (productData.mah_organization_name) {
-                    mahOrganizationId = organizationMap.get(productData.mah_organization_name) || null;
+                    mahOrganizationId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        productData.mah_organization_name,
+                        OrganizationType.MAH,
+                        true,
+                    );
                 }
 
                 const result = await manager.query(
@@ -1626,7 +2239,12 @@ export class ClientInformationRecordService {
         try {
             if (productData.fabricators && Array.isArray(productData.fabricators)) {
                 for (const roleItem of productData.fabricators) {
-                    const orgId = organizationMap.get(roleItem.organization_name);
+                    const orgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        roleItem.organization_name,
+                        OrganizationType.FABRICATOR_MANUFACTURER,
+                        true,
+                    );
                     if (orgId) {
                         const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
 
@@ -1635,7 +2253,7 @@ export class ClientInformationRecordService {
                             `SELECT id FROM product_organization_roles
                              WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
                              LIMIT 1`,
-                            [productId, orgId, OrganizationType.FABRICATOR],
+                            [productId, orgId, OrganizationType.FABRICATOR_MANUFACTURER],
                         );
 
                         if (existing && existing.length > 0) {
@@ -1650,7 +2268,7 @@ export class ClientInformationRecordService {
                                 `INSERT INTO product_organization_roles
                                  (product_id, organization_id, role_type, is_primary_for_role, notes)
                                  VALUES ($1, $2, $3, $4, $5)`,
-                                [productId, orgId, OrganizationType.FABRICATOR, isPrimary, roleItem.notes || null],
+                                [productId, orgId, OrganizationType.FABRICATOR_MANUFACTURER, isPrimary, roleItem.notes || null],
                             );
                         }
                     }
@@ -1659,17 +2277,24 @@ export class ClientInformationRecordService {
 
             if (productData.packagers_labellers && Array.isArray(productData.packagers_labellers)) {
                 for (const roleItem of productData.packagers_labellers) {
-                    const orgId = organizationMap.get(roleItem.organization_name);
+                    let roleType = OrganizationType.PRIMARY_PACKAGER;
+                    const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
+                    if (roleTypeStr.includes('primary')) {
+                        roleType = OrganizationType.PRIMARY_PACKAGER;
+                    } else if (roleTypeStr.includes('secondary')) {
+                        roleType = OrganizationType.SECONDARY_PACKAGER;
+                    } else if (roleTypeStr.includes('label')) {
+                        roleType = OrganizationType.PRIMARY_LABELER;
+                    }
+
+                    const orgId =
+                        this.getOrganizationIdFromMap(organizationMap, roleItem.organization_name, roleType, true) ||
+                        this.getOrganizationIdFromMap(
+                            organizationMap,
+                            roleItem.organization_name,
+                            OrganizationType.PRIMARY_PACKAGER,
+                        );
                     if (orgId) {
-                        let roleType = OrganizationType.PACKAGER_LABELER;
-                        const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
-                        if (roleTypeStr.includes('primary')) {
-                            roleType = OrganizationType.PRIMARY_PACKAGER;
-                        } else if (roleTypeStr.includes('secondary')) {
-                            roleType = OrganizationType.SECONDARY_PACKAGER;
-                        } else if (roleTypeStr.includes('label')) {
-                            roleType = OrganizationType.LABELLER;
-                        }
 
                         const isPrimary = roleTypeStr.includes('primary') || (roleItem.role_type === null || !roleItem.role_type);
 
@@ -1702,16 +2327,37 @@ export class ClientInformationRecordService {
 
             if (productData.testers && Array.isArray(productData.testers)) {
                 for (const roleItem of productData.testers) {
-                    const orgId = organizationMap.get(roleItem.organization_name);
+                    // Determine tester type based on role_type string
+                    let roleType = OrganizationType.TESTER_RELEASE;
+                    const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
+
+                    if (roleTypeStr.includes('micro')) {
+                        roleType = OrganizationType.TESTER_RELEASE_MICRO;
+                    } else if (roleTypeStr.includes('full')) {
+                        roleType = OrganizationType.TESTER_FULL_TEST;
+                    } else if (roleTypeStr.includes('confirmatory')) {
+                        roleType = OrganizationType.TESTER_CONFIRMATORY;
+                    } else if (roleTypeStr.includes('id')|| roleTypeStr.includes('identity')) {
+                        roleType = OrganizationType.TESTER_ID;
+                    } else if (roleTypeStr.includes('stability')) {
+                        roleType = OrganizationType.TESTER_STABILITY;
+                    }               
+
+                    const orgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        roleItem.organization_name,
+                        roleType,
+                        true,
+                    );
                     if (orgId) {
-                        const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
+                        const isPrimary = roleTypeStr.includes('primary') || roleItem.role_type === null || !roleItem.role_type;
 
                         // Check if role already exists
                         const existing = await manager.query(
                             `SELECT id FROM product_organization_roles
                              WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
                              LIMIT 1`,
-                            [productId, orgId, OrganizationType.TESTER],
+                            [productId, orgId, roleType],
                         );
 
                         if (existing && existing.length > 0) {
@@ -1726,7 +2372,7 @@ export class ClientInformationRecordService {
                                 `INSERT INTO product_organization_roles
                                  (product_id, organization_id, role_type, is_primary_for_role, notes)
                                  VALUES ($1, $2, $3, $4, $5)`,
-                                [productId, orgId, OrganizationType.TESTER, isPrimary, roleItem.notes || null],
+                                [productId, orgId, roleType, isPrimary, roleItem.notes || null],
                             );
                         }
                     }
@@ -1903,11 +2549,12 @@ export class ClientInformationRecordService {
                             if (existing && existing.length > 0) {
                                 await manager.query(
                                     `UPDATE hc_lot_release_configs
-                                     SET submitted_by = $1, submission_email_to = $2, notes = $3, updated_at = NOW()
-                                     WHERE id = $4`,
+                                     SET submitted_by = $1, submission_email_to = $2, "group" = $3, notes = $4, updated_at = NOW()
+                                     WHERE id = $5`,
                                     [
                                         processConfigs.hc_lot_release.submitted_by || null,
                                         processConfigs.hc_lot_release.submission_email_to || null,
+                                        processConfigs.hc_lot_release.group || null,
                                         processConfigs.hc_lot_release.notes || null,
                                         existing[0].id,
                                     ],
@@ -1915,13 +2562,14 @@ export class ClientInformationRecordService {
                             } else {
                                 await manager.query(
                                     `INSERT INTO hc_lot_release_configs
-                                     (client_information_record_id, product_id, submitted_by, submission_email_to, notes)
-                                     VALUES ($1, $2, $3, $4, $5)`,
+                                     (client_information_record_id, product_id, submitted_by, submission_email_to, "group", notes)
+                                     VALUES ($1, $2, $3, $4, $5, $6)`,
                                     [
                                         clientRecordId,
                                         productId,
                                         processConfigs.hc_lot_release.submitted_by || null,
                                         processConfigs.hc_lot_release.submission_email_to || null,
+                                        processConfigs.hc_lot_release.group || null,
                                         processConfigs.hc_lot_release.notes || null,
                                     ],
                                 );
@@ -1940,11 +2588,12 @@ export class ClientInformationRecordService {
                     if (existing && existing.length > 0) {
                         await manager.query(
                             `UPDATE hc_lot_release_configs
-                             SET submitted_by = $1, submission_email_to = $2, notes = $3, updated_at = NOW()
-                             WHERE id = $4`,
+                             SET submitted_by = $1, submission_email_to = $2, "group" = $3, notes = $4, updated_at = NOW()
+                             WHERE id = $5`,
                             [
                                 processConfigs.hc_lot_release.submitted_by || null,
                                 processConfigs.hc_lot_release.submission_email_to || null,
+                                processConfigs.hc_lot_release.group || null,
                                 processConfigs.hc_lot_release.notes || null,
                                 existing[0].id,
                             ],
@@ -1952,12 +2601,13 @@ export class ClientInformationRecordService {
                     } else {
                         await manager.query(
                             `INSERT INTO hc_lot_release_configs
-                             (client_information_record_id, submitted_by, submission_email_to, notes)
-                             VALUES ($1, $2, $3, $4)`,
+                             (client_information_record_id, submitted_by, submission_email_to, "group", notes)
+                             VALUES ($1, $2, $3, $4, $5)`,
                             [
                                 clientRecordId,
                                 processConfigs.hc_lot_release.submitted_by || null,
                                 processConfigs.hc_lot_release.submission_email_to || null,
+                                processConfigs.hc_lot_release.group || null,
                                 processConfigs.hc_lot_release.notes || null,
                             ],
                         );
@@ -2096,15 +2746,24 @@ export class ClientInformationRecordService {
             if (processConfigs.pharmacovigilance_process) {
                 let assessmentOrgId: string | null = null;
                 if (processConfigs.pharmacovigilance_process.assessment_organization_name) {
-                    assessmentOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.assessment_organization_name) || null;
+                    assessmentOrgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        processConfigs.pharmacovigilance_process.assessment_organization_name,
+                    );
                 }
                 let pmsOrgId: string | null = null;
                 if (processConfigs.pharmacovigilance_process.pms_organization_name) {
-                    pmsOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.pms_organization_name) || null;
+                    pmsOrgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        processConfigs.pharmacovigilance_process.pms_organization_name,
+                    );
                 }
                 let literatureSearchOrgId: string | null = null;
                 if (processConfigs.pharmacovigilance_process.literature_search_organization_name) {
-                    literatureSearchOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.literature_search_organization_name) || null;
+                    literatureSearchOrgId = this.getOrganizationIdFromMap(
+                        organizationMap,
+                        processConfigs.pharmacovigilance_process.literature_search_organization_name,
+                    );
                 }
 
                 // Check if config exists
@@ -2509,13 +3168,21 @@ export class ClientInformationRecordService {
                 if (existing && existing.length > 0) {
                     await manager.query(
                         `UPDATE destruction_process_configs
-                         SET approved_by_qnc_only = $1, approved_by_qnc_and_client = $2,
-                             warehouse_damage_report_ref = $3, short_dated_report_details = $4,
-                             certificate_of_destruction_req = $5, notes = $6, updated_at = NOW()
-                         WHERE id = $7`,
+                         SET approved_by_qnc_only = $1,
+                             approved_by_qnc_only_comments = $2,
+                             approved_by_qnc_and_client = $3,
+                             approved_by_qnc_and_client_comments = $4,
+                             warehouse_damage_report_ref = $5,
+                             short_dated_report_details = $6,
+                             certificate_of_destruction_req = $7,
+                             notes = $8,
+                             updated_at = NOW()
+                         WHERE id = $9`,
                         [
                             processConfigs.destruction_process.approved_by_qnc_only || false,
+                            processConfigs.destruction_process.approved_by_qnc_only_comments || null,
                             processConfigs.destruction_process.approved_by_qnc_and_client || false,
+                            processConfigs.destruction_process.approved_by_qnc_and_client_comments || null,
                             processConfigs.destruction_process.warehouse_damage_report_ref || null,
                             processConfigs.destruction_process.short_dated_report_details || null,
                             processConfigs.destruction_process.certificate_of_destruction_req || false,
@@ -2526,13 +3193,16 @@ export class ClientInformationRecordService {
                 } else {
                     await manager.query(
                         `INSERT INTO destruction_process_configs
-                         (client_information_record_id, approved_by_qnc_only, approved_by_qnc_and_client,
+                         (client_information_record_id, approved_by_qnc_only, approved_by_qnc_only_comments,
+                          approved_by_qnc_and_client, approved_by_qnc_and_client_comments,
                           warehouse_damage_report_ref, short_dated_report_details, certificate_of_destruction_req, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
                         [
                             clientRecordId,
                             processConfigs.destruction_process.approved_by_qnc_only || false,
+                            processConfigs.destruction_process.approved_by_qnc_only_comments || null,
                             processConfigs.destruction_process.approved_by_qnc_and_client || false,
+                            processConfigs.destruction_process.approved_by_qnc_and_client_comments || null,
                             processConfigs.destruction_process.warehouse_damage_report_ref || null,
                             processConfigs.destruction_process.short_dated_report_details || null,
                             processConfigs.destruction_process.certificate_of_destruction_req || false,
@@ -2583,11 +3253,15 @@ export class ClientInformationRecordService {
                         `UPDATE warehouse_details
                          SET organization_id = $1, warehouse_address = $2, client_importer_del_annex = $3,
                              has_own_qms = $4, uses_qnc_qms = $5, temp_monitoring_vendor = $6,
-                             temp_monitoring_report_frequency = $7, temp_monitoring_self_inspection = $8,
-                             sanitation_performed_by = $9, sanitation_self_inspection_freq = $10,
-                             pest_control_vendor = $11, pest_control_self_inspection_freq = $12,
-                             notes = $13, updated_at = NOW()
-                         WHERE id = $14`,
+                             temp_monitoring_report_frequency = $7, temp_monitoring_automated_alerts = $8,
+                             temp_monitoring_client_downloads = $9, temp_monitoring_self_inspection = $10,
+                             sanitation_performed_by = $11, sanitation_self_inspection_freq = $12,
+                             sanitation_self_inspection = $13, sanitation_client_downloads = $14,
+                             pest_control_vendor = $15, pest_control_self_inspection_freq = $16,
+                             pest_control_self_inspection = $17, pest_control_client_downloads = $18,
+                             pest_control_automated_alerts = $19,
+                             notes = $20, updated_at = NOW()
+                         WHERE id = $21`,
                         [
                             clientOrgId,
                             warehouseConfig.warehouse_address || null,
@@ -2596,11 +3270,18 @@ export class ClientInformationRecordService {
                             warehouseConfig.uses_qnc_qms || false,
                             warehouseConfig.temperature_monitoring?.vendor || null,
                             warehouseConfig.temperature_monitoring?.report_frequency || null,
+                            warehouseConfig.temperature_monitoring?.automated_reports || false,
+                            warehouseConfig.temperature_monitoring?.client_sends || false,
                             warehouseConfig.temperature_monitoring?.self_inspection || false,
                             warehouseConfig.sanitation?.performed_by || null,
                             warehouseConfig.sanitation?.self_inspection_frequency || null,
+                            warehouseConfig.sanitation?.self_inspection || false,
+                            warehouseConfig.sanitation?.client_sends || false,
                             warehouseConfig.pest_control?.vendor || null,
                             warehouseConfig.pest_control?.self_inspection_frequency || null,
+                            warehouseConfig.pest_control?.self_inspection || false,
+                            warehouseConfig.pest_control?.client_sends || false,
+                            warehouseConfig.pest_control?.automated_reports || false,
                             warehouseConfig.notes || null,
                             warehouseDetailId,
                         ],
@@ -2611,9 +3292,11 @@ export class ClientInformationRecordService {
                         `INSERT INTO warehouse_details
                          (client_information_record_id, organization_id, warehouse_name, warehouse_address, client_importer_del_annex,
                           has_own_qms, uses_qnc_qms, temp_monitoring_vendor, temp_monitoring_report_frequency,
-                          temp_monitoring_self_inspection, sanitation_performed_by, sanitation_self_inspection_freq,
-                          pest_control_vendor, pest_control_self_inspection_freq, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                          temp_monitoring_automated_alerts, temp_monitoring_client_downloads, temp_monitoring_self_inspection,
+                          sanitation_performed_by, sanitation_self_inspection_freq, sanitation_self_inspection, sanitation_client_downloads,
+                          pest_control_vendor, pest_control_self_inspection_freq, pest_control_self_inspection, pest_control_client_downloads,
+                          pest_control_automated_alerts, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
                          RETURNING id`,
                         [
                             clientRecordId,
@@ -2625,11 +3308,18 @@ export class ClientInformationRecordService {
                             warehouseConfig.uses_qnc_qms || false,
                             warehouseConfig.temperature_monitoring?.vendor || null,
                             warehouseConfig.temperature_monitoring?.report_frequency || null,
+                            warehouseConfig.temperature_monitoring?.automated_reports || false,
+                            warehouseConfig.temperature_monitoring?.client_sends || false,
                             warehouseConfig.temperature_monitoring?.self_inspection || false,
                             warehouseConfig.sanitation?.performed_by || null,
                             warehouseConfig.sanitation?.self_inspection_frequency || null,
+                            warehouseConfig.sanitation?.self_inspection || false,
+                            warehouseConfig.sanitation?.client_sends || false,
                             warehouseConfig.pest_control?.vendor || null,
                             warehouseConfig.pest_control?.self_inspection_frequency || null,
+                            warehouseConfig.pest_control?.self_inspection || false,
+                            warehouseConfig.pest_control?.client_sends || false,
+                            warehouseConfig.pest_control?.automated_reports || false,
                             warehouseConfig.notes || null,
                         ],
                     );
@@ -2683,20 +3373,27 @@ export class ClientInformationRecordService {
                             if (existing && existing.length > 0) {
                                 await manager.query(
                                     `UPDATE sops
-                                     SET sop_revision = $1, sop_title = $2, context = $3, updated_at = NOW()
-                                     WHERE id = $4`,
-                                    [sop.sop_revision || null, sop.sop_title || null, sop.context || null, existing[0].id],
+                                     SET sop_revision = $1, sop_title = $2, context = $3, qnc_sop = $4, updated_at = NOW()
+                                     WHERE id = $5`,
+                                    [
+                                        sop.sop_revision || null,
+                                        sop.sop_title || null,
+                                        sop.context || null,
+                                        sop.qnc_sop || false,
+                                        existing[0].id,
+                                    ],
                                 );
                             } else {
                                 await manager.query(
-                                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context)
-                                     VALUES ($1, $2, $3, $4, $5)`,
+                                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context, qnc_sop)
+                                     VALUES ($1, $2, $3, $4, $5, $6)`,
                                     [
                                         warehouseDetailId,
                                         sop.sop_number,
                                         sop.sop_revision || null,
                                         sop.sop_title || null,
                                         sop.context || null,
+                                        sop.qnc_sop || false,
                                     ],
                                 );
                             }
@@ -3030,6 +3727,1259 @@ export class ClientInformationRecordService {
         }
     }
 
+    private async fetchDocumentByMlJobId(recordId: string, mlJobId: string, manager: any): Promise<any> {
+        const documents = await manager.query(
+            `SELECT filename, storage_uri
+             FROM cir_documents
+             WHERE ml_job_id = $1
+             AND client_information_record_id = $2
+               AND deleted_at IS NULL
+               AND ml_job_status = 'PENDING'
+             LIMIT 1`,
+            [mlJobId, recordId],
+        );
+
+        if (documents && documents.length > 0) {
+            return {
+                filename: documents[0].filename,
+                storageUri: documents[0].storage_uri,
+            };
+        }
+
+        return null;
+    }
+
+
+    private async trackVersionChanges(
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+        manager: any,
+        oldDataOverride?: any,
+        mlJobId?: string,
+        comment?: string,
+    ): Promise<void> {
+        try {
+            if (!oldDataOverride) {
+                this.logger.warn(`No old data provided for change tracking for record ${recordId}`);
+                return;
+            }
+
+            const oldData = oldDataOverride;
+
+
+            const newDocument = mlJobId ? await this.fetchDocumentByMlJobId(recordId, mlJobId, manager) : null;
+
+            const newDataObj = await this.fetchCompleteRecordData(recordId, manager);
+
+            if (!newDataObj) {
+                this.logger.warn(`Record not found for change tracking: ${recordId}`);
+                return;
+            }
+
+            newDataObj.document = newDocument;
+
+            oldData.document = { filename: undefined, storageUri: undefined };
+
+            this.logger.log(`Comparing old and new data for version ${versionMajor}.${versionMinor}`);
+
+            await this.cirVersioningService.trackChanges(
+                recordId,
+                oldData,
+                newDataObj,
+                versionMajor,
+                versionMinor,
+                userId || 'system',
+                manager,
+                comment,
+            );
+
+            this.logger.log(`Successfully tracked changes for version ${versionMajor}.${versionMinor}`);
+        } catch (error) {
+            this.logger.error(`Failed to track version changes: ${error.message}`, error.stack);
+
+        }
+    }
+
+
+    private async fetchCompleteRecordData(recordId: string, manager: any): Promise<any> {
+        const recordResult = await manager.query(
+            `SELECT * FROM client_information_records WHERE id = $1`,
+            [recordId],
+        );
+
+        if (!recordResult || recordResult.length === 0) {
+            return null;
+        }
+
+        const record = recordResult[0];
+
+        const generalOverview = await manager.query(
+            `SELECT overview_type FROM client_information_record_general_overview WHERE client_information_record_id = $1`,
+            [recordId],
+        );
+
+        const licensableActivities = await manager.query(
+            `SELECT activity_type FROM client_information_record_licensable_activities WHERE client_information_record_id = $1`,
+            [recordId],
+        );
+
+        const productStorage = await manager.query(
+            `SELECT storage_type FROM client_information_record_product_storage WHERE client_information_record_id = $1`,
+            [recordId],
+        );
+
+        const regulatoryDetails = await manager.query(
+            `SELECT * FROM regulatory_details WHERE client_information_record_id = $1 AND deleted_at IS NULL LIMIT 1`,
+            [recordId],
+        );
+
+        const organizations = await manager.query(
+            `SELECT cro.id, cro.organization_id,
+                    o.organization_name, o.organization_type,
+                    o.address,
+                    o.del_number, o.has_del,
+                    o.nhp_site_licence, o.has_nhp_site_licence,
+                    o.mdel_number, o.has_mdel,
+                    o.dealers_licence, o.has_dealers_licence,
+                    o.is_license_available,
+                    o.testing_service_api, o.testing_service_id, o.testing_service_confirmatory,
+                    o.special_lab_notes,
+                    o.lot_release_blocked_until_confirmatory,
+                    o.lot_release_comments,
+                    o.is_mra,
+                    o.sample_retention_annex,
+                    o.sample_retention_comments,
+                    o.notes
+             FROM client_information_record_organizations cro
+             JOIN organizations o ON cro.organization_id = o.id
+             WHERE cro.client_information_record_id = $1`,
+            [recordId],
+        );
+
+        const products = await manager.query(
+            `SELECT crp.id, crp.product_id, p.product_name, p.alternate_name, p.mah_organization_id, o.organization_name as mah_name
+             FROM client_information_record_products crp
+             JOIN products p ON crp.product_id = p.id
+             LEFT JOIN organizations o ON p.mah_organization_id = o.id
+             WHERE crp.client_information_record_id = $1`,
+            [recordId],
+        );
+
+        const contacts = await manager.query(
+            `SELECT ec.id, ec.contact_id, ec.role_description, c.full_name, c.position_title, c.email, c.phone
+             FROM entity_contacts ec
+             JOIN contacts c ON ec.contact_id = c.id
+             WHERE ec.entity_id = $1 AND ec.entity_type = $2 AND ec.deleted_at IS NULL`,
+            [recordId, EntityType.CLIENT_RECORD],
+        );
+
+        const organizationContacts = await manager.query(
+            `SELECT ec.id, ec.contact_id, ec.role_description, c.full_name, c.position_title, c.email, c.phone,
+                    o.id AS organization_id, o.organization_name
+             FROM client_information_record_organizations cro
+             JOIN organizations o ON cro.organization_id = o.id
+             JOIN entity_contacts ec ON ec.entity_id = o.id AND ec.entity_type = $2 AND ec.deleted_at IS NULL
+             JOIN contacts c ON ec.contact_id = c.id
+             WHERE cro.client_information_record_id = $1`,
+            [recordId, EntityType.ORGANIZATION],
+        );
+
+        const documentApprovals = await manager.query(
+            `SELECT * FROM client_information_record_document_approvals WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const dispositionConfig = await manager.query(
+            `SELECT * FROM disposition_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const complaintsConfig = await manager.query(
+            `SELECT cpc.*,
+                    o.organization_name as intake_report_organization_name
+             FROM complaints_process_configs cpc
+             LEFT JOIN organizations o ON cpc.intake_report_organization_id = o.id
+             WHERE cpc.client_information_record_id = $1 AND cpc.deleted_at IS NULL`,
+            [recordId],
+        );
+        const pvConfig = await manager.query(
+            `SELECT ppc.*,
+                    ao.organization_name as ae_assessment_organization_name
+             FROM pv_process_configs ppc
+             LEFT JOIN organizations ao ON ppc.ae_assessment_organization_id = ao.id
+             WHERE ppc.client_information_record_id = $1 AND ppc.deleted_at IS NULL`,
+            [recordId],
+        );
+        const recallConfig = await manager.query(
+            `SELECT rpc.*,
+                    c1.full_name as emergency_contact1_full_name,
+                    c1.position_title as emergency_contact1_position_title,
+                    c1.email as emergency_contact1_email,
+                    c2.full_name as emergency_contact2_full_name,
+                    c2.position_title as emergency_contact2_position_title,
+                    c2.email as emergency_contact2_email,
+                    c3.full_name as reporting_to_hc_contact_full_name,
+                    c3.position_title as reporting_to_hc_contact_position_title,
+                    c3.email as reporting_to_hc_contact_email,
+                    c4.full_name as follow_up_to_hc_contact_full_name,
+                    c4.position_title as follow_up_to_hc_contact_position_title,
+                    c4.email as follow_up_to_hc_contact_email
+             FROM recall_process_configs rpc
+             LEFT JOIN contacts c1 ON rpc.emergency_contact1_id = c1.id
+             LEFT JOIN contacts c2 ON rpc.emergency_contact2_id = c2.id
+             LEFT JOIN contacts c3 ON rpc.reporting_to_hc_contact_id = c3.id
+             LEFT JOIN contacts c4 ON rpc.follow_up_to_hc_contact_id = c4.id
+             WHERE rpc.client_information_record_id = $1 AND rpc.deleted_at IS NULL`,
+            [recordId],
+        );
+        const returnsConfig = await manager.query(
+            `SELECT * FROM returns_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const destructionConfig = await manager.query(
+            `SELECT * FROM destruction_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const tempExcursionConfig = await manager.query(
+            `SELECT tec.*,
+                    o.organization_name as intake_organization_name
+             FROM temp_excursion_post_release_configs tec
+             LEFT JOIN organizations o ON tec.intake_organization_id = o.id
+             WHERE tec.client_information_record_id = $1 AND tec.deleted_at IS NULL`,
+            [recordId],
+        );
+        const hcLotReleaseConfig = await manager.query(
+            `SELECT hlrc.*,
+                    p.product_name as product_name
+             FROM hc_lot_release_configs hlrc
+             LEFT JOIN products p ON hlrc.product_id = p.id
+             WHERE hlrc.client_information_record_id = $1 AND hlrc.deleted_at IS NULL`,
+            [recordId],
+        );
+        const medicalDeviceReleaseConfig = await manager.query(
+            `SELECT * FROM medical_device_release_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const mandatoryProblemReportingConfig = await manager.query(
+            `SELECT * FROM mandatory_problem_reporting_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+
+        const warehouse = await manager.query(
+            `SELECT wd.*,
+                    o.organization_name as organization_name
+             FROM warehouse_details wd
+             LEFT JOIN organizations o ON wd.organization_id = o.id
+             WHERE wd.client_information_record_id = $1 AND wd.deleted_at IS NULL`,
+            [recordId],
+        );
+
+        let warehouseProductManagement = null;
+        if (warehouse && warehouse.length > 0) {
+            const warehousePM = await manager.query(
+                `SELECT * FROM warehouse_product_management WHERE warehouse_detail_id = $1`,
+                [warehouse[0].id],
+            );
+            warehouseProductManagement = warehousePM[0] || null;
+        }
+
+        let sops: any[] = [];
+        if (warehouse && warehouse.length > 0) {
+            const warehouseDetailIds = warehouse
+                .map((w: any) => w?.id)
+                .filter((id: any) => typeof id === 'string' && id.length > 0);
+
+            if (warehouseDetailIds.length > 0) {
+                sops = await manager.query(
+                    `SELECT * FROM sops
+                     WHERE warehouse_detail_id = ANY($1::uuid[]) AND deleted_at IS NULL`,
+                    [warehouseDetailIds],
+                );
+            }
+        }
+
+        const primaryWarehouse = warehouse?.[0] || null;
+        const primaryWarehouseWithSops = primaryWarehouse
+            ? {
+                ...primaryWarehouse,
+                sops: (sops || []).filter((sop: any) => sop?.warehouse_detail_id === primaryWarehouse.id),
+            }
+            : null;
+
+        return {
+            clientName: record.client_name,
+            clientAddress: record.client_address,
+            clientWebsite: record.client_website,
+            mahHolder: record.mah_holder,
+            asOfDate: record.as_of_date,
+            servicesProvidedByQc: record.services_provided_by_qc,
+            generalOverviewNotes: record.general_overview_notes,
+            documentControlToClient: record.document_control_to_client,
+            sopTrainingProvided: record.sop_training_provided,
+            sopTrainingDeliveryElectronically: record.sop_training_delivery_electronically,
+            sopTrainingDeliveryOnsite: record.sop_training_delivery_onsite,
+            sopTrainingArrangedBy: record.sop_training_arranged_by,
+            gmpTrainingProvided: record.gmp_training_provided,
+            gmpTrainingDeliveryOnsite: record.gmp_training_delivery_onsite,
+            gmpTrainingDeliveryElectronically: record.gmp_training_delivery_electronically,
+            gmpTrainingArrangedBy: record.gmp_training_arranged_by,
+            generalOverview: generalOverview.map((row: any) => row.overview_type),
+            licensableActivities: licensableActivities.map((row: any) => row.activity_type),
+            productStorageConfigs: productStorage.map((row: any) => row.storage_type),
+            regulatoryDetails: regulatoryDetails?.[0] || null,
+            clientQualityManualReferenceNumber: record.client_quality_manual_reference_number,
+            organizations: organizations.map((row: any) => ({
+                id: row.organization_id,
+                name: row.organization_name,
+                type: row.organization_type,
+                address: row.address,
+                del_number: row.del_number,
+                has_del: row.has_del,
+                nhp_site_licence: row.nhp_site_licence,
+                has_nhp_site_licence: row.has_nhp_site_licence,
+                mdel_number: row.mdel_number,
+                has_mdel: row.has_mdel,
+                dealers_licence: row.dealers_licence,
+                has_dealers_licence: row.has_dealers_licence,
+                is_license_available: row.is_license_available,
+                testing_service_api: row.testing_service_api,
+                testing_service_id: row.testing_service_id,
+                testing_service_confirmatory: row.testing_service_confirmatory,
+                special_lab_notes: row.special_lab_notes,
+                lot_release_blocked_until_confirmatory: row.lot_release_blocked_until_confirmatory,
+                lot_release_comments: row.lot_release_comments,
+                is_mra: row.is_mra,
+                sample_retention_annex: row.sample_retention_annex,
+                sample_retention_comments: row.sample_retention_comments,
+                notes: row.notes,
+            })),
+            products: products.map((row: any) => ({
+                id: row.product_id,
+                name: row.product_name,
+                alternateName: row.alternate_name,
+                mahOrganizationId: row.mah_organization_id,
+                mahName: row.mah_name,
+            })),
+            contacts: Array.from(
+                new Map(
+                    [...contacts, ...organizationContacts].map((row: any) => [
+                        row.contact_id,
+                        {
+                            id: row.contact_id,
+                            fullName: row.full_name,
+                            positionTitle: row.position_title,
+                            email: row.email,
+                            phone: row.phone,
+                            roleDescription: row.role_description,
+                            organizationId: row.organization_id,
+                            organizationName: row.organization_name,
+                        },
+                    ]),
+                ).values(),
+            ),
+            documentApprovals: documentApprovals.map((row: any) => ({
+                signerName: row.signer_name,
+                signedBy: row.signed_by,
+                signingReason: row.signing_reason,
+                signingTime: row.signing_time,
+                signatureHash: row.signature_hash
+            })),
+            processConfigs: {
+                disposition: dispositionConfig || null,
+                complaints: complaintsConfig || null,
+                pv: pvConfig || null,
+                recall: recallConfig || null,
+                returns: returnsConfig || null,
+                destruction: destructionConfig || null,
+                tempExcursion: tempExcursionConfig || null,
+                hcLotRelease: hcLotReleaseConfig || null,
+                medicalDeviceRelease: medicalDeviceReleaseConfig || null,
+                mandatoryProblemReporting: mandatoryProblemReportingConfig || null,
+            },
+            warehouse: primaryWarehouseWithSops,
+            warehouseProductManagement: warehouseProductManagement,
+        };
+    }
+
+
+    private normalizeOldArrayData(
+        data: any[],
+        propertyName: 'overviewType' | 'activityType' | 'storageType',
+    ): any[] {
+        return (data || []).map((item: any) => {
+            const snakeCaseKey = propertyName === 'overviewType' ? 'overview_type'
+                : propertyName === 'activityType' ? 'activity_type'
+                    : 'storage_type';
+            return {
+                [propertyName]: item[propertyName] || item[snakeCaseKey],
+            };
+        });
+    }
+
+
+    private normalizeNewArrayData(
+        requestData: any[] | undefined,
+        fallbackData: any[],
+        propertyName: 'overviewType' | 'activityType' | 'storageType',
+    ): any[] {
+        if (requestData === undefined) {
+            return this.normalizeOldArrayData(fallbackData, propertyName);
+        }
+
+        if (Array.isArray(requestData) && requestData.length > 0 && typeof requestData[0] === 'string') {
+            return requestData.map((type: any) => ({
+                [propertyName]: type,
+            }));
+        }
+
+        return this.normalizeOldArrayData(requestData, propertyName);
+    }
+
+    private async trackArrayPropertyChanges(
+        changes: any[],
+        oldData: any[],
+        newData: any[],
+        fieldName: string,
+        fieldLabel: string,
+        category: ChangeCategory,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | undefined,
+    ): Promise<void> {
+        await this.cirVersioningService['trackArrayChanges'](
+            changes,
+            oldData,
+            newData,
+            fieldName,
+            fieldLabel,
+            category,
+            recordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+    }
+
+
+    private async handleBasicInformationUpdate(
+        id: string,
+        clientRecord: ClientInformationRecordEntity,
+        bulkData: any,
+        queryRunner: any,
+    ): Promise<void> {
+        if (!bulkData.basicInformation) return;
+
+        const { generalOverview, licensableActivities, productStorageConfigs, ...basicData } = bulkData.basicInformation;
+
+        if (basicData.documentNumber && basicData.documentNumber !== clientRecord.documentNumber) {
+            const exists = await this.isDuplicateDocumentNumber(basicData.documentNumber, id);
+            if (exists) {
+                throw new ConflictException(`Document number "${basicData.documentNumber}" already exists`);
+            }
+        }
+
+        Object.assign(clientRecord, basicData);
+        await queryRunner.manager.save(clientRecord);
+
+        if (generalOverview !== undefined) {
+            await this.updateGeneralOverview(id, generalOverview);
+        }
+        if (licensableActivities !== undefined) {
+            await this.updateLicensableActivities(id, licensableActivities);
+        }
+        if (productStorageConfigs !== undefined) {
+            await this.updateProductStorageConfigs(id, productStorageConfigs);
+        }
+    }
+
+    private async handleOrganizationOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.organizations) return;
+
+        if (bulkData.organizations.associate && Array.isArray(bulkData.organizations.associate)) {
+            for (const orgId of bulkData.organizations.associate) {
+                await this.addOrganization(id, orgId);
+            }
+        }
+
+        if (bulkData.organizations.create && Array.isArray(bulkData.organizations.create)) {
+            for (const orgData of bulkData.organizations.create) {
+                const { organizationContacts, deletedContactIds, ...organizationFields } = orgData;
+                const newOrg = await this.organizationService.create(organizationFields);
+                await this.addOrganization(id, newOrg.id);
+
+                if (organizationContacts && Array.isArray(organizationContacts)) {
+                    await this.handleOrganizationContacts(newOrg.id, organizationContacts, deletedContactIds);
+                }
+            }
+        }
+
+        if (bulkData.organizations.update && Array.isArray(bulkData.organizations.update)) {
+            for (const { id: orgId, data: orgData } of bulkData.organizations.update) {
+                const { organizationContacts, deletedContactIds, ...organizationFields } = orgData;
+                await this.organizationService.update(orgId, organizationFields);
+
+                if (organizationContacts && Array.isArray(organizationContacts)) {
+                    await this.handleOrganizationContacts(orgId, organizationContacts, deletedContactIds);
+                }
+            }
+        }
+
+        if (bulkData.organizations.disassociate && Array.isArray(bulkData.organizations.disassociate)) {
+            for (const orgId of bulkData.organizations.disassociate) {
+                await this.removeOrganization(id, orgId);
+            }
+        }
+    }
+
+
+    private async handleProductOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.products) return;
+
+        if (bulkData.products.associate && Array.isArray(bulkData.products.associate)) {
+            this.logger.log(`Associating products for client record ID: ${id}`);
+            for (const productId of bulkData.products.associate) {
+                await this.addProduct(id, productId);
+            }
+        }
+
+        if (bulkData.products.create && Array.isArray(bulkData.products.create)) {
+            this.logger.log(`Creating products for client record ID: ${id}`);
+            for (const productData of bulkData.products.create) {
+                const existingProduct = await this.productService.findByName(productData.productName);
+
+                if (existingProduct) {
+                    this.logger.log(`Product "${productData.productName}" already exists, associating instead of creating`);
+                    await this.addProduct(id, existingProduct.id);
+                } else {
+                    const newProduct = await this.productService.create(productData);
+                    await this.addProduct(id, newProduct.id);
+                }
+            }
+        }
+
+        if (bulkData.products.update && Array.isArray(bulkData.products.update)) {
+            this.logger.log(`Updating products for client record ID: ${id}`);
+            for (const { id: productId, data: productData } of bulkData.products.update) {
+                await this.productService.update(productId, productData);
+            }
+        }
+
+        if (bulkData.products.disassociate && Array.isArray(bulkData.products.disassociate)) {
+            for (const productId of bulkData.products.disassociate) {
+                await this.removeProduct(id, productId);
+            }
+        }
+    }
+
+
+    private async handleContactOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.contacts) return;
+
+        if (bulkData.contacts.create && Array.isArray(bulkData.contacts.create)) {
+            for (const { contact, entityContact } of bulkData.contacts.create) {
+                const newContact = await this.contactService.create(contact);
+                await this.entityContactService.create({
+                    ...entityContact,
+                    entityId: id,
+                    entityType: EntityType.CLIENT_RECORD,
+                    contactId: newContact.id,
+                });
+            }
+        }
+
+        if (bulkData.contacts.associate && Array.isArray(bulkData.contacts.associate)) {
+            for (const { contactId, entityContact } of bulkData.contacts.associate) {
+                await this.entityContactService.create({
+                    ...entityContact,
+                    entityId: id,
+                    entityType: EntityType.CLIENT_RECORD,
+                    contactId,
+                });
+            }
+        }
+
+        if (bulkData.contacts.update && Array.isArray(bulkData.contacts.update)) {
+            for (const { entityContactId, contact, ...updateData } of bulkData.contacts.update) {
+                const updatedEntityContact = await this.entityContactService.update(entityContactId, updateData);
+
+                if (contact && updatedEntityContact?.contactId) {
+                    await this.contactService.update(updatedEntityContact.contactId, contact);
+                }
+            }
+        }
+
+        if (bulkData.contacts.delete && Array.isArray(bulkData.contacts.delete)) {
+            for (const entityContactId of bulkData.contacts.delete) {
+                await this.entityContactService.remove(entityContactId);
+            }
+        }
+    }
+
+    private async handleProcessConfigOperations(id: string, bulkData: any): Promise<void> {
+        const processConfigHandlers = [
+            { key: 'recallProcessConfigs', serviceClass: RecallProcessConfigService },
+            { key: 'dispositionProcessConfigs', serviceClass: DispositionProcessConfigService },
+            { key: 'complaintsProcessConfigs', serviceClass: ComplaintsProcessConfigService },
+            { key: 'pvProcessConfigs', serviceClass: PvProcessConfigService },
+            { key: 'tempExcursionPostReleaseConfigs', serviceClass: TempExcursionPostReleaseConfigService },
+            { key: 'returnsProcessConfigs', serviceClass: ReturnsProcessConfigService },
+            { key: 'destructionProcessConfigs', serviceClass: DestructionProcessConfigService },
+            { key: 'hcLotReleaseConfigs', serviceClass: HcLotReleaseConfigService },
+            { key: 'medicalDeviceReleaseConfigs', serviceClass: MedicalDeviceReleaseConfigService },
+            { key: 'mandatoryProblemReportingConfigs', serviceClass: MandatoryProblemReportingConfigService },
+            { key: 'shippingProcessConfigs', serviceClass: ShippingProcessConfigService },
+        ];
+
+        for (const { key, serviceClass } of processConfigHandlers) {
+            if (bulkData[key]) {
+                const service = this.moduleRef.get(serviceClass, { strict: false });
+                if (service) {
+                    if (bulkData[key].create && Array.isArray(bulkData[key].create)) {
+                        for (const configData of bulkData[key].create) {
+                            const data = { ...configData, clientInformationRecordId: id };
+
+                            this.applySpecialFieldHandling(key, data);
+
+                            delete data.id;
+                            await service.create(data);
+                        }
+                    }
+
+                    if (bulkData[key].update && Array.isArray(bulkData[key].update)) {
+                        for (const updateItem of bulkData[key].update) {
+                            const { id: configId, data: configData, deletedContactIds, deletedSopIds } = updateItem as any;
+                            const data = { ...configData };
+
+                            if (key === 'dispositionProcessConfigs') {
+                                if (data.deletedContactIds === undefined && Array.isArray(deletedContactIds)) {
+                                    data.deletedContactIds = deletedContactIds;
+                                }
+
+                                if (Array.isArray(data.deletedContactIds)) {
+                                    data.deletedContactIds = data.deletedContactIds.filter(
+                                        (x: any) => typeof x === 'string' && x.trim().length > 0,
+                                    );
+                                }
+                            }
+
+                            if (
+                                key === 'complaintsProcessConfigs' ||
+                                key === 'recallProcessConfigs' ||
+                                key === 'pvProcessConfigs'
+                            ) {
+                                if (data.deletedSopIds === undefined && Array.isArray(deletedSopIds)) {
+                                    data.deletedSopIds = deletedSopIds;
+                                }
+
+                                if (Array.isArray(data.deletedSopIds)) {
+                                    data.deletedSopIds = data.deletedSopIds.filter(
+                                        (x: any) => typeof x === 'string' && x.trim().length > 0,
+                                    );
+                                }
+                            }
+
+                            this.applySpecialFieldHandling(key, data);
+
+                            await service.update(configId, data);
+                        }
+                    }
+
+                    if (bulkData[key].delete && Array.isArray(bulkData[key].delete)) {
+                        for (const configId of bulkData[key].delete) {
+                            await service.remove(configId);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    private applySpecialFieldHandling(key: string, data: any): void {
+        if (key === 'hcLotReleaseConfigs' && data.productId === '') {
+            data.productId = null;
+        }
+
+        if (key === 'recallProcessConfigs') {
+            if (data.emergencyContact1Id === '') data.emergencyContact1Id = null;
+            if (data.emergencyContact2Id === '') data.emergencyContact2Id = null;
+            if (data.reportingToHcContactId === '') data.reportingToHcContactId = null;
+            if (data.followUpToHcContactId === '') data.followUpToHcContactId = null;
+        }
+        if (key === 'dispositionProcessConfigs') {
+            if (data.productId === '') data.productId = null;
+        }
+        if (key === 'complaintsProcessConfigs') {
+            if (data.intakeReportOrganizationId === '') data.intakeReportOrganizationId = null;
+        }
+        if (key === 'shippingProcessConfigs') {
+            if (data.productId === '') data.productId = null;
+            if (data.logisticsContactId === '') data.logisticsContactId = null;
+        }
+        if (key === 'pvProcessConfigs') {
+            if (data.aeAssessmentOrganizationId === '') data.aeAssessmentOrganizationId = null;
+            if (data.literatureSearchOrganizationId === '') data.literatureSearchOrganizationId = null;
+            if (data.pmsOrganizationId === '') data.pmsOrganizationId = null;
+        }
+        if (key === 'tempExcursionPostReleaseConfigs') {
+            if (data.intakeOrganizationId === '') data.intakeOrganizationId = null;
+        }
+    }
+
+
+    private async handleWarehouseDetailsOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.warehouseDetails) return;
+
+        const warehouseDetailsService = this.moduleRef.get(WarehouseDetailsService, { strict: false });
+
+        const syncWarehouseSops = async (warehouseDetailId: string, sops: any[]): Promise<void> => {
+            if (!warehouseDetailId) return;
+
+            const sopPayloads = Array.isArray(sops) ? sops : [];
+
+            const hasAnyValidSop = sopPayloads.some((sop) => {
+                if (!sop || typeof sop !== 'object') return false;
+                const sopNumber = (sop.sopNumber || sop.sop_number || '').toString().trim();
+                return !!sopNumber;
+            });
+
+            // Guard: if we got a non-empty array but none of the items look like SOP payloads,
+            // do not attempt to diff/delete existing SOPs.
+            if (sopPayloads.length > 0 && !hasAnyValidSop) {
+                return;
+            }
+
+            const existing = await this.dataSource.manager.query(
+                `SELECT id, sop_number FROM sops
+                 WHERE warehouse_detail_id = $1 AND deleted_at IS NULL`,
+                [warehouseDetailId],
+            );
+
+            const desiredIds = new Set<string>();
+            const desiredNumbers = new Set<string>();
+
+            for (const sop of sopPayloads) {
+                if (!sop || typeof sop !== 'object') continue;
+                const sopNumber = (sop.sopNumber || sop.sop_number || '').toString().trim();
+                if (sopNumber) desiredNumbers.add(sopNumber);
+                const sopId = sop.sopId || sop.id;
+                if (typeof sopId === 'string' && sopId.length > 0 && !sopId.startsWith('temp-')) {
+                    desiredIds.add(sopId);
+                }
+            }
+
+            for (const sop of sopPayloads) {
+                if (!sop || typeof sop !== 'object') continue;
+
+                const sopNumber = (sop.sopNumber || sop.sop_number || '').toString().trim();
+                if (!sopNumber) continue;
+
+                const sopId = sop.sopId || sop.id;
+                const isTempId = typeof sopId === 'string' && sopId.startsWith('temp-');
+                const isNew = !!sop._isNew || isTempId || !sop.sopId;
+
+                const sopRevision = sop.sopRevision ?? sop.sop_revision ?? null;
+                const sopTitle = sop.sopTitle ?? sop.sop_title ?? null;
+                const context = sop.context ?? null;
+                const managedBy = sop.managedBy ?? sop.managed_by ?? null;
+                const qncSop = sop.qncSop ?? sop.qnc_sop ?? false;
+
+                if (!isNew && typeof sopId === 'string' && sopId.length > 0) {
+                    await this.dataSource.manager.query(
+                        `UPDATE sops
+                         SET sop_number = $1,
+                             sop_revision = $2,
+                             sop_title = $3,
+                             context = $4,
+                             managed_by = $5,
+                             qnc_sop = $6,
+                             updated_at = NOW()
+                         WHERE id = $7 AND warehouse_detail_id = $8 AND deleted_at IS NULL`,
+                        [sopNumber, sopRevision || null, sopTitle || null, context || null, managedBy || null, qncSop || false, sopId, warehouseDetailId],
+                    );
+                    continue;
+                }
+
+                const existingByNumber = await this.dataSource.manager.query(
+                    `SELECT id FROM sops
+                     WHERE warehouse_detail_id = $1
+                       AND sop_number = $2
+                       AND COALESCE(sop_title, '') = COALESCE($3, '')
+                       AND COALESCE(sop_revision, '') = COALESCE($4, '')
+                       AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [warehouseDetailId, sopNumber, sopTitle || null, sopRevision || null],
+                );
+
+                if (existingByNumber && existingByNumber.length > 0) {
+                    await this.dataSource.manager.query(
+                        `UPDATE sops
+                         SET sop_revision = $1,
+                             sop_title = $2,
+                             context = $3,
+                             managed_by = $4,
+                             qnc_sop = $5,
+                             updated_at = NOW()
+                         WHERE id = $6`,
+                        [sopRevision || null, sopTitle || null, context || null, managedBy || null, qncSop || false, existingByNumber[0].id],
+                    );
+                    desiredIds.add(existingByNumber[0].id);
+                    continue;
+                }
+
+                await this.dataSource.manager.query(
+                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context, managed_by, qnc_sop)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                    [warehouseDetailId, sopNumber, sopRevision || null, sopTitle || null, context || null, managedBy || null, qncSop || false],
+                );
+            }
+
+            for (const row of existing) {
+                const idToCheck = row?.id;
+                const numberToCheck = (row?.sop_number || '').toString();
+                const keep = (typeof idToCheck === 'string' && desiredIds.has(idToCheck)) || (numberToCheck && desiredNumbers.has(numberToCheck));
+                if (!keep && idToCheck) {
+                    await this.dataSource.manager.query(
+                        `UPDATE sops SET deleted_at = NOW(), updated_at = NOW()
+                         WHERE id = $1 AND deleted_at IS NULL`,
+                        [idToCheck],
+                    );
+                }
+            }
+        };
+
+        const upsertWarehouseProductManagement = async (
+            warehouseDetailId: string,
+            warehouseProductManagement: any,
+        ): Promise<void> => {
+            if (!warehouseDetailId) return;
+            if (!warehouseProductManagement || typeof warehouseProductManagement !== 'object') return;
+
+            const mapping: Record<string, string> = {
+                statusControlPrimary: 'status_control_primary',
+                wmsSystemName: 'wms_system_name',
+                placardControlRef: 'placard_control_ref',
+                productTrackingUnit: 'product_tracking_unit',
+                newProductSetupProcess: 'new_product_setup_process',
+                storageAmbient15_30C: 'storage_ambient15_30_c',
+                storageAmbient15_25C: 'storage_ambient15_25_c',
+                storageColdChain2_8C: 'storage_cold_chain2_8_c',
+                storageAerosolCage: 'storage_aerosol_cage',
+                storageControlledDrugCage: 'storage_controlled_drug_cage',
+                storageOtherDesc: 'storage_other_desc',
+                notes: 'notes',
+                wmsScreenshotOnReceipt: 'wms_screenshot_on_receipt',
+                wmsScreenshotOnDisposition: 'wms_screenshot_on_disposition',
+            };
+
+            const setClauses: string[] = [];
+            const values: any[] = [];
+
+            for (const [key, column] of Object.entries(mapping)) {
+                if (warehouseProductManagement[key] === undefined) continue;
+
+                let value = warehouseProductManagement[key];
+                if (typeof value === 'string') {
+                    value = value.trim().length > 0 ? value : null;
+                }
+                if (value === null) {
+                    // explicit null should clear field
+                }
+
+                values.push(value);
+                setClauses.push(`${column} = $${values.length}`);
+            }
+
+            if (setClauses.length === 0) {
+                return;
+            }
+
+            const existing = await this.dataSource.manager.query(
+                `SELECT id FROM warehouse_product_management
+                 WHERE warehouse_detail_id = $1 AND deleted_at IS NULL
+                 LIMIT 1`,
+                [warehouseDetailId],
+            );
+
+            if (existing && existing.length > 0) {
+                values.push(existing[0].id);
+                await this.dataSource.manager.query(
+                    `UPDATE warehouse_product_management
+                     SET ${setClauses.join(', ')}, updated_at = NOW()
+                     WHERE id = $${values.length}`,
+                    values,
+                );
+                return;
+            }
+
+            const insertColumns = ['warehouse_detail_id', ...setClauses.map((c) => c.split('=')[0].trim())];
+            const insertValues = [warehouseDetailId, ...values];
+            const placeholders = insertValues.map((_, i) => `$${i + 1}`);
+
+            await this.dataSource.manager.query(
+                `INSERT INTO warehouse_product_management (${insertColumns.join(', ')})
+                 VALUES (${placeholders.join(', ')})`,
+                insertValues,
+            );
+        };
+
+        if (bulkData.warehouseDetails.create && Array.isArray(bulkData.warehouseDetails.create)) {
+            for (const warehouseData of bulkData.warehouseDetails.create) {
+                const { contacts, warehouseProductManagement, sops, ...rest } = warehouseData as any;
+                const data = { ...rest, clientInformationRecordId: id };
+
+                if (data.organizationId === '') {
+                    data.organizationId = null;
+                }
+
+                delete data.id;
+                const created = await warehouseDetailsService.create(data);
+
+                if (contacts !== undefined) {
+                    await this.syncWarehouseContacts(created.id, contacts);
+                }
+
+                if (warehouseProductManagement !== undefined) {
+                    await upsertWarehouseProductManagement(created.id, warehouseProductManagement);
+                }
+
+                if (sops !== undefined) {
+                    await syncWarehouseSops(created.id, sops);
+                }
+            }
+        }
+
+        if (bulkData.warehouseDetails.update && Array.isArray(bulkData.warehouseDetails.update)) {
+            for (const { id: warehouseId, data: warehouseData } of bulkData.warehouseDetails.update) {
+                const { contacts, warehouseProductManagement, sops, ...rest } = warehouseData as any;
+                const data = { ...rest };
+
+                if (data.organizationId === '') {
+                    data.organizationId = null;
+                }
+
+                await warehouseDetailsService.update(warehouseId, data);
+
+                if (contacts !== undefined) {
+                    await this.syncWarehouseContacts(warehouseId, contacts);
+                }
+
+                if (warehouseProductManagement !== undefined) {
+                    await upsertWarehouseProductManagement(warehouseId, warehouseProductManagement);
+                }
+
+                if (sops !== undefined) {
+                    await syncWarehouseSops(warehouseId, sops);
+                }
+            }
+        }
+
+        if (bulkData.warehouseDetails.delete && Array.isArray(bulkData.warehouseDetails.delete)) {
+            for (const warehouseId of bulkData.warehouseDetails.delete) {
+                await warehouseDetailsService.remove(warehouseId);
+            }
+        }
+    }
+
+
+    private async syncWarehouseContacts(warehouseId: string, contacts: any[]): Promise<void> {
+        const existing = await this.entityContactService.findByEntityIdAndType(warehouseId, EntityType.WAREHOUSE);
+
+        const desired: Array<{ contactId: string; roleDescription?: string; context?: string }> = [];
+        const contactPayloads = Array.isArray(contacts) ? contacts : [];
+
+        for (const c of contactPayloads) {
+            if (!c || typeof c !== 'object') continue;
+
+            const isTempId = typeof (c as any).id === 'string' && (c as any).id.startsWith('temp-');
+            const isNew = (c as any)._isNew || isTempId;
+            const isUpdated = !!(c as any)._isUpdated;
+
+            if (isNew) {
+                const newContact = await this.contactService.create({
+                    fullName: c.fullName,
+                    positionTitle: c.positionTitle || null,
+                    email: c.email || null,
+                    phone: c.phone || null,
+                });
+
+                desired.push({
+                    contactId: newContact.id,
+                    roleDescription: c.roleDescription || undefined,
+                    context: c.context || undefined,
+                });
+                continue;
+            }
+
+            const contactId = c.contactId || c.id;
+            if (!contactId) continue;
+
+            if (isUpdated) {
+                await this.contactService.update(contactId, {
+                    fullName: c.fullName,
+                    positionTitle: c.positionTitle || null,
+                    email: c.email || null,
+                    phone: c.phone || null,
+                });
+            }
+
+            desired.push({
+                contactId,
+                roleDescription: c.roleDescription || undefined,
+                context: c.context || undefined,
+            });
+        }
+
+        const key = (x: any) => `${x.contactId}__${x.roleDescription || ''}__${x.context || ''}`;
+        const desiredKeys = new Set(desired.map(key));
+
+        for (const rel of existing) {
+            if (!desiredKeys.has(key(rel))) {
+                await this.entityContactService.remove(rel.id);
+            }
+        }
+
+        const existingKeys = new Set(existing.map(key));
+        for (const c of desired) {
+            if (!existingKeys.has(key(c))) {
+                await this.entityContactService.create({
+                    entityId: warehouseId,
+                    entityType: EntityType.WAREHOUSE,
+                    contactId: c.contactId,
+                    roleDescription: c.roleDescription,
+                    context: c.context,
+                });
+            }
+        }
+    }
+
+
+    private async handleDocumentApprovalOperations(id: string, bulkData: any, queryRunner: any): Promise<void> {
+        if (!bulkData.documentApprovals) return;
+
+        if (bulkData.documentApprovals.create && Array.isArray(bulkData.documentApprovals.create)) {
+            for (const approvalData of bulkData.documentApprovals.create) {
+                const createData = {
+                    clientInformationRecordId: id,
+                    signerName: approvalData.signerName,
+                    signedBy: approvalData.signedBy || undefined,
+                    signingReason: approvalData.signingReason || undefined,
+                    signatureHash: approvalData.signatureHash || undefined,
+                };
+                if (approvalData.signingTime) {
+                    createData['signingTime'] = new Date(approvalData.signingTime);
+                }
+                const newApproval = queryRunner.manager.create(
+                    ClientInformationRecordDocumentApprovalEntity,
+                    createData
+                );
+                await queryRunner.manager.save(newApproval);
+            }
+        }
+
+        if (bulkData.documentApprovals.update && Array.isArray(bulkData.documentApprovals.update)) {
+            for (const { id: approvalId, data: approvalData } of bulkData.documentApprovals.update) {
+                const updateData = {
+                    signerName: approvalData.signerName,
+                    signedBy: approvalData.signedBy || null,
+                    signingReason: approvalData.signingReason || null,
+                    signatureHash: approvalData.signatureHash || null,
+                };
+                if (approvalData.signingTime) {
+                    updateData['signingTime'] = new Date(approvalData.signingTime);
+                }
+                await queryRunner.manager.update(
+                    ClientInformationRecordDocumentApprovalEntity,
+                    { id: approvalId },
+                    updateData
+                );
+            }
+        }
+
+        if (bulkData.documentApprovals.delete && Array.isArray(bulkData.documentApprovals.delete)) {
+            for (const approvalId of bulkData.documentApprovals.delete) {
+                await queryRunner.manager.delete(
+                    ClientInformationRecordDocumentApprovalEntity,
+                    { id: approvalId }
+                );
+            }
+        }
+    }
+
+
+    private async handleRegulatoryDetailsOperations(id: string, bulkData: any, queryRunner: any): Promise<void> {
+        if (!bulkData.regulatoryDetails) return;
+
+        const details = bulkData.regulatoryDetails || {};
+
+        const existing = await queryRunner.manager.query(
+            `SELECT id FROM regulatory_details
+             WHERE client_information_record_id = $1 AND deleted_at IS NULL
+             LIMIT 1`,
+            [id],
+        );
+
+        const qcManagesProductLifeCycle = details.qcManagesProductLifeCycle ?? false;
+        const qcReviewsMasterDocuments = details.qcReviewsMasterDocuments ?? false;
+        const qcManagesDel = details.qcManagesDel ?? false;
+        const comments = details.comments ?? null;
+        const notes = details.notes ?? null;
+
+        if (existing && existing.length > 0) {
+            await queryRunner.manager.query(
+                `UPDATE regulatory_details
+                 SET qc_manages_product_life_cycle = $1,
+                     qc_reviews_master_documents = $2,
+                     qc_manages_del = $3,
+                     comments = $4,
+                     notes = $5,
+                     updated_at = NOW()
+                 WHERE id = $6`,
+                [
+                    qcManagesProductLifeCycle,
+                    qcReviewsMasterDocuments,
+                    qcManagesDel,
+                    comments,
+                    notes,
+                    existing[0].id,
+                ],
+            );
+        } else {
+            await queryRunner.manager.query(
+                `INSERT INTO regulatory_details
+                 (client_information_record_id, qc_manages_product_life_cycle, qc_reviews_master_documents, qc_manages_del, comments, notes)
+                 VALUES ($1, $2, $3, $4, $5, $6)`,
+                [
+                    id,
+                    qcManagesProductLifeCycle,
+                    qcReviewsMasterDocuments,
+                    qcManagesDel,
+                    comments,
+                    notes,
+                ],
+            );
+        }
+    }
+
+    async bulkUpdate(id: string, bulkData: any, userId?: string): Promise<ClientInformationRecordEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const clientRecord = await this.findOne(id);
+
+            let oldDataForTracking: any = null;
+            let newVersionMajor: number | null = null;
+            let newVersionMinor: number | null = null;
+            const versionUpgrade = bulkData.versionUpgrade;
+            const versionComment = bulkData?.versionUpgrade?.comment;
+
+            if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId) {
+                oldDataForTracking = await this.fetchCompleteRecordData(id, queryRunner.manager);
+
+                const nextVersion = this.cirVersioningService.calculateNextVersion(
+                    {
+                        versionMajor: clientRecord.versionMajor,
+                        versionMinor: clientRecord.versionMinor,
+                        versionString: clientRecord.versionString,
+                    },
+                    versionUpgrade.upgradeMajor,
+                );
+                newVersionMajor = nextVersion.versionMajor;
+                newVersionMinor = nextVersion.versionMinor;
+            }
+
+            await this.handleBasicInformationUpdate(id, clientRecord, bulkData, queryRunner);
+
+            await this.handleOrganizationOperations(id, bulkData);
+
+            await this.handleProductOperations(id, bulkData);
+
+            await this.handleContactOperations(id, bulkData);
+
+            await this.handleProcessConfigOperations(id, bulkData);
+
+            await this.handleWarehouseDetailsOperations(id, bulkData);
+
+            await this.handleRegulatoryDetailsOperations(id, bulkData, queryRunner);
+
+            await this.handleDocumentApprovalOperations(id, bulkData, queryRunner);
+
+
+            if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId && oldDataForTracking && newVersionMajor !== null && newVersionMinor !== null) {
+
+                await this.trackVersionChanges(
+                    id,
+                    newVersionMajor,
+                    newVersionMinor,
+                    userId,
+                    queryRunner.manager,
+                    oldDataForTracking,
+                    undefined,
+                    versionComment,
+                );
+
+                await queryRunner.manager.update(
+                    ClientInformationRecordEntity,
+                    { id },
+                    {
+                        versionMajor: newVersionMajor,
+                        versionMinor: newVersionMinor,
+                    }
+                );
+            }
+            await queryRunner.commitTransaction();
+
+            const updatedClientRecord = await this.findOne(id);
+            return updatedClientRecord;
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            this.logger.error(`Bulk update failed for CIR ${id}:`, error);
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+
+    private async handleOrganizationContacts(
+        organizationId: string,
+        contacts: any[],
+        deletedContactIds?: string[]
+    ): Promise<void> {
+        for (const contact of contacts) {
+            const { _isNew, _isUpdated, ...contactData } = contact;
+
+
+            if (_isNew) {
+                await this.organizationService.addContact(
+                    organizationId,
+                    contactData.id,
+                    contactData.roleDescription,
+                    contactData.context
+                );
+            } else if (_isUpdated) {
+                await this.organizationService.updateContactRole(
+                    organizationId,
+                    contactData.id,
+                    contactData.roleDescription,
+                    contactData.context
+                );
+            }
+
+        }
+
+
+        if (deletedContactIds && deletedContactIds.length > 0) {
+            for (const contactId of deletedContactIds) {
+                await this.organizationService.removeContact(organizationId, contactId);
+            }
+        }
+    }
+
+
     private async saveClientQualityManualContacts(clientRecordId: string, contactIds: string[]): Promise<void> {
         const promises = contactIds.map((contactId) =>
             this.entityContactService.create({
@@ -3056,4 +5006,32 @@ export class ClientInformationRecordService {
             await this.saveClientQualityManualContacts(clientRecordId, contactIds);
         }
     }
+
+    /**
+     * Helper method to create a notification
+     */
+    private async createNotification(userId: string, notificationData: {
+        type: NotificationType;
+        title: string;
+        message: string;
+        actionUrl?: string;
+        metadata?: any;
+    }): Promise<void> {
+        try {
+            await this.notificationService.create({
+                userId,
+                type: notificationData.type,
+                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                priority: NotificationPriority.NORMAL,
+                title: notificationData.title,
+                message: notificationData.message,
+                actionUrl: notificationData.actionUrl,
+                metadata: notificationData.metadata,
+            });
+        } catch (error) {
+            this.logger.error(`Failed to create notification for user ${userId}: ${error.message}`, error.stack);
+            // Don't throw - notification failure shouldn't break the main flow
+        }
+    }
 }
+

@@ -24,7 +24,7 @@ export class ShipmentAssigneeEntity {
     user: UserEntity;
 
     @Column({ type: 'text' })
-    role: string; // e.g., 'Disposition Consultant' | 'Auditor'
+    role: string; // e.g., 'Quality Control Officer' | 'Auditor'
 
     @CreateDateColumn({ type: 'timestamp', name: 'assigned_at' })
     assignedAt: Date;

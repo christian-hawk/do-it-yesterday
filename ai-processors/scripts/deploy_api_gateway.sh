@@ -4,8 +4,18 @@ set -e
 # Deploy REST API Gateway to LocalStack
 # Note: HTTP API (apigatewayv2) requires LocalStack Pro
 
+# Accept .env file name as first parameter (default: .env)
+ENV_FILE="${1:-.env}"
+
+# Load .env file if it exists (using set -a to export all variables)
+if [ -f "${ENV_FILE}" ]; then
+    set -a
+    source "${ENV_FILE}"
+    set +a
+fi
+
 ENDPOINT_URL="http://localhost:4566"
-REGION="us-east-1"
+REGION="${AWS_REGION:-eu-central-1}"
 ACCOUNT_ID="000000000000"
 API_NAME="doc-pipe-api"
 API_DESCRIPTION="Document Processing Pipeline API"

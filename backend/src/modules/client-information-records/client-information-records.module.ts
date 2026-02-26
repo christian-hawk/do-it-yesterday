@@ -8,6 +8,8 @@ import { SopsModule } from '../sops/sops.module';
 import { ContactsModule } from '../contacts/contacts.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
+import { NotificationsModule } from '@qc/modules/notifications';
+import { AuditModule } from '@qc/modules/audit';
 import {
     ClientInformationRecordEntity,
     ClientInformationRecordLicensableActivityEntity,
@@ -31,6 +33,7 @@ import {
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
     CirDocumentEntity,
+    CirVersionChangeEntity,
     ApprovedCarrierDocumentEntity,
 } from './entities';
 import { ContactEntity } from '../contacts/entities/contact.entity';
@@ -54,6 +57,7 @@ import {
     DispositionProcessContactRepository,
     RegulatoryDetailsRepository,
     CirDocumentsRepository,
+    CirVersionChangeRepository,
     ApprovedCarrierDocumentsRepository,
 } from './repositories';
 import {
@@ -70,6 +74,7 @@ import {
     HcLotReleaseConfigService,
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
+    CirVersioningService,
     RegulatoryDetailsService,
 } from './services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
@@ -116,6 +121,7 @@ import {
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
             CirDocumentEntity,
+            CirVersionChangeEntity,
             ApprovedCarrierDocumentEntity,
             ContactEntity,
             SopEntity,
@@ -128,6 +134,8 @@ import {
         ContactsModule,
         RbacModule,
         MLJobStatusModule,
+        NotificationsModule,
+        AuditModule,
     ],
     controllers: [
         ClientInformationRecordsController,
@@ -178,10 +186,12 @@ import {
         RegulatoryDetailsRepository,
         RegulatoryDetailsService,
         CirDocumentsRepository,
+        CirVersionChangeRepository,
+        CirVersioningService,
         ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
     ],
-    exports: [ClientInformationRecordService],
+    exports: [ClientInformationRecordService, CirVersioningService],
 })
 export class ClientInformationRecordsModule { }

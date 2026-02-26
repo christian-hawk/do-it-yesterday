@@ -1,0 +1,556 @@
+{
+  "generatedAt": "2026-01-21T16:49:52.884Z",
+  "baseUrl": "http://localhost:4200",
+  "totalScreenshots": 55,
+  "sections": [
+    {
+      "num": 0,
+      "file": "manuals/imgs/01-auth-login-page.png",
+      "category": "01-auth",
+      "name": "login-page",
+      "title": "Login Page",
+      "description": "The main entry point to Q&C Services. Enter your email and password to access the platform.",
+      "actions": "Enter credentials, click Sign In, use 'Forgot Password' link if needed."
+    },
+    {
+      "num": 1,
+      "file": "manuals/imgs/02-dashboard-main-dashboard.png",
+      "category": "02-dashboard",
+      "name": "main-dashboard",
+      "title": "Main Dashboard",
+      "description": "Central hub showing shipment metrics, status distribution, and monthly trends.",
+      "actions": "View metrics, export CSV, refresh data, filter shipments by status/date/errors, click shipments to view details.",
+      "path": "/"
+    },
+    {
+      "num": 2,
+      "file": "manuals/imgs/03-dispositions-list.png",
+      "category": "03-dispositions",
+      "name": "list",
+      "title": "Dispositions List",
+      "description": "All disposition records with their status, progress, and customer information.",
+      "actions": "Search by customer/lot/reference, click 'Create New Disposition', click any row to view details.",
+      "path": "/release"
+    },
+    {
+      "num": 3,
+      "file": "manuals/imgs/03-dispositions-create-new.png",
+      "category": "03-dispositions",
+      "name": "create-new",
+      "title": "Create New Disposition",
+      "description": "Form to create a new disposition record for tracking shipments.",
+      "actions": "Select customer, enter shipment reference, add lot information, attach documents, submit.",
+      "path": "/release/create"
+    },
+    {
+      "num": 4,
+      "file": "manuals/imgs/03-dispositions-detail-view.png",
+      "category": "03-dispositions",
+      "name": "detail-view",
+      "title": "Disposition Detail View",
+      "description": "Complete details of a disposition including documents, validation status, and audit trail.",
+      "actions": "View all attached documents, check validation results, see processing timeline, download reports.",
+      "path": "/release"
+    },
+    {
+      "num": 5,
+      "file": "manuals/imgs/03-dispositions-document-comparison.png",
+      "category": "03-dispositions",
+      "name": "document-comparison",
+      "title": "Disposition Document Comparison",
+      "description": "AI-powered comparison of disposition documents using Gemini.",
+      "actions": "Select documents to compare, run AI analysis, view differences, generate comparison report.",
+      "path": "/release/compare"
+    },
+    {
+      "num": 6,
+      "file": "manuals/imgs/04-clients-home.png",
+      "category": "04-clients",
+      "name": "home",
+      "title": "Client Management Home",
+      "description": "Central hub for all client-related features with quick statistics.",
+      "actions": "Navigate to CIR, profiles, import/export, access control, settings, or analytics.",
+      "path": "/clients"
+    },
+    {
+      "num": 7,
+      "file": "manuals/imgs/04-clients-information-records-list.png",
+      "category": "04-clients",
+      "name": "information-records-list",
+      "title": "Client Information Records (CIR)",
+      "description": "List of all Client Information Records with their associated products and organizations.",
+      "actions": "Search CIRs, create new record, import data, click to view details.",
+      "path": "/clients/records"
+    },
+    {
+      "num": 8,
+      "file": "manuals/imgs/04-clients-cir-detail.png",
+      "category": "04-clients",
+      "name": "cir-detail",
+      "title": "CIR Detail View",
+      "description": "Complete client information record with all associated data.",
+      "actions": "View client details, see associated products, check organizations, edit record.",
+      "path": "/clients/records"
+    },
+    {
+      "num": 9,
+      "file": "manuals/imgs/04-clients-cir-create.png",
+      "category": "04-clients",
+      "name": "cir-create",
+      "title": "Create New CIR",
+      "description": "Form to create a new Client Information Record.",
+      "actions": "Fill client details, add products, link organizations, configure process settings.",
+      "path": "/clients/records/new"
+    },
+    {
+      "num": 10,
+      "file": "manuals/imgs/04-clients-cir-import.png",
+      "category": "04-clients",
+      "name": "cir-import",
+      "title": "Import CIR Data",
+      "description": "Bulk import Client Information Records from CSV or Excel files.",
+      "actions": "Upload file, map columns, preview data, confirm import.",
+      "path": "/clients/records/import"
+    },
+    {
+      "num": 11,
+      "file": "manuals/imgs/04-clients-access-control.png",
+      "category": "04-clients",
+      "name": "access-control",
+      "title": "Client Access Control",
+      "description": "Manage user permissions and access levels for client data.",
+      "actions": "Assign users to clients, set permission levels, configure role-based access.",
+      "path": "/clients/access-control"
+    },
+    {
+      "num": 12,
+      "file": "manuals/imgs/05-mpd-products-list.png",
+      "category": "05-mpd",
+      "name": "products-list",
+      "title": "Products List",
+      "description": "Master database of all products with their DIN/NPN, type, and organization.",
+      "actions": "Search products, create new product, import MPD data, import carriers, click to view details.",
+      "path": "/mpd/products"
+    },
+    {
+      "num": 13,
+      "file": "manuals/imgs/05-mpd-product-detail.png",
+      "category": "05-mpd",
+      "name": "product-detail",
+      "title": "Product Detail View",
+      "description": "Complete product information including specifications and testing requirements.",
+      "actions": "View product specs, see testing requirements, check associated shipments, edit product.",
+      "path": "/mpd/products"
+    },
+    {
+      "num": 14,
+      "file": "manuals/imgs/05-mpd-product-create.png",
+      "category": "05-mpd",
+      "name": "product-create",
+      "title": "Create New Product",
+      "description": "Form to add a new product to the Master Product Database.",
+      "actions": "Enter product name, select type, add DIN/NPN, assign organization, configure testing.",
+      "path": "/mpd/products/new"
+    },
+    {
+      "num": 15,
+      "file": "manuals/imgs/05-mpd-mpd-import.png",
+      "category": "05-mpd",
+      "name": "mpd-import",
+      "title": "Import MPD Data",
+      "description": "Bulk import products into the Master Product Database.",
+      "actions": "Upload file, map columns, validate data, preview changes, confirm import.",
+      "path": "/mpd/import"
+    },
+    {
+      "num": 16,
+      "file": "manuals/imgs/05-mpd-organizations-list.png",
+      "category": "05-mpd",
+      "name": "organizations-list",
+      "title": "Organizations List",
+      "description": "Directory of all organizations including MAHs, labs, and carriers.",
+      "actions": "Search organizations, create new organization, click to view details.",
+      "path": "/mpd/organizations"
+    },
+    {
+      "num": 17,
+      "file": "manuals/imgs/05-mpd-organization-detail.png",
+      "category": "05-mpd",
+      "name": "organization-detail",
+      "title": "Organization Detail View",
+      "description": "Complete organization information with contacts and certifications.",
+      "actions": "View organization details, see associated products, check certifications, edit organization.",
+      "path": "/mpd/organizations"
+    },
+    {
+      "num": 18,
+      "file": "manuals/imgs/05-mpd-organization-create.png",
+      "category": "05-mpd",
+      "name": "organization-create",
+      "title": "Create New Organization",
+      "description": "Form to add a new organization to the system.",
+      "actions": "Enter organization name, add contact info, upload certifications, assign type.",
+      "path": "/mpd/organizations/new"
+    },
+    {
+      "num": 19,
+      "file": "manuals/imgs/06-reports-home.png",
+      "category": "06-reports",
+      "name": "home",
+      "title": "Reports & Analytics Home",
+      "description": "Central dashboard for all reporting and analytics features.",
+      "actions": "Navigate to shipment, product, organization, audit, operational, or client reports.",
+      "path": "/reports"
+    },
+    {
+      "num": 20,
+      "file": "manuals/imgs/06-reports-shipment-status-dashboard.png",
+      "category": "06-reports",
+      "name": "shipment-status-dashboard",
+      "title": "Shipment Status Dashboard",
+      "description": "Overview of all shipments with their current status and progress.",
+      "actions": "Filter by status, date, customer; export data; click shipments for details.",
+      "path": "/reports/shipments/status-dashboard"
+    },
+    {
+      "num": 21,
+      "file": "manuals/imgs/06-reports-document-completeness.png",
+      "category": "06-reports",
+      "name": "document-completeness",
+      "title": "Document Completeness Report",
+      "description": "Track document upload status and acceptance across shipments.",
+      "actions": "Filter by document type, see missing documents, export report.",
+      "path": "/reports/shipments/document-completeness"
+    },
+    {
+      "num": 22,
+      "file": "manuals/imgs/06-reports-disposition-records.png",
+      "category": "06-reports",
+      "name": "disposition-records",
+      "title": "Disposition Records Report",
+      "description": "Complete disposition analysis per shipment.",
+      "actions": "View disposition details, filter by status, export data.",
+      "path": "/reports/shipments/disposition"
+    },
+    {
+      "num": 23,
+      "file": "manuals/imgs/06-reports-shipment-timeline.png",
+      "category": "06-reports",
+      "name": "shipment-timeline",
+      "title": "Shipment Timeline Report",
+      "description": "Chronological audit trail per shipment.",
+      "actions": "View timeline events, filter by date range, export timeline.",
+      "path": "/reports/shipments/timeline"
+    },
+    {
+      "num": 24,
+      "file": "manuals/imgs/06-reports-product-master-database.png",
+      "category": "06-reports",
+      "name": "product-master-database",
+      "title": "Product Master Database Report",
+      "description": "Comprehensive product catalog report.",
+      "actions": "Filter products, export catalog, view product analytics.",
+      "path": "/reports/products/master-database"
+    },
+    {
+      "num": 25,
+      "file": "manuals/imgs/06-reports-testing-requirements.png",
+      "category": "06-reports",
+      "name": "testing-requirements",
+      "title": "Testing Requirements Report",
+      "description": "Testing configurations and requirements per product.",
+      "actions": "View required tests, filter by product type, export requirements.",
+      "path": "/reports/products/testing-requirements"
+    },
+    {
+      "num": 26,
+      "file": "manuals/imgs/06-reports-product-deviations.png",
+      "category": "06-reports",
+      "name": "product-deviations",
+      "title": "Product Deviations Report",
+      "description": "Track and analyze product deviations.",
+      "actions": "View deviations, filter by severity, track resolution status.",
+      "path": "/reports/products/deviations"
+    },
+    {
+      "num": 27,
+      "file": "manuals/imgs/06-reports-product-usage-analytics.png",
+      "category": "06-reports",
+      "name": "product-usage-analytics",
+      "title": "Product Usage Analytics",
+      "description": "Product utilization metrics across shipments.",
+      "actions": "View usage trends, filter by date range, export analytics.",
+      "path": "/reports/products/usage-analytics"
+    },
+    {
+      "num": 28,
+      "file": "manuals/imgs/06-reports-organization-directory.png",
+      "category": "06-reports",
+      "name": "organization-directory",
+      "title": "Organization Directory Report",
+      "description": "Complete organization directory with contact information.",
+      "actions": "Search organizations, filter by type, export directory.",
+      "path": "/reports/organizations/directory"
+    },
+    {
+      "num": 29,
+      "file": "manuals/imgs/06-reports-organization-activity.png",
+      "category": "06-reports",
+      "name": "organization-activity",
+      "title": "Organization Activity Report",
+      "description": "Track interactions and activity per organization.",
+      "actions": "View activity history, filter by date, analyze trends.",
+      "path": "/reports/organizations/activity"
+    },
+    {
+      "num": 30,
+      "file": "manuals/imgs/06-reports-lab-performance.png",
+      "category": "06-reports",
+      "name": "lab-performance",
+      "title": "Lab Performance Report",
+      "description": "Testing laboratory performance metrics and statistics.",
+      "actions": "Compare lab performance, view turnaround times, analyze accuracy.",
+      "path": "/reports/organizations/lab-performance"
+    },
+    {
+      "num": 31,
+      "file": "manuals/imgs/06-reports-system-audit-log.png",
+      "category": "06-reports",
+      "name": "system-audit-log",
+      "title": "System Audit Log",
+      "description": "Complete audit trail of all system activities.",
+      "actions": "Filter by user, action type, date range; export audit log.",
+      "path": "/reports/audit/system-logs"
+    },
+    {
+      "num": 32,
+      "file": "manuals/imgs/06-reports-user-activity.png",
+      "category": "06-reports",
+      "name": "user-activity",
+      "title": "User Activity Report",
+      "description": "Track individual user actions and activity patterns.",
+      "actions": "Select user, view activity timeline, analyze patterns.",
+      "path": "/reports/audit/user-activity"
+    },
+    {
+      "num": 33,
+      "file": "manuals/imgs/06-reports-security-events.png",
+      "category": "06-reports",
+      "name": "security-events",
+      "title": "Security Events Report",
+      "description": "Security-related events including login attempts and access changes.",
+      "actions": "Filter by event type, review security incidents, export report.",
+      "path": "/reports/audit/security-events"
+    },
+    {
+      "num": 34,
+      "file": "manuals/imgs/06-reports-data-change-history.png",
+      "category": "06-reports",
+      "name": "data-change-history",
+      "title": "Data Change History",
+      "description": "Historical record of all data modifications in the system.",
+      "actions": "Filter by entity type, view change details, compare versions.",
+      "path": "/reports/audit/change-history"
+    },
+    {
+      "num": 35,
+      "file": "manuals/imgs/06-reports-operations-dashboard.png",
+      "category": "06-reports",
+      "name": "operations-dashboard",
+      "title": "Operations Dashboard",
+      "description": "High-level operational metrics and system health.",
+      "actions": "View system metrics, monitor performance, check health indicators.",
+      "path": "/reports/operations/dashboard"
+    },
+    {
+      "num": 36,
+      "file": "manuals/imgs/06-reports-document-processing.png",
+      "category": "06-reports",
+      "name": "document-processing",
+      "title": "Document Processing Report",
+      "description": "Document processing statistics and performance.",
+      "actions": "View processing times, analyze success rates, identify bottlenecks.",
+      "path": "/reports/operations/document-processing"
+    },
+    {
+      "num": 37,
+      "file": "manuals/imgs/06-reports-cir-generation.png",
+      "category": "06-reports",
+      "name": "cir-generation",
+      "title": "CIR Generation Report",
+      "description": "Client Information Record generation and status.",
+      "actions": "Generate CIR reports, filter by client, export documents.",
+      "path": "/reports/client/cir"
+    },
+    {
+      "num": 38,
+      "file": "manuals/imgs/06-reports-confirmatory-testing-list.png",
+      "category": "06-reports",
+      "name": "confirmatory-testing-list",
+      "title": "Confirmatory Testing Schedule",
+      "description": "List of all confirmatory testing schedules and their status.",
+      "actions": "View schedules, create new schedule, filter by status, track overdue tests.",
+      "path": "/reports/confirmatory-testing"
+    },
+    {
+      "num": 39,
+      "file": "manuals/imgs/06-reports-confirmatory-testing-create.png",
+      "category": "06-reports",
+      "name": "confirmatory-testing-create",
+      "title": "Create Testing Schedule",
+      "description": "Form to create a new confirmatory testing schedule.",
+      "actions": "Select product, set testing dates, assign lab, configure requirements.",
+      "path": "/reports/confirmatory-testing/new"
+    },
+    {
+      "num": 40,
+      "file": "manuals/imgs/06-reports-confirmatory-testing-detail.png",
+      "category": "06-reports",
+      "name": "confirmatory-testing-detail",
+      "title": "Testing Schedule Detail",
+      "description": "Detailed view of a confirmatory testing schedule.",
+      "actions": "View schedule details, check test results, see audit log, update status.",
+      "path": "/reports/confirmatory-testing"
+    },
+    {
+      "num": 41,
+      "file": "manuals/imgs/07-compliance-home.png",
+      "category": "07-compliance",
+      "name": "home",
+      "title": "Compliance Dashboard",
+      "description": "Central hub for compliance monitoring and document auditing.",
+      "actions": "Navigate to document comparison, view compliance status, access audit tools.",
+      "path": "/compliance"
+    },
+    {
+      "num": 42,
+      "file": "manuals/imgs/07-compliance-document-comparison-list.png",
+      "category": "07-compliance",
+      "name": "document-comparison-list",
+      "title": "Document Comparison List",
+      "description": "List of documents available for comparison and audit.",
+      "actions": "Select documents to compare, view comparison history, start new comparison.",
+      "path": "/compliance/document-comparison"
+    },
+    {
+      "num": 43,
+      "file": "manuals/imgs/07-compliance-document-comparison-detail.png",
+      "category": "07-compliance",
+      "name": "document-comparison-detail",
+      "title": "Document Comparison Analysis",
+      "description": "AI-powered side-by-side document comparison using Gemini.",
+      "actions": "View differences highlighted, see AI analysis, generate comparison report, approve/reject.",
+      "path": "/compliance/document-comparison/compare"
+    },
+    {
+      "num": 44,
+      "file": "manuals/imgs/08-notifications-list.png",
+      "category": "08-notifications",
+      "name": "list",
+      "title": "Notifications Center",
+      "description": "All notifications with filtering by type, status, and priority.",
+      "actions": "Filter by category (Security, Projects, Tasks, Documents, Test Results), mark as read, click to view details.",
+      "path": "/notifications"
+    },
+    {
+      "num": 45,
+      "file": "manuals/imgs/08-notifications-detail.png",
+      "category": "08-notifications",
+      "name": "detail",
+      "title": "Notification Detail",
+      "description": "Detailed view of a specific notification with context and actions.",
+      "actions": "View full notification, navigate to related item, mark as resolved.",
+      "path": "/notifications"
+    },
+    {
+      "num": 46,
+      "file": "manuals/imgs/08-notifications-preferences.png",
+      "category": "08-notifications",
+      "name": "preferences",
+      "title": "Notification Preferences",
+      "description": "Configure which notifications you receive and how.",
+      "actions": "Enable/disable notification types, set email preferences, configure priorities.",
+      "path": "/notifications/preferences"
+    },
+    {
+      "num": 47,
+      "file": "manuals/imgs/08-notifications-security-dashboard.png",
+      "category": "08-notifications",
+      "name": "security-dashboard",
+      "title": "Security Dashboard",
+      "description": "Security-related notifications and monitoring.",
+      "actions": "View security alerts, monitor login attempts, track suspicious activity.",
+      "path": "/notifications/security"
+    },
+    {
+      "num": 48,
+      "file": "manuals/imgs/09-settings-profile.png",
+      "category": "09-settings",
+      "name": "profile",
+      "title": "Profile Settings",
+      "description": "View and manage your personal profile information.",
+      "actions": "View email, role, status; access security settings; manage devices.",
+      "path": "/settings"
+    },
+    {
+      "num": 49,
+      "file": "manuals/imgs/09-settings-devices.png",
+      "category": "09-settings",
+      "name": "devices",
+      "title": "Trusted Devices",
+      "description": "Manage devices that have accessed your account.",
+      "actions": "View device list, see last access time, revoke device access.",
+      "path": "/settings/devices"
+    },
+    {
+      "num": 50,
+      "file": "manuals/imgs/09-settings-change-password.png",
+      "category": "09-settings",
+      "name": "change-password",
+      "title": "Change Password",
+      "description": "Update your account password.",
+      "actions": "Enter current password, set new password, confirm change.",
+      "path": "/settings/change-password"
+    },
+    {
+      "num": 51,
+      "file": "manuals/imgs/09-settings-mfa-methods.png",
+      "category": "09-settings",
+      "name": "mfa-methods",
+      "title": "MFA Methods",
+      "description": "Configure multi-factor authentication for your account.",
+      "actions": "Enable/disable MFA, add authenticator app, configure backup codes.",
+      "path": "/settings/mfa-methods"
+    },
+    {
+      "num": 52,
+      "file": "manuals/imgs/09-settings-signatures.png",
+      "category": "09-settings",
+      "name": "signatures",
+      "title": "Digital Signatures",
+      "description": "Manage your digital signatures for document approvals.",
+      "actions": "Upload signature image, configure signature preferences, view signature history.",
+      "path": "/settings/signatures"
+    },
+    {
+      "num": 53,
+      "file": "manuals/imgs/10-admin-users-list.png",
+      "category": "10-admin",
+      "name": "users-list",
+      "title": "User Management",
+      "description": "Manage all user accounts, roles, and permissions.",
+      "actions": "Search users, add new user, edit user details, block/unblock accounts, assign roles.",
+      "path": "/admin/users"
+    },
+    {
+      "num": 54,
+      "file": "manuals/imgs/10-admin-add-user-dialog.png",
+      "category": "10-admin",
+      "name": "add-user-dialog",
+      "title": "Add New User Dialog",
+      "description": "Form to create a new user account.",
+      "actions": "Enter email, assign role, set initial password, configure permissions.",
+      "path": "/admin/users"
+    }
+  ]
+}

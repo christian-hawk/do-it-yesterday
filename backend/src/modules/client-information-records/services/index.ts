@@ -12,6 +12,7 @@ export * from './temp-excursion-post-release-config.service';
 export * from './hc-lot-release-config.service';
 export * from './medical-device-release-config.service';
 export * from './mandatory-problem-reporting-config.service';
+export * from './cir-versioning.service';
 export * from './regulatory-details.service';
 
 // Re-export with old name for backwards compatibility during transition

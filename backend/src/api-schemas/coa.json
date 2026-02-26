@@ -2,74 +2,284 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/coa.schema.json",
   "title": "Certificate of Analysis",
-  "description": "Standardized schema for parsing and validating Certificate of Analysis (CoA) documents, including alias extraction for flexible LLM-based data mapping.",
+  "description": "Standardized schema for parsing CoA documents, featuring comprehensive alias mapping and field-level confidence scoring for automated quality audits.",
   "type": "object",
+  "definitions": {
+    "confidence_metadata": {
+      "type": "object",
+      "required": [
+        "value",
+        "confidence",
+        "reasoning"
+      ],
+      "properties": {
+        "value": {
+          "description": "The extracted value from the source text."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Heuristic confidence score (0.00 to 1.00). Lower scores flag ambiguity in test parameters or specifications."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Technical justification for the assigned confidence score."
+        }
+      }
+    }
+  },
   "properties": {
     "metadata": {
       "type": "object",
       "description": "Document-level metadata and identifiers.",
       "properties": {
         "product_name": {
-          "type": "string",
-          "description": "Name or description of the product being analyzed.",
-          "aliases": ["Product", "Product Name", "Customer Product", "Description (of product)"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Name or description of the product being analyzed.",
+                  "aliases": [
+                    "Product",
+                    "Product Name",
+                    "Customer Product",
+                    "Description (of product)"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "batch_lot_number": {
-          "type": "string",
-          "description": "Unique identifier for the tested batch or lot.",
-          "aliases": ["Lot No.", "Batch No.", "Batch number"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Unique identifier for the tested batch or lot.",
+                  "aliases": [
+                    "Lot No.",
+                    "Batch No.",
+                    "Batch number"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "manufacturing_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Date the batch was manufactured.",
-          "aliases": ["Date of Mfg.", "Date of Manufacture"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Date the batch was manufactured.",
+                  "aliases": [
+                    "Date of Mfg.",
+                    "Date of Manufacture"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "expiration_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Expiration or expiry date of the product.",
-          "aliases": ["Expiry Date", "Expiration Date"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Expiration or expiry date of the product.",
+                  "aliases": [
+                    "Expiry Date",
+                    "Expiration Date"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "analysis_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Date when the analysis/testing was completed.",
-          "aliases": ["Date of Analysis", "Date of Testing"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Date when the analysis/testing was completed.",
+                  "aliases": [
+                    "Date of Analysis",
+                    "Date of Testing"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "approval_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Date the results were reviewed and approved.",
-          "aliases": ["Date of Approval", "Approved Date"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Date the results were reviewed and approved.",
+                  "aliases": [
+                    "Date of Approval",
+                    "Approved Date"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "issue_date": {
-          "type": "string",
-          "format": "date",
-          "description": "Date when the Certificate of Analysis was issued.",
-          "aliases": ["Date of Issue", "COA Issued (date)"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Date when the Certificate of Analysis was issued.",
+                  "aliases": [
+                    "Date of Issue",
+                    "COA Issued (date)"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "authorized_signatory": {
-          "type": "object",
-          "description": "Information about the authorized or certifying person.",
-          "properties": {
-            "name": { "type": "string" },
-            "title": { "type": "string" }
-          },
-          "aliases": ["Approved By", "Name of Qualified Person (Certifying)", "Quality Control Manager"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "object",
+                  "description": "Information about the authorized or certifying person.",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "aliases": [
+                    "Approved By",
+                    "Name of Qualified Person (Certifying)",
+                    "Quality Control Manager"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "comments": {
-          "type": "string",
-          "description": "Additional remarks or clarifications.",
-          "aliases": ["Comments", "Comments/Remarks"]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Additional remarks or clarifications.",
+                  "aliases": [
+                    "Comments",
+                    "Comments/Remarks"
+                  ]
+                }
+              }
+            }
+          ]
         },
         "reference_number": {
-          "type": "string",
-          "description": "Internal reference identifier for the certificate or test record.",
-          "aliases": ["Issuing ID", "AR No.", "Executed Form No."]
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Internal reference identifier for the certificate or test record.",
+                  "aliases": [
+                    "Issuing ID",
+                    "AR No.",
+                    "Executed Form No."
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "testing_laboratory": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Name of the testing organization or laboratory that performed the testing. Usually found at the top of the certificate.",
+                  "example": "Gentium Srl"
+                }
+              }
+            }
+          ]
+        },
+        "testing_laboratory_address": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "address of the testing organization or laboratory that performed the testing. Usually found at the top of the certificate under testing laboratory.",
+                  "example": "Piazza XX Settembre, 2 22079 Villa Guardia (CO)Italy"
+                }
+              }
+            }
+          ]
         }
       },
-      "required": ["product_name", "batch_lot_number"]
+      "required": [
+        "product_name",
+        "batch_lot_number",
+        "testing_laboratory"
+      ]
     },
     "test_results": {
       "type": "array",
@@ -78,50 +288,200 @@
         "type": "object",
         "properties": {
           "test_category": {
-            "type": "string",
-            "description": "Optional grouping for logical test sections.",
-            "aliases": ["Identification", "Assay", "Impurities", "Physical", "Microbial", "Appearance", "Content Uniformity", "Reconstitution"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Optional grouping for logical test sections.",
+                    "aliases": [
+                      "Identification",
+                      "Assay",
+                      "Impurities",
+                      "Physical",
+                      "Microbial",
+                      "Appearance",
+                      "Content Uniformity",
+                      "Reconstitution"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "parameter": {
-            "type": "string",
-            "description": "Specific attribute or test performed.",
-            "aliases": ["Test", "Determinations", "Identifications", "Descriptions"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Specific attribute or test performed.",
+                    "aliases": [
+                      "Test",
+                      "Name",
+                      "Determinations",
+                      "Identifications",
+                      "Descriptions"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "specification": {
-            "type": "string",
-            "description": "Acceptance criteria or limits for the test.",
-            "aliases": ["Specification", "Specifications", "Limit"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Acceptance criteria or limits for the test.",
+                    "aliases": [
+                      "Specification",
+                      "Specifications",
+                      "Acceptance Criteria",
+                      "Limit"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "result": {
-            "type": "string",
-            "description": "Measured result for the batch.",
-            "aliases": ["Result", "Results"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Measured result for the batch.",
+                    "aliases": [
+                      "Result",
+                      "Results"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "units": {
-            "type": "string",
-            "description": "Measurement units (if applicable).",
-            "aliases": ["ppm", "%", "mg/mL", "cm", "minutes", "nm", "mOsm/kg"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Measurement units (if applicable).",
+                    "aliases": [
+                      "ppm",
+                      "%",
+                      "mg/mL",
+                      "cm",
+                      "minutes",
+                      "nm",
+                      "mOsm/kg"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "method": {
-            "type": "string",
-            "description": "Analytical method or reference used.",
-            "aliases": ["Method", "Test method No.", "Pharmacopoeial reference", "SOP", "USP", "Ph. Eur."]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Analytical method or reference used.",
+                    "aliases": [
+                      "Method",
+                      "Analysis",
+                      "Test method No.",
+                      "Pharmacopoeial reference",
+                      "SOP",
+                      "USP",
+                      "Ph. Eur."
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "pass_fail": {
-            "type": "string",
-            "enum": ["Pass", "Fail", "Complies", "Conforms", "Met the requirements", "Approved"],
-            "description": "Normalized evaluation of whether result meets the specification.",
-            "aliases": ["Complies", "Conforms", "Met the requirements"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "enum": [
+                      "Pass",
+                      "Fail",
+                      "Complies",
+                      "Conforms",
+                      "Met the requirements",
+                      "Approved"
+                    ],
+                    "description": "Normalized evaluation of whether result meets the specification.",
+                    "aliases": [
+                      "Complies",
+                      "Conforms",
+                      "Met the requirements"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "notes": {
-            "type": "string",
-            "description": "Additional comments or qualifiers about the test.",
-            "aliases": ["Remarks", "Comments", "Report result"]
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Additional comments or qualifiers about the test.",
+                    "aliases": [
+                      "Remarks",
+                      "Comments",
+                      "Report result"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         },
-        "required": ["parameter", "result"]
+        "required": [
+          "method",
+          "specification",
+          "parameter",
+          "result"
+        ]
       }
     }
   },
-  "required": ["metadata", "test_results"]
+  "required": [
+    "metadata",
+    "test_results"
+  ]
 }

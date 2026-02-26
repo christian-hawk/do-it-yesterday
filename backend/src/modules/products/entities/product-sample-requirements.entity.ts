@@ -37,6 +37,10 @@ export class ProductSampleRequirementsEntity {
     @Column({ type: 'varchar', length: 100, name: 'qty_for_id_testing', nullable: true })
     qtyForIdTesting: string;
 
+    @ApiProperty({ example: 'ID testing notes', description: 'Notes for ID testing', required: false })
+    @Column({ type: 'text', nullable: true, name: 'note_for_id_testing' })
+    noteForIdTesting: string;
+
     @ApiProperty({ example: '1 unit', description: 'Quantity for Q&C (units) or NA' })
     @Column({ type: 'varchar', length: 100, name: 'qty_for_qc' })
     qtyForQc: string;

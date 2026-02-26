@@ -61,7 +61,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     <ng-template let-organization pTemplate="item">
                         <div class="p-3">
                             <div class="font-medium text-gray-900">{{ organization.organizationName }}</div>
-                            <div class="text-sm text-gray-500 mt-1" *ngIf="organization.address">
+                            <div class="org-address text-sm text-gray-500 mt-1 break-words whitespace-normal" *ngIf="organization.address">
                                 {{ organization.address }}
                             </div>
                         </div>
@@ -109,7 +109,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     <ng-template let-organization pTemplate="item">
                         <div class="p-3">
                             <div class="font-medium text-gray-900">{{ organization.organizationName }}</div>
-                            <div class="text-sm text-gray-500 mt-1" *ngIf="organization.address">
+                            <div class="org-address text-sm text-gray-500 mt-1 break-words whitespace-normal" *ngIf="organization.address">
                                 {{ organization.address }}
                             </div>
                         </div>
@@ -219,7 +219,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
 
                 <div
                     *ngIf="
-                        selectedOrganization()?.organizationType === 'TESTER' &&
+                        selectedOrganization()?.organizationType === 'TESTER_RELEASE' &&
                         (selectedOrganization()?.testingServiceApi ||
                             selectedOrganization()?.testingServiceId ||
                             selectedOrganization()?.testingServiceConfirmatory ||
@@ -317,6 +317,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             mode="create"
             [organization]="null"
             [showContactsManager]="true"
+            [deferSave]="deferSave"
             (organizationDataWithContacts)="onOrganizationCreatedWithContacts($event)"
             (cancel)="onOrganizationCreateCancel()"
         />
@@ -325,13 +326,30 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             *ngIf="showInlineEditForm()"
             mode="edit"
             [organization]="selectedOrganization()"
-            [organizationId]="selectedOrganization()?.id || null"
             [showContactsManager]="true"
+            [deferSave]="deferSave"
             (save)="onOrganizationUpdated($event)"
             (cancel)="onOrganizationEditCancel()"
         />
     `,
+    styles: [
+        `
+            :host ::ng-deep .dropdown-panel {
+                max-width: min(90vw, 520px);
+            }
+
+            :host ::ng-deep .dropdown-panel .p-dropdown-item {
+                white-space: normal;
+            }
+
+            :host ::ng-deep .dropdown-panel .org-address {
+                overflow-wrap: anywhere;
+                word-break: break-word;
+            }
+        `,
+    ],
 })
+
 export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() label: string = 'Organization';
     @Input() required: boolean = false;
@@ -341,6 +359,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     @Input() initialValue: Partial<OrganizationResponseDto> | null = null;
     @Input() useTaggedDisplay: boolean = false;
     @Input() excludedOrganizationIds: string[] = [];
+    @Input() deferSave: boolean = false; // Pass through to organization-form
     @Output() organizationSelected = new EventEmitter<OrganizationResponseDto>();
     @Output() organizationCleared = new EventEmitter<void>();
     @Output() organizationCreated = new EventEmitter<OrganizationResponseDto>();

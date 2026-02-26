@@ -431,8 +431,8 @@ module "ecs" {
         { name = "JWT_REFRESH_SHORT_EXPIRATION", value = "15m" },
         { name = "JWT_REFRESH_LONG_EXPIRATION", value = "7d" },
         { name = "VERIFICATION_TOKEN_EXPIRATION_HOURS", value = "24" },
-        { name = "MFA_REQUIRED", value = false },
-        { name = "DEVICE_VERIFICATION_REQUIRED", value = false },
+        { name = "MFA_REQUIRED", value = true },
+        { name = "DEVICE_VERIFICATION_REQUIRED", value = true },
         { name = "AUTH_SESSION_TOKEN_EXPIRATION", value = "10m" },
         { name = "PASSWORD_RESET_EXPIRATION_MINUTES", value = "60" },
         { name = "USER_MAX_SMS_MFA_METHODS", value = "3" },
@@ -443,7 +443,7 @@ module "ecs" {
         { name = "PASSWORD_HISTORY_LIMIT", value = "10" },
         { name = "PASSWORD_EXPIRATION_DAYS", value = "90" },
         { name = "MAX_FAILED_LOGIN_ATTEMPTS", value = "10" },
-        { name = "DEBUG", value = "true" },
+        { name = "DEBUG", value = "false" },
         { name = "LOOPS_API_KEY", value = local.secrets["LOOPS_API_KEY"] },
         { name = "TWILIO_ACCOUNT_SID", value = local.secrets["TWILIO_ACCOUNT_SID"] },
         { name = "TWILIO_AUTH_TOKEN", value = local.secrets["TWILIO_AUTH_TOKEN"] },
@@ -453,6 +453,7 @@ module "ecs" {
         { name = "LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
+        { name = "LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID", value = local.secrets["LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID"] },
         { name = "LOOPS_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_NOTIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID"] },
         { name = "CORS_ORIGIN", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
@@ -462,7 +463,8 @@ module "ecs" {
         { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" },      # "dev-qc-pdf-parser"
         { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" },           # "dev-qc-exports"
         { name = "AWS_REGION", value = var.region },
-        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] }
+        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] },
+        { name = "LAMBDA_LOG_GROUP_NAMES", value = join(",", module.pdf_parser.lambda_log_group_names) }
       ]
       port_mapping = [
         {
@@ -541,46 +543,46 @@ module "ecs_monitoring" {
   additional_tags = var.additional_tags
 }
 
-module "shutdown_lambda" {
-  source = "../../modules/hibernation_scheduler"
+# module "shutdown_lambda" {
+#   source = "../../modules/hibernation_scheduler"
 
-  name        = var.name
-  environment = var.environment
+#   name        = var.name
+#   environment = var.environment
 
-  environment_variables = {
-    ENVIRONMENT_NAME = var.environment
-    SHUTDOWN_ECS  = "true"
-    SHUTDOWN_RDS  = "true"
-    SHUTDOWN_EC2  = "true"
-    SHUTDOWN_EIPS = "true"
-    SHUTDOWN_NAT  = "true"
-    SHUTDOWN_VPN  = "false"
-    SHUTDOWN_ALB  = "true"
+#   environment_variables = {
+#     ENVIRONMENT_NAME = var.environment
+#     SHUTDOWN_ECS  = "false"
+#     SHUTDOWN_RDS  = "false"
+#     SHUTDOWN_EC2  = "false"
+#     SHUTDOWN_EIPS = "false"
+#     SHUTDOWN_NAT  = "false"
+#     SHUTDOWN_VPN  = "false"
+#     SHUTDOWN_ALB  = "false"
 
-    R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
-    ECS_CLUSTER        = module.ecs.ecs_cluster_arn
-    ECS_SERVICES       = join(",", module.ecs.ecs_service_names)
-    RDS_INSTANCES      = module.rds.identifier
-    EC2_INSTANCES      = module.ec2_bastion.bastion_instance_id
-    EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
-    NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
-    # VPN_ENDPOINT_IDS   = ""  # VPN disabled
-    ALB_ARNs = module.ecs.alb_arn
+#     R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
+#     ECS_CLUSTER        = module.ecs.ecs_cluster_arn
+#     ECS_SERVICES       = join(",", module.ecs.ecs_service_names)
+#     RDS_INSTANCES      = module.rds.identifier
+#     EC2_INSTANCES      = module.ec2_bastion.bastion_instance_id
+#     EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
+#     NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
+#     # VPN_ENDPOINT_IDS   = ""  # VPN disabled
+#     ALB_ARNs = module.ecs.alb_arn
 
-  }
+#   }
 
-  shutdown_schedule_expression = "cron(0 4 * * ? *)"       # Daily 04:00 UTC (20:00 US Pacific to keep env up longer)
-  wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)" # Only Monday to Friday at 09:00 UTC
+#   shutdown_schedule_expression = "cron(0 4 * * ? *)"       # Daily 04:00 UTC (20:00 US Pacific to keep env up longer)
+#   wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)" # Only Monday to Friday at 09:00 UTC
 
-  apigw_custom_domains = [
-    for svc in module.ecs.ecs_service_names :
-    "${var.environment}-${var.name}-${svc}.onteammateai.com"
-  ]
+#   apigw_custom_domains = [
+#     for svc in module.ecs.ecs_service_names :
+#     "${var.environment}-${var.name}-${svc}.onteammateai.com"
+#   ]
 
-  certificate_arn = module.acm.certificate_arn
+#   certificate_arn = module.acm.certificate_arn
 
-  additional_tags = var.additional_tags
-}
+#   additional_tags = var.additional_tags
+# }
 
 module "sqs" {
   source = "../../modules/sqs"

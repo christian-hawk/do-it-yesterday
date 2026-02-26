@@ -28,6 +28,9 @@ export class S3Service {
             timeout: 60000, // Socket timeout
         });
 
+        // Check if we're using LocalStack (endpoint URL set)
+        const endpointUrl = this.configService.get<string>('AWS_ENDPOINT_URL');
+
         this.s3Client = new S3Client({
             region: this.region,
             maxAttempts: 5, // Increase retry attempts from default 3 to 5
@@ -35,6 +38,11 @@ export class S3Service {
                 httpsAgent,
                 connectionTimeout: 30000, // 30 seconds connection timeout
                 socketTimeout: 60000, // 60 seconds socket timeout
+            }),
+            // Use path-style URLs for LocalStack compatibility
+            ...(endpointUrl && {
+                endpoint: endpointUrl,
+                forcePathStyle: true
             }),
         });
 
@@ -66,6 +74,22 @@ export class S3Service {
         return crypto.createHash('sha256').update(buffer).digest('hex');
     }
 
+    async uploadPdfBuffer(options: {
+        key: string;
+        buffer: Buffer;
+        metadata?: Record<string, string>;
+    }): Promise<{ storageUri: string; sha256: string }> {
+        const { key, buffer, metadata } = options;
+        const sha256 = this.computeSha256(buffer);
+
+        const finalMetadata = metadata ? { ...metadata, sha256 } : { sha256 };
+        await this.putObjectToBucket(this.documentsBucket, key, buffer, 'application/pdf', finalMetadata);
+
+        const storageUri = `s3://${this.documentsBucket}/${key}`;
+        this.logger.log(`Uploaded PDF buffer to S3: ${storageUri}`);
+        return { storageUri, sha256 };
+    }
+
     /**
      * Upload a document to S3 (unified API with backward compatibility)
      *
@@ -86,6 +110,7 @@ export class S3Service {
             | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
             | { type: 'mpd'; file: Express.Multer.File; documentId: string }
             | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
+            | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
             | { type: 'signature'; file: Express.Multer.File; documentId: string },
     ): Promise<{ storageUri: string; sha256: string }>;
     async uploadDocument(
@@ -118,6 +143,7 @@ export class S3Service {
                 | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
                 | { type: 'mpd'; file: Express.Multer.File; documentId: string }
                 | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
+                | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
                 | { type: 'signature'; file: Express.Multer.File; documentId: string };
 
             const { file } = options as any;
@@ -142,7 +168,7 @@ export class S3Service {
                     originalName: file.originalname,
                 };
             } else if (options.type === 'mpd') {
-                key = `master-product-database/${options.documentId}/${file.originalname}`;
+                key = `${options.documentId}/${file.originalname}`;
                 metadata = {
                     documentId: options.documentId,
                     originalName: file.originalname,
@@ -151,6 +177,13 @@ export class S3Service {
                 key = `approved-carriers/${options.clientRecordId}/${options.documentId}/${file.originalname}`;
                 metadata = {
                     clientRecordId: options.clientRecordId,
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'finished-product-specification') {
+                key = `finished-product-specifications/${options.productId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    productId: options.productId,
                     documentId: options.documentId,
                     originalName: file.originalname,
                 };
@@ -273,6 +306,27 @@ export class S3Service {
             this.logger.error(`Failed to delete document from S3: ${error.message}`, error.stack);
             throw error;
         }
+    }
+
+    /**
+     * Download a file from S3 as a Buffer
+     */
+    async downloadFileBuffer(storageUri: string): Promise<Buffer> {
+        const { bucket, key } = this.parseS3Uri(storageUri);
+
+        const response = await this.s3Client.send(
+            new GetObjectCommand({
+                Bucket: bucket,
+                Key: key,
+            }),
+        );
+
+        const byteArray = await response.Body?.transformToByteArray();
+        if (!byteArray) {
+            throw new Error('Empty response from S3');
+        }
+
+        return Buffer.from(byteArray);
     }
 
     /**

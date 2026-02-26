@@ -57,7 +57,7 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                     label="Cancel"
                     severity="secondary"
                     variant="outlined"
-                    [routerLink]="['/reports/confirmatory-testing']"
+                    [routerLink]="['/stability/confirmatory-testing']"
                 />
                 <p-button
                     label="Save Schedule"
@@ -610,7 +610,7 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
                 );
 
                 this.saving.set(false);
-                this.router.navigate(['/reports/confirmatory-testing', scheduleId]);
+                this.router.navigate(['/stability/confirmatory-testing', scheduleId]);
             },
             error: (error: unknown) => {
                 console.error('Error saving yearly tests:', error);

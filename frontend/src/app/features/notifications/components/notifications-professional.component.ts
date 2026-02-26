@@ -85,12 +85,34 @@ interface NotificationGroup {
                     tooltipPosition="bottom"
                     (click)="openSettings()"
                 />
-                @if (unreadCount() > 0) {
+                @if (activeView() === 'inbox') {
+                    @if (unreadCount() > 0) {
+                        <p-button
+                            label="Mark All Read"
+                            icon="pi pi-check-circle"
+                            [rounded]="true"
+                            (click)="markAllAsRead()"
+                        />
+                    }
+                    @if (stats().total > 0) {
+                        <p-button
+                            label="Archive All"
+                            icon="pi pi-inbox"
+                            severity="secondary"
+                            [outlined]="true"
+                            [rounded]="true"
+                            (click)="archiveAllNotifications()"
+                        />
+                    }
+                }
+                @if (allNotifications().length > 0) {
                     <p-button
-                        label="Mark All Read"
-                        icon="pi pi-check-circle"
+                        label="Delete All"
+                        icon="pi pi-trash"
+                        severity="danger"
+                        [outlined]="true"
                         [rounded]="true"
-                        (click)="markAllAsRead()"
+                        (click)="deleteAllNotifications()"
                     />
                 }
             </div>
@@ -164,6 +186,29 @@ interface NotificationGroup {
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- Inbox / Archived Toggle -->
+            <div class="flex items-center gap-1 mb-6 bg-gray-100 rounded-lg p-1 w-fit">
+                <button
+                    class="px-5 py-2.5 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2"
+                    [class]="activeView() === 'inbox' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+                    (click)="switchView('inbox')"
+                >
+                    <i class="pi pi-inbox"></i>
+                    <span>Inbox</span>
+                    @if (unreadCount() > 0) {
+                        <span class="px-1.5 py-0.5 text-xs font-semibold rounded-full bg-lime-600 text-white">{{ unreadCount() }}</span>
+                    }
+                </button>
+                <button
+                    class="px-5 py-2.5 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2"
+                    [class]="activeView() === 'archived' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'"
+                    (click)="switchView('archived')"
+                >
+                    <i class="pi pi-folder"></i>
+                    <span>Archived</span>
+                </button>
             </div>
 
             <!-- Filter Bar -->
@@ -341,15 +386,26 @@ interface NotificationGroup {
                                             </div>
 
                                             <div class="flex-shrink-0 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                @if (!notification.isRead) {
+                                                @if (activeView() === 'inbox') {
+                                                    @if (!notification.isRead) {
+                                                        <button
+                                                            class="w-10 h-10 rounded-lg bg-gray-100 hover:bg-lime-100 text-gray-600 hover:text-lime-600 flex items-center justify-center transition-colors"
+                                                            pTooltip="Mark as read"
+                                                            tooltipPosition="left"
+                                                            (click)="markAsRead(notification, $event)"
+                                                            [attr.aria-label]="'Mark notification as read'"
+                                                        >
+                                                            <i class="pi pi-check"></i>
+                                                        </button>
+                                                    }
                                                     <button
-                                                        class="w-10 h-10 rounded-lg bg-gray-100 hover:bg-lime-100 text-gray-600 hover:text-lime-600 flex items-center justify-center transition-colors"
-                                                        pTooltip="Mark as read"
+                                                        class="w-10 h-10 rounded-lg bg-gray-100 hover:bg-blue-100 text-gray-600 hover:text-blue-600 flex items-center justify-center transition-colors"
+                                                        pTooltip="Archive"
                                                         tooltipPosition="left"
-                                                        (click)="markAsRead(notification, $event)"
-                                                        [attr.aria-label]="'Mark notification as read'"
+                                                        (click)="archiveNotification(notification, $event)"
+                                                        [attr.aria-label]="'Archive notification'"
                                                     >
-                                                        <i class="pi pi-check"></i>
+                                                        <i class="pi pi-inbox"></i>
                                                     </button>
                                                 }
                                                 <button
@@ -431,6 +487,7 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
             last30Days: 0
         }
     });
+    activeView = signal<'inbox' | 'archived'>('inbox');
     loading = signal(true);
     isSearching = signal(false);
     loadingMore = signal(false);
@@ -630,9 +687,10 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         // Build query params with filters
         const queryParams: any = {
             page: 1,
-            limit: this.pageSize
+            limit: this.pageSize,
+            isArchived: this.activeView() === 'archived' ? 'true' : 'false'
         };
-        
+
         // Add filters if applied
         if (this.selectedCategory !== 'all') {
             queryParams.category = this.selectedCategory;
@@ -645,7 +703,7 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         } else if (this.selectedFilter === 'read') {
             queryParams.isRead = 'true';
         }
-        
+
         this.notificationsService
             .loadNotifications(queryParams)
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -653,10 +711,10 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
                 next: (notifications: Notification[]) => {
                     // Reset local notifications
                     this.localNotificationsSignal.set(notifications);
-                    
+
                     // Update hasMore based on if we got a full page
                     this.hasMorePages.set(notifications.length >= this.pageSize);
-                    
+
                     this.loading.set(false);
                 },
                 error: (error: unknown) => {
@@ -739,9 +797,10 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         // Build query params with filters
         const queryParams: any = {
             page: nextPage,
-            limit: this.pageSize
+            limit: this.pageSize,
+            isArchived: this.activeView() === 'archived' ? 'true' : 'false'
         };
-        
+
         // Add filters if applied
         if (this.selectedCategory !== 'all') {
             queryParams.category = this.selectedCategory;
@@ -754,7 +813,7 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         } else if (this.selectedFilter === 'read') {
             queryParams.isRead = 'true';
         }
-        
+
         this.notificationsService
             .loadNotifications(queryParams)
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -813,6 +872,77 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         });
     }
 
+    switchView(view: 'inbox' | 'archived'): void {
+        if (this.activeView() === view) return;
+        this.activeView.set(view);
+        this.searchQuery = '';
+        this.searchQuerySignal.set('');
+        this.loadNotifications();
+    }
+
+    archiveNotification(notification: Notification, event: Event): void {
+        event.stopPropagation();
+        this.notificationsService.archiveNotification(notification.id).subscribe({
+            next: () => {
+                // Remove from local list immediately
+                this.localNotificationsSignal.update((current: Notification[]) =>
+                    current.filter((n: Notification) => n.id !== notification.id)
+                );
+                this.messageService.add({
+                    severity: 'info',
+                    summary: 'Archived',
+                    detail: 'Notification archived',
+                    life: 2000
+                });
+                this.loadStats();
+            },
+            error: (error: unknown) => {
+                console.error('Error archiving notification:', error);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to archive notification',
+                    life: 2000
+                });
+            },
+        });
+    }
+
+    archiveAllNotifications(): void {
+        this.confirmationService.confirm({
+            message: 'Archive all notifications? They can be viewed in the Archived tab.',
+            header: 'Archive All Notifications',
+            icon: 'pi pi-inbox',
+            acceptLabel: 'Archive All',
+            rejectLabel: 'Cancel',
+            acceptButtonStyleClass: 'p-button-rounded',
+            rejectButtonStyleClass: 'p-button-text p-button-rounded',
+            accept: () => {
+                this.notificationsService.archiveAllNotifications().subscribe({
+                    next: () => {
+                        this.messageService.add({
+                            severity: 'info',
+                            summary: 'Archived',
+                            detail: 'All notifications have been archived',
+                            life: 3000
+                        });
+                        this.loadNotifications();
+                        this.loadStats();
+                    },
+                    error: (error: unknown) => {
+                        console.error('Error archiving all notifications:', error);
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to archive notifications',
+                            life: 3000
+                        });
+                    },
+                });
+            },
+        });
+    }
+
     markAsRead(notification: Notification, event: Event): void {
         event.stopPropagation();
         this.notificationsService.markAsRead(notification.id).subscribe({
@@ -832,6 +962,44 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
                     summary: 'Error',
                     detail: 'Failed to mark as read',
                     life: 2000
+                });
+            },
+        });
+    }
+
+    deleteAllNotifications(): void {
+        const isArchivedView = this.activeView() === 'archived';
+        const viewLabel = isArchivedView ? 'archived' : 'inbox';
+        this.confirmationService.confirm({
+            message: `Are you sure you want to delete all ${viewLabel} notifications? This action cannot be undone.`,
+            header: 'Delete All Notifications',
+            icon: 'pi pi-exclamation-triangle',
+            acceptLabel: 'Delete All',
+            rejectLabel: 'Cancel',
+            acceptButtonStyleClass: 'p-button-danger p-button-rounded',
+            rejectButtonStyleClass: 'p-button-text p-button-rounded',
+            accept: () => {
+                const isArchivedParam = isArchivedView ? 'true' : 'false';
+                this.notificationsService.deleteAllNotifications(isArchivedParam).subscribe({
+                    next: () => {
+                        this.messageService.add({
+                            severity: 'info',
+                            summary: 'Deleted',
+                            detail: `All ${viewLabel} notifications have been removed`,
+                            life: 3000
+                        });
+                        this.loadNotifications();
+                        this.loadStats();
+                    },
+                    error: (error: unknown) => {
+                        console.error('Error deleting all notifications:', error);
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to delete notifications',
+                            life: 3000
+                        });
+                    },
                 });
             },
         });

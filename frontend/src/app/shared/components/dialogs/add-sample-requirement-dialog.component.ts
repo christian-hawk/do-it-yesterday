@@ -13,6 +13,7 @@ export interface SampleRequirementData {
     qtyForRetains: string;
     qtyForOtherSamples: string;
     noteForTesting?: string;
+    noteForIdTesting?: string;
     noteForQc?: string;
     noteForRetains?: string;
     noteForOtherSamples?: string;
@@ -101,6 +102,20 @@ function requiredNonEmpty(control: any) {
                             class="w-full"
                         />
                         <small class="text-gray-500">Quantity for ID testing</small>
+                    </div>
+
+                    <div>
+                        <label for="noteForIdTesting" class="block text-sm font-medium text-gray-700 mb-1">
+                            Note for ID Testing
+                        </label>
+                        <textarea
+                            pInputTextarea
+                            id="noteForIdTesting"
+                            formControlName="noteForIdTesting"
+                            rows="2"
+                            placeholder="Additional notes for ID testing..."
+                            class="w-full"
+                        ></textarea>
                     </div>
 
                     <div>
@@ -258,6 +273,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
             qtyForTesting: [this.initialData?.qtyForTesting || '', [Validators.required, requiredNonEmpty]],
             noteForTesting: [this.initialData?.noteForTesting || ''],
             qtyForIdTesting: [this.initialData?.qtyForIdTesting || ''],
+            noteForIdTesting: [this.initialData?.noteForIdTesting || ''],
             qtyForQc: [this.initialData?.qtyForQc || '', [Validators.required, requiredNonEmpty]],
             noteForQc: [this.initialData?.noteForQc || ''],
             qtyForRetains: [this.initialData?.qtyForRetains || '', [Validators.required, requiredNonEmpty]],
@@ -275,6 +291,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
                 qtyForTesting: this.initialData.qtyForTesting || '',
                 noteForTesting: this.initialData.noteForTesting || '',
                 qtyForIdTesting: this.initialData.qtyForIdTesting || '',
+                noteForIdTesting: this.initialData.noteForIdTesting || '',
                 qtyForQc: this.initialData.qtyForQc || '',
                 noteForQc: this.initialData.noteForQc || '',
                 qtyForRetains: this.initialData.qtyForRetains || '',

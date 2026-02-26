@@ -37,6 +37,7 @@ export class CirRecordLoaderService {
                 mandatoryProblemReportingConfig,
                 shippingProcessConfigs,
                 warehouseDetails,
+                warehouseProductManagement,
                 documentApprovals,
             ] = await Promise.all([
                 this.clientRecordsService.getClientRecord(id).toPromise(),
@@ -101,6 +102,10 @@ export class CirRecordLoaderService {
                     .toPromise()
                     .catch(() => []),
                 this.clientRecordsService
+                    .getWarehouseProductManagement(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
                     .getDocumentApprovals(id)
                     .toPromise()
                     .catch(() => []),
@@ -115,6 +120,7 @@ export class CirRecordLoaderService {
                 const enrichedComplaintsConfig = await this.enrichComplaintsWithOrganization(complaintsConfig);
                 const enrichedPvConfig = await this.enrichPvWithOrganizations(pvConfig);
                 const enrichedTempExcursionConfig = await this.enrichTempExcursionWithOrganization(tempExcursionConfig);
+
 
                 const fullRecord = {
                     ...record,
@@ -135,6 +141,7 @@ export class CirRecordLoaderService {
                         shipping: shippingProcessConfigs,
                     },
                     warehouseDetails: warehouseDetails || [],
+                    warehouseProductManagement: warehouseProductManagement || [],
                     documentApprovals: documentApprovals || [],
                 };
 

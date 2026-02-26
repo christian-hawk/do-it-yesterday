@@ -16,55 +16,486 @@ export class CirSaveService {
         private associationService: CirAssociationService,
     ) { }
 
-    async saveRecord(isCreating: boolean, editingRecordId?: string | null): Promise<any> {
+    async saveRecord(isCreating: boolean, editingRecordId?: string | null, versionUpgrade?: any): Promise<any> {
         const formData = this.formManagerService.getFormData();
+
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
 
         if (!basicInfo) {
             throw new Error('Basic information is required');
         }
 
-        const requestData = this.formManagerService.getFormDataForApi(isCreating);
-        if (!requestData) {
-            throw new Error('Failed to get form data for API');
-        }
-
-        if (requestData.asOfDate) {
-            requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
-        }
-
         let savedRecord: any;
 
         if (isCreating) {
+            const requestData = this.formManagerService.getFormDataForApi(isCreating);
+            if (!requestData) {
+                throw new Error('Failed to get form data for API');
+            }
+
+            if (requestData.asOfDate) {
+                requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
+            }
+
             savedRecord = await this.clientRecordsService.createClientRecord(requestData).toPromise();
         } else {
-            const basicInfoChanged = this.formManagerService.isSectionChanged(FormSectionType.BASIC_INFORMATION);
+            const bulkUpdatePayload = this.buildBulkUpdatePayload(formData, versionUpgrade);
+            savedRecord = await this.clientRecordsService.bulkUpdateClientRecord(editingRecordId!, bulkUpdatePayload).toPromise();
 
-            if (basicInfoChanged) {
-                savedRecord = await this.clientRecordsService
-                    .updateClientRecord(editingRecordId!, requestData)
-                    .toPromise();
-            } else {
-                savedRecord = { data: { id: editingRecordId } };
-            }
-        }
-
-        const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
-        if (finalRecordId) {
-            await this.saveAdditionalSections(finalRecordId, formData);
-
-            if (!isCreating) {
-                setTimeout(() => {
-                    this.formManagerService.formData$
-                        .subscribe((currentFormData) => {
-                            this.formManagerService.setBaselineData(currentFormData);
-                        })
-                        .unsubscribe();
-                }, 100);
-            }
+            setTimeout(() => {
+                this.formManagerService.formData$
+                    .subscribe((currentFormData) => {
+                        this.formManagerService.setBaselineData(currentFormData);
+                    })
+                    .unsubscribe();
+            }, 100);
         }
 
         return savedRecord;
+    }
+
+
+    private buildBulkUpdatePayload(formData: any, versionUpgrade?: any): any {
+        const payload: any = {};
+
+        const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
+        if (basicInfo && this.formManagerService.isSectionChanged(FormSectionType.BASIC_INFORMATION)) {
+            const requestData = this.formManagerService.getFormDataForApi(true);
+            if (!requestData) {
+                throw new Error('Failed to get form data for API');
+            }
+
+            if (requestData.asOfDate) {
+                requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
+            }
+            payload.basicInformation = {
+                ...requestData
+            };
+        }
+
+        const regulatoryDetails = formData[FormSectionType.REGULATORY_DETAILS];
+        if (regulatoryDetails && this.formManagerService.isSectionChanged(FormSectionType.REGULATORY_DETAILS)) {
+            const cleanedData = { ...regulatoryDetails };
+
+            if (cleanedData.comments === '') {
+                cleanedData.comments = null;
+            }
+            if (cleanedData.notes === '') {
+                cleanedData.notes = null;
+            }
+
+            payload.regulatoryDetails = cleanedData;
+        }
+
+        if (versionUpgrade) {
+            payload.versionUpgrade = {
+                upgradeMajor: versionUpgrade.upgradeMajor,
+                targetVersion: versionUpgrade.targetVersion,
+                comment: versionUpgrade.comment,
+            };
+        }
+
+        payload.organizations = this.buildSectionOperations(formData, 'organizations');
+        payload.products = this.buildSectionOperations(formData, 'products');
+        payload.contacts = this.buildContactOperations(formData);
+
+        payload.dispositionProcessConfigs = this.buildProcessConfigOperations(formData, 'disposition-process');
+        payload.complaintsProcessConfigs = this.buildProcessConfigOperations(formData, 'complaints-process');
+        payload.pvProcessConfigs = this.buildProcessConfigOperations(formData, 'pv-process');
+        payload.tempExcursionPostReleaseConfigs = this.buildProcessConfigOperations(formData, 'temp-excursion-post-release');
+        payload.returnsProcessConfigs = this.buildProcessConfigOperations(formData, 'returns-process');
+        payload.destructionProcessConfigs = this.buildProcessConfigOperations(formData, 'destruction-process');
+        payload.hcLotReleaseConfigs = this.buildProcessConfigOperations(formData, 'hc-lot-release');
+        payload.medicalDeviceReleaseConfigs = this.buildProcessConfigOperations(formData, 'medical-device-release');
+        payload.mandatoryProblemReportingConfigs = this.buildProcessConfigOperations(formData, 'mandatory-problem-reporting');
+        payload.shippingProcessConfigs = this.buildProcessConfigOperations(formData, 'shipping-process');
+
+        payload.warehouseDetails = this.buildWarehouseDetailsOperations(formData);
+        payload.documentApprovals = this.buildDocumentApprovalOperations(formData);
+        payload.recallProcessConfigs = this.buildRecallProcessOperations(formData);
+
+        return payload;
+    }
+
+
+    private buildSectionOperations(formData: any, sectionType: 'organizations' | 'products'): any {
+        const operations: any = {
+            create: [],
+            update: [],
+            associate: [],
+            disassociate: []
+        };
+
+        let hasOperations = false;
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (!sectionId.startsWith(sectionType)) continue;
+
+            const data: any = sectionData;
+            if (!data) continue;
+
+
+            if (data._isNew && !data.id) {
+                const createData = { ...data };
+                delete createData._isNew;
+                delete createData._justAssociated;
+                delete createData._isUpdated;
+                operations.create.push(createData);
+                hasOperations = true;
+            } else if (data.id && (data._isUpdated || this.formManagerService.isSectionChanged(sectionId)) && !data._justAssociated) {
+                const updateData = { ...data };
+                delete updateData._isNew;
+                delete updateData._justAssociated;
+                delete updateData._isUpdated;
+                operations.update.push({ id: data.id, data: updateData });
+                hasOperations = true;
+            } else if (data.id && data._justAssociated) {
+                operations.associate.push(data.id);
+                hasOperations = true;
+            }
+        }
+
+        const removedSections = this.formManagerService.getRemovedSections();
+        removedSections.forEach((sectionData, sectionId) => {
+            if (sectionId.startsWith(sectionType) && sectionData?.id) {
+                operations.disassociate.push(sectionData.id);
+                hasOperations = true;
+            }
+        });
+
+        Object.keys(operations).forEach(key => {
+            if (operations[key].length === 0) {
+                delete operations[key];
+            }
+        });
+
+        return hasOperations ? operations : undefined;
+    }
+
+
+    private buildContactOperations(formData: any): any {
+        const operations: any = {
+            create: [],
+            associate: [],
+            update: [],
+            delete: []
+        };
+
+        let hasOperations = false;
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (!sectionId.startsWith('contacts')) continue;
+
+            const data: any = sectionData;
+            if (!data) continue;
+
+            const isTempId = typeof data.id === 'string' && data.id.startsWith('temp-');
+
+            if ((data._isNew && !data.entityContactId) || (!data.entityContactId && !data.id) || (isTempId && data._isNew)) {
+                operations.create.push({
+                    contact: {
+                        fullName: data.fullName,
+                        email: data.email,
+                        phone: data.phone,
+                        positionTitle: data.positionTitle,
+                    },
+                    entityContact: {
+                        context: data.context,
+                        roleDescription: data.roleDescription,
+                    },
+                });
+                hasOperations = true;
+            } else if (data.id && !data.entityContactId && !isTempId) {
+                operations.associate.push({
+                    contactId: data.id,
+                    entityContact: {
+                        context: data.context,
+                        roleDescription: data.roleDescription,
+                    },
+                });
+                hasOperations = true;
+            } else if (
+                data.entityContactId &&
+                (data._isUpdated || this.formManagerService.isSectionChanged(sectionId))
+            ) {
+                operations.update.push({
+                    entityContactId: data.entityContactId,
+                    context: data.context,
+                    roleDescription: data.roleDescription,
+                    contact: {
+                        fullName: data.fullName,
+                        email: data.email,
+                        phone: data.phone,
+                        positionTitle: data.positionTitle,
+                    },
+                });
+                hasOperations = true;
+            }
+        }
+
+        const removedSections = this.formManagerService.getRemovedSections();
+        removedSections.forEach((sectionData, sectionId) => {
+            if (sectionId.startsWith('contacts') && sectionData?.entityContactId) {
+                operations.delete.push(sectionData.entityContactId);
+                hasOperations = true;
+            }
+        });
+
+        Object.keys(operations).forEach(key => {
+            if (operations[key].length === 0) {
+                delete operations[key];
+            }
+        });
+
+        return hasOperations ? operations : undefined;
+    }
+
+
+    private buildProcessConfigOperations(formData: any, prefix: string): any {
+        const operations: any = {
+            create: [],
+            update: [],
+            delete: []
+        };
+
+        let hasOperations = false;
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (!sectionId.startsWith(prefix)) continue;
+
+
+            const data: any = sectionData;
+            if (!data) continue;
+
+            if (data._isNew || !data.id) {
+                const createData = { ...data };
+                delete createData._isNew;
+
+
+                if (prefix === 'disposition-process') {
+                    if (createData.contacts && Array.isArray(createData.contacts)) {
+                        createData.contacts = this.deduplicateContacts(createData.contacts);
+                    }
+                    if (!createData.deletedContactIds || !Array.isArray(createData.deletedContactIds)) {
+                        delete createData.deletedContactIds;
+                    }
+                }
+
+                if (prefix === 'complaints-process') {
+                    if (!createData.deletedSopIds || !Array.isArray(createData.deletedSopIds)) {
+                        delete createData.deletedSopIds;
+                    }
+                }
+
+                operations.create.push(createData);
+                hasOperations = true;
+            } else if (data.id && this.formManagerService.isSectionChanged(sectionId)) {
+                const updateData = { ...data };
+                delete updateData._isNew;
+
+
+                if (prefix === 'disposition-process') {
+                    console.log("disposition config update", updateData)
+                    if (updateData.contacts && Array.isArray(updateData.contacts)) {
+                        updateData.contacts = this.deduplicateContacts(updateData.contacts);
+                    }
+                    if (!updateData.deletedContactIds || !Array.isArray(updateData.deletedContactIds)) {
+                        delete updateData.deletedContactIds;
+                    }
+                }
+
+                if (prefix === 'complaints-process') {
+                    if (!updateData.deletedSopIds || !Array.isArray(updateData.deletedSopIds)) {
+                        delete updateData.deletedSopIds;
+                    }
+                }
+
+                operations.update.push({ id: data.id, data: updateData });
+                hasOperations = true;
+            }
+        }
+
+        const removedSections = this.formManagerService.getRemovedSections();
+        removedSections.forEach((sectionData, sectionId) => {
+            if (sectionId.startsWith(prefix) && sectionData?.id) {
+                operations.delete.push(sectionData.id);
+                hasOperations = true;
+            }
+        });
+
+        Object.keys(operations).forEach(key => {
+            if (operations[key].length === 0) {
+                delete operations[key];
+            }
+        });
+
+        return hasOperations ? operations : undefined;
+    }
+
+
+    private deduplicateContacts(contacts: any[]): any[] {
+        const seen = new Map<string, any>();
+
+        for (const contact of contacts) {
+            const key = `${contact.contactId || contact.email}-${contact.contactType}`;
+            if (!seen.has(key)) {
+                seen.set(key, contact);
+            }
+        }
+
+        return Array.from(seen.values());
+    }
+
+
+    private buildWarehouseDetailsOperations(formData: any): any {
+        const operations: any = {
+            create: [],
+            update: [],
+            delete: []
+        };
+
+        let hasOperations = false;
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (!sectionId.startsWith('warehouse-details')) continue;
+
+            const data: any = sectionData;
+            if (!data) continue;
+
+            if (data._isNew || !data.id) {
+                const createData = { ...data };
+                delete createData._isNew;
+
+                // Warehouse contacts are handled via createData.contacts array in bulkUpdate.
+                // Remove any legacy/direct-save helper fields if present.
+                delete createData.warehouseContacts;
+                delete createData.warehouseContactId;
+                delete createData.newContact;
+
+                operations.create.push(createData);
+                hasOperations = true;
+            } else if (data.id && this.formManagerService.isSectionChanged(sectionId)) {
+                const updateData = { ...data };
+                delete updateData._isNew;
+
+                // Warehouse contacts are handled via updateData.contacts array in bulkUpdate.
+                // Remove any legacy/direct-save helper fields if present.
+                delete updateData.warehouseContacts;
+                delete updateData.warehouseContactId;
+                delete updateData.newContact;
+
+                operations.update.push({ id: data.id, data: updateData });
+                hasOperations = true;
+            }
+        }
+
+        const removedSections = this.formManagerService.getRemovedSections();
+        removedSections.forEach((sectionData, sectionId) => {
+            if (sectionId.startsWith('warehouse-details') && sectionData?.id) {
+                operations.delete.push(sectionData.id);
+                hasOperations = true;
+            }
+        });
+
+        Object.keys(operations).forEach(key => {
+            if (operations[key].length === 0) {
+                delete operations[key];
+            }
+        });
+
+        return hasOperations ? operations : undefined;
+    }
+
+
+    private buildDocumentApprovalOperations(formData: any): any {
+        const operations: any = {
+            create: [],
+            update: [],
+        };
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (!sectionId.startsWith('document-approvals')) continue;
+
+            const data: any = sectionData;
+            if (!data) continue;
+
+            if (data._isNew && !data.id) {
+                const createData = { ...data };
+                delete createData._isNew;
+                delete createData._isUpdated;
+                operations.create.push(createData);
+            } else if (data.id && (data._isUpdated || this.formManagerService.isSectionChanged(sectionId))) {
+                const updateData = { ...data };
+                delete updateData._isNew;
+                delete updateData._isUpdated;
+                operations.update.push({ id: data.id, data: updateData });
+            }
+        }
+
+        const removedSections = this.formManagerService.getRemovedSections();
+        removedSections.forEach((sectionData, sectionId) => {
+            if (sectionId.startsWith('document-approvals') && sectionData?.id) {
+                if (!operations.delete) {
+                    operations.delete = [];
+                }
+                operations.delete.push(sectionData.id);
+            }
+        });
+
+        Object.keys(operations).forEach(key => {
+            if (operations[key].length === 0) {
+                delete operations[key];
+            }
+        });
+
+        return Object.keys(operations).length > 0 ? operations : undefined;
+    }
+
+    private buildRecallProcessOperations(formData: any): any {
+        const operations: any = {
+            create: [],
+            update: [],
+            delete: []
+        };
+
+        let hasOperations = false;
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (!sectionId.startsWith('recall-process')) continue;
+
+            const data: any = sectionData;
+            if (!data) continue;
+
+            if (data._isNew || !data.id) {
+                const createData = { ...data };
+                delete createData._isNew;
+                delete createData._isUpdated;
+                operations.create.push(createData);
+                hasOperations = true;
+            } else if (data.id && (data._isUpdated || this.formManagerService.isSectionChanged(sectionId))) {
+                const updateData = { ...data };
+                delete updateData._isNew;
+                delete updateData._isUpdated;
+                operations.update.push({ id: data.id, data: updateData });
+                hasOperations = true;
+            }
+        }
+
+        const removedSections = this.formManagerService.getRemovedSections();
+        removedSections.forEach((sectionData, sectionId) => {
+            if (sectionId.startsWith('recall-process') && sectionData?.id) {
+                operations.delete.push(sectionData.id);
+                hasOperations = true;
+            }
+        });
+
+        Object.keys(operations).forEach(key => {
+            if (operations[key].length === 0) {
+                delete operations[key];
+            }
+        });
+
+        return hasOperations ? operations : undefined;
     }
 
     async saveAdditionalSections(clientRecordId: string, formData: any): Promise<void> {
@@ -110,8 +541,6 @@ export class CirSaveService {
                 return this.saveComplaintsProcessConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('pv-process')) {
                 return this.savePVProcessConfig(clientRecordId, sectionId, sectionData);
-            } else if (sectionId.startsWith('regulatory-details')) {
-                return this.saveRegulatoryDetails(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('temp-excursion-post-release')) {
                 return this.saveTempExcursionConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('returns-process')) {
@@ -160,6 +589,9 @@ export class CirSaveService {
                     hasDealersLicence: sectionData.hasDealersLicence,
                     dealersLicence: sectionData.dealersLicence,
                     isLicenseAvailable: sectionData.isLicenseAvailable,
+                    qualityAgreement: sectionData.qualityAgreement,
+                    isWholesaleLicenseConfirmed: sectionData.isWholesaleLicenseConfirmed,
+                    wholesaleLicenseMethod: sectionData.wholesaleLicenseMethod,
                     notes: sectionData.notes,
                     sampleRetentionAnnex: sectionData.sampleRetentionAnnex,
                     sampleRetentionComments: sectionData.sampleRetentionComments,
@@ -189,6 +621,9 @@ export class CirSaveService {
                     hasDealersLicence: sectionData.hasDealersLicence,
                     dealersLicence: sectionData.dealersLicence,
                     isLicenseAvailable: sectionData.isLicenseAvailable,
+                    qualityAgreement: sectionData.qualityAgreement,
+                    isWholesaleLicenseConfirmed: sectionData.isWholesaleLicenseConfirmed,
+                    wholesaleLicenseMethod: sectionData.wholesaleLicenseMethod,
                     notes: sectionData.notes,
                     sampleRetentionAnnex: sectionData.sampleRetentionAnnex,
                     sampleRetentionComments: sectionData.sampleRetentionComments,
@@ -503,30 +938,6 @@ export class CirSaveService {
         }
 
         await this.enrichPVConfigWithOrganizations(sectionId, savedConfig);
-    }
-
-    private async saveRegulatoryDetails(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        const cleanedData = { ...sectionData };
-        if (cleanedData.comments === '') {
-            cleanedData.comments = null;
-        }
-        if (cleanedData.notes === '') {
-            cleanedData.notes = null;
-        }
-
-        let saved: any;
-        if (cleanedData.id) {
-            const { id, ...dataWithoutId } = cleanedData;
-            saved = await this.clientRecordsService.updateRegulatoryDetails(clientRecordId, cleanedData.id, dataWithoutId).toPromise();
-        } else {
-            const { id, ...dataWithoutId } = cleanedData;
-            saved = await this.clientRecordsService.createRegulatoryDetails(clientRecordId, dataWithoutId).toPromise();
-        }
-
-        if (saved) {
-            const updatedData = { ...sectionData, id: saved?.data?.id || saved?.id };
-            this.formManagerService.updateSectionData(sectionId, updatedData);
-        }
     }
 
     private async saveTempExcursionConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {

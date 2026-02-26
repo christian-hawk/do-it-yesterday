@@ -16,6 +16,8 @@ import { HeaderComponent } from '@/app/shared/components';
 import { ConfirmatoryTestingService } from '@/app/core/services';
 import { ConfirmatoryTestingScheduleResponseDto, TestingStatus } from '@qc/shared';
 import { CanAccessDirective } from '@/app/shared/directives';
+import { PermissionsService } from '@/app/shared/services/permissions.service';
+import { CaslAction, RbacSubjects } from '@/app/shared/services/casl-ability.factory';
 
 @Component({
     selector: 'qc-confirmatory-testing-list',
@@ -89,7 +91,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
                             <tr [class.opacity-60]="!schedule.isActive">
                                 <td>
                                     <a
-                                        [routerLink]="['/reports/confirmatory-testing', schedule.id]"
+                                        [routerLink]="['/stability/confirmatory-testing', schedule.id]"
                                         class="text-lime-600 hover:underline font-medium"
                                     >
                                         {{ schedule.productNumber }}
@@ -170,6 +172,7 @@ export class ConfirmatoryTestingListComponent implements OnInit {
     private confirmatoryTestingService = inject(ConfirmatoryTestingService);
     private messageService = inject(MessageService);
     private confirmationService = inject(ConfirmationService);
+    private permissions = inject(PermissionsService);
     private router = inject(Router);
     private fb = inject(FormBuilder);
 
@@ -311,33 +314,36 @@ export class ConfirmatoryTestingListComponent implements OnInit {
     }
 
     onContextMenu(event: Event, schedule: ConfirmatoryTestingScheduleResponseDto) {
+        const canUpdate = this.permissions.can(CaslAction.Update, RbacSubjects.PRODUCTS);
+        const canDelete = this.permissions.can(CaslAction.Delete, RbacSubjects.PRODUCTS);
+
         this.contextMenuItems = [
             {
                 label: 'View Details',
                 icon: 'pi pi-eye',
                 command: () => this.viewSchedule(schedule),
             },
-            {
-                label: 'Edit',
-                icon: 'pi pi-pencil',
-                command: () => this.editSchedule(schedule),
-            },
-            {
-                separator: true,
-            },
-            {
-                label: schedule.isActive ? 'Disable Schedule' : 'Enable Schedule',
-                icon: schedule.isActive ? 'pi pi-ban' : 'pi pi-check',
-                command: () => this.toggleScheduleActive(schedule),
-            },
-            {
-                separator: true,
-            },
-            {
-                label: 'Delete',
-                icon: 'pi pi-trash',
-                command: () => this.confirmDelete(schedule),
-            },
+            ...(canUpdate ? [
+                {
+                    label: 'Edit',
+                    icon: 'pi pi-pencil',
+                    command: () => this.editSchedule(schedule),
+                },
+                { separator: true },
+                {
+                    label: schedule.isActive ? 'Disable Schedule' : 'Enable Schedule',
+                    icon: schedule.isActive ? 'pi pi-ban' : 'pi pi-check',
+                    command: () => this.toggleScheduleActive(schedule),
+                },
+            ] : []),
+            ...(canDelete ? [
+                { separator: true },
+                {
+                    label: 'Delete',
+                    icon: 'pi pi-trash',
+                    command: () => this.confirmDelete(schedule),
+                },
+            ] : []),
         ];
 
         this.cm.show(event);
@@ -345,15 +351,15 @@ export class ConfirmatoryTestingListComponent implements OnInit {
     }
 
     createNewSchedule() {
-        this.router.navigate(['/reports/confirmatory-testing/new']);
+        this.router.navigate(['/stability/confirmatory-testing/new']);
     }
 
     viewSchedule(schedule: ConfirmatoryTestingScheduleResponseDto) {
-        this.router.navigate(['/reports/confirmatory-testing', schedule.id]);
+        this.router.navigate(['/stability/confirmatory-testing', schedule.id]);
     }
 
     editSchedule(schedule: ConfirmatoryTestingScheduleResponseDto) {
-        this.router.navigate(['/reports/confirmatory-testing', schedule.id, 'edit']);
+        this.router.navigate(['/stability/confirmatory-testing', schedule.id, 'edit']);
     }
 
     confirmDelete(schedule: ConfirmatoryTestingScheduleResponseDto) {

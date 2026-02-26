@@ -5,6 +5,7 @@ import { expand, map, reduce, catchError, switchMap, shareReplay } from 'rxjs/op
 import { APP_CONFIG } from '@environments/environment';
 import { ProductService } from './product.service';
 import { OrganizationService } from './organization.service';
+import { ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
 import {
@@ -112,6 +113,10 @@ export class ClientRecordsService {
         return this.http.get<ResponsePaginatedWrapper<ClientRecord>>(this.apiUrl, { params });
     }
 
+    getAllClientRecords(): Observable<ClientRecord[]> {
+        return this.fetchAllPages<ClientRecord>(this.apiUrl);
+    }
+
     getClientRecord(id: string): Observable<any> {
         return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(map((response) => response.data));
     }
@@ -122,6 +127,10 @@ export class ClientRecordsService {
 
     updateClientRecord(id: string, record: UpdateClientInformationRecordRequest): Observable<ClientRecord> {
         return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}`, record);
+    }
+
+    bulkUpdateClientRecord(id: string, bulkData: any): Observable<ClientRecord> {
+        return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}/bulk-update`, bulkData);
     }
 
     deleteClientRecord(id: string): Observable<void> {
@@ -261,7 +270,7 @@ export class ClientRecordsService {
     }
 
     getWarehouseDetails(clientRecordId: string): Observable<WarehouseDetails[]> {
-        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details`).pipe(
+        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details`, { withCredentials: true }).pipe(
             map((response) => {
                 if (response && response.data) {
                     return response.data;
@@ -355,24 +364,36 @@ export class ClientRecordsService {
         return this.fetchAllPages<DocumentApproval>(`${this.apiUrl}/${clientRecordId}/document-approvals`);
     }
 
-    getProductOrganizationRoles(productId: string): Observable<any[]> {
+    getProductOrganizationRoles(productId: string): Observable<ProductOrganizationRoleResponseDto[]> {
         return this.http
-            .get<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`)
+            .get<{ data: ProductOrganizationRoleResponseDto[]; meta: any }>(
+                `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`,
+            )
             .pipe(map((response) => response.data || []));
     }
 
-    getProductOrganizationRolesBatch(productIds: string[]): Observable<any[]> {
+    getProductOrganizationRolesBatch(productIds: string[]): Observable<ProductOrganizationRoleResponseDto[]> {
         return this.http
-            .post<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/organization-roles/batch`, { productIds })
+            .post<{ data: ProductOrganizationRoleResponseDto[]; meta: any }>(
+                `${APP_CONFIG.apiUrl}/products/organization-roles/batch`,
+                { productIds },
+            )
             .pipe(map((response) => response.data || []));
     }
 
-    addProductOrganizationRole(productId: string, roleData: any): Observable<any> {
-        return this.http.post<any>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`, roleData);
+    addProductOrganizationRole(productId: string, roleData: any): Observable<ProductOrganizationRoleResponseDto> {
+        return this.http.post<ProductOrganizationRoleResponseDto>(
+            `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`,
+            roleData,
+        );
     }
 
-    updateProductOrganizationRole(productId: string, roleId: string, roleData: any): Observable<any> {
-        return this.http.patch<any>(
+    updateProductOrganizationRole(
+        productId: string,
+        roleId: string,
+        roleData: any,
+    ): Observable<ProductOrganizationRoleResponseDto> {
+        return this.http.patch<ProductOrganizationRoleResponseDto>(
             `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles/${roleId}`,
             roleData,
         );
@@ -842,6 +863,38 @@ export class ClientRecordsService {
         return this.http
             .get<any>(`${this.apiUrl}/${clientRecordId}/document-approvals/${approvalId}`)
             .pipe(map((response) => response.data || response));
+    }
+
+    getVersionHistory(documentNumber: string): Observable<any[]> {
+        return this.http
+            .get<any>(`${this.apiUrl}/${documentNumber}/versions`)
+            .pipe(
+                map((response) => {
+                    // Handle both wrapped (with data/meta) and unwrapped API responses
+                    const versionsData = response?.data || response;
+                    return Array.isArray(versionsData) ? versionsData : [];
+                }),
+                catchError((error) => {
+                    console.error('Error fetching version history:', error);
+                    return of([]);
+                }),
+            );
+    }
+
+    getVersionChanges(recordId: string, versionMajor: number, versionMinor: number): Observable<any[]> {
+        return this.http
+            .get<any>(`${this.apiUrl}/${recordId}/versions/${versionMajor}/${versionMinor}/changes`)
+            .pipe(
+                map((response) => {
+                    // Handle both wrapped (with data/meta) and unwrapped API responses
+                    const changesData = response?.data || response;
+                    return Array.isArray(changesData) ? changesData : [];
+                }),
+                catchError((error) => {
+                    console.error('Error fetching version changes:', error);
+                    return of([]);
+                }),
+            );
     }
 
     updateDocumentApproval(

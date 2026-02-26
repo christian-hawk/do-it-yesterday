@@ -27,6 +27,8 @@ import {
 } from '../interfaces';
 import { UserRepository } from '../repositories';
 import { UserCreatedEvent, UserActivatedEvent } from '../../audit/events';
+import { AuditLogService } from '../../audit/services';
+import { AuditAction, AuditOutcome } from '../../audit/enums';
 
 @Injectable()
 export class UserService {
@@ -39,6 +41,7 @@ export class UserService {
         private readonly dataSource: DataSource,
         private readonly loopsService: LoopsService,
         private readonly eventEmitter: EventEmitter2,
+        private readonly auditLogService: AuditLogService,
     ) {}
 
     /**
@@ -298,14 +301,15 @@ export class UserService {
 
     /**
      * Finds a user by ID for JWT token validation.
-     * Returns basic user information without sensitive fields.
+     * Returns basic user information including passwordChangedAt for session invalidation.
      *
      * @param userId - The user's unique identifier
-     * @returns Promise containing basic user info or null if not found
+     * @returns Promise containing user info with passwordChangedAt or null if not found
      */
-    async findForJwtValidation(userId: string): Promise<UserBasicInfo | null> {
+    async findForJwtValidation(userId: string): Promise<(UserBasicInfo & { passwordChangedAt?: Date | null }) | null> {
         return await this.userRepository.findOneExtended({
             where: { id: userId },
+            include: ['passwordChangedAt'],
         });
     }
 
@@ -426,17 +430,78 @@ export class UserService {
 
     /**
      * Finds a user by their unique identifier.
-     * Returns basic user information.
+     * Returns basic user information including firstName and lastName.
      *
      * @param userId - The user's unique identifier
      * @returns Promise containing basic user info or null if not found
      */
     async findById(userId: string): Promise<UserBasicInfo | null> {
-        return this.userRepository.findOneBy({ id: userId });
+        return this.userRepository.findOne({
+            where: { id: userId },
+            select: ['id', 'email', 'firstName', 'lastName', 'role', 'status', 'createdAt', 'updatedAt'],
+        });
     }
 
     /**
-     * Permanently deletes a user from the database.
+     * Updates a user's profile (firstName, lastName) and returns the updated entity.
+     * Logs name changes to the audit log.
+     *
+     * @param userId - The user's unique identifier
+     * @param data - Profile data to update
+     * @param req - Optional Express request for audit context (IP, user agent)
+     * @returns Promise containing the updated user entity
+     * @throws {NotFoundException} When user with specified ID is not found
+     */
+    async updateUserProfile(
+        userId: string,
+        data: { firstName?: string; lastName?: string },
+        req?: Request,
+    ): Promise<UserEntity> {
+        const user = await this.userRepository.findOneBy({ id: userId });
+        if (!user) {
+            throw new NotFoundException(`User with ID "${userId}" not found`);
+        }
+
+        // Track changes for audit log
+        const changes: { field: string; oldValue: string | null; newValue: string | null }[] = [];
+
+        if (data.firstName !== undefined && data.firstName !== user.firstName) {
+            changes.push({
+                field: 'firstName',
+                oldValue: user.firstName,
+                newValue: data.firstName || null,
+            });
+            user.firstName = data.firstName || null;
+        }
+        if (data.lastName !== undefined && data.lastName !== user.lastName) {
+            changes.push({
+                field: 'lastName',
+                oldValue: user.lastName,
+                newValue: data.lastName || null,
+            });
+            user.lastName = data.lastName || null;
+        }
+
+        const updatedUser = await this.userRepository.save(user);
+
+        // Log profile changes to audit log if any changes were made
+        if (changes.length > 0) {
+            await this.auditLogService.logUserAction(
+                userId,
+                'user',
+                userId,
+                AuditAction.USER_PROFILE_UPDATED,
+                AuditOutcome.SUCCESS,
+                { changes },
+                req,
+            );
+        }
+
+        return updatedUser;
+    }
+
+    /**
+     * Soft-deletes a user by setting deletedAt.
      *
      * @param userId - The user's unique identifier
      * @returns Promise that resolves when deletion is complete
@@ -498,11 +563,37 @@ export class UserService {
         });
     }
 
+    async findActiveByClientAccess(clientId: string): Promise<Array<{ id: string; email: string; role: string }>> {
+        const rows = await this.userRepository.manager.query(
+            `SELECT DISTINCT u.id, u.email, u.role
+             FROM users u
+             WHERE u.deleted_at IS NULL
+               AND u.status = 'Active'
+               AND (
+                   u.role = $2
+                   OR u.id IN (
+                       SELECT uca.user_id FROM user_client_access uca
+                       WHERE uca.client_information_record_id = $1
+                   )
+               )
+             ORDER BY u.email ASC`,
+            [clientId, UserRole.SYSTEM_ADMIN],
+        );
+        return rows || [];
+    }
+
+    async findAllActive(): Promise<UserBasicInfo[]> {
+        const users = await this.userRepository.find({
+            where: { status: UserStatus.ACTIVE } as any,
+            order: { createdAt: 'DESC' },
+        });
+        return users as unknown as UserBasicInfo[];
+    }
+
     async findByRole(role: UserRole): Promise<UserBasicInfo[]> {
-        console.log('findByRole called with:', JSON.stringify(role));
-        const users = await this.userRepository.find({ where: { role } as any });
-        console.log('Repository returned users:', users.length);
-        console.log('First user role:', users[0]?.role);
+        const users = await this.userRepository.find({
+            where: { role, status: UserStatus.ACTIVE } as any,
+        });
         return users as unknown as UserBasicInfo[];
     }
 }

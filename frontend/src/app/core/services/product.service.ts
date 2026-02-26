@@ -95,6 +95,24 @@ export class ProductService extends ApiService {
         return this.http.delete<void>(url);
     }
 
+    getLatestFPSDocument(productId: string): Observable<any> {
+        const url = `${this.apiUrl}/products/${productId}/finished-product-specification-document`;
+        return this.http.get<any>(url).pipe(
+            map((response) => {
+                // Check if response has 'data' property (even if null)
+                if (response && 'data' in response) {
+                    return response.data;
+                }
+                // If response is an object with an 'id' property, it's a valid document
+                if (response && typeof response === 'object' && 'id' in response) {
+                    return response;
+                }
+                // Otherwise return null (handles empty objects, null, undefined, etc.)
+                return null;
+            })
+        );
+    }
+
     // Cache for individual products
     private productsCache = new Map<string, Observable<Product>>();
 
@@ -187,6 +205,18 @@ export class ProductService extends ApiService {
         );
     }
 
+    bulkUpdateProduct(id: string, payload: any): Observable<Product> {
+        return this.patch<Product>(`${id}/bulk-update`, payload).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            tap((updatedProduct) => {
+                this.clearProductCache(id);
+                if (updatedProduct?.id) {
+                    this.productsCache.set(updatedProduct.id, of(updatedProduct).pipe(shareReplay(1)));
+                }
+            }),
+        );
+    }
+
     deleteProduct(id: string): Observable<void> {
         return this.deleteVoid(`${id}`).pipe(
             tap(() => {
@@ -201,6 +231,19 @@ export class ProductService extends ApiService {
 
     clearAllProductsCache(): void {
         this.productsCache.clear();
+    }
+
+    /**
+     * Get all MPD documents with their processing status
+     */
+    getAllDocuments(): Observable<any[]> {
+        const url = `${this.productsApiUrl}/documents/all`;
+        return this.http.get<any>(url, { withCredentials: true }).pipe(
+            map((response) => {
+                // Handle both array response and { data: [...] } response formats
+                return Array.isArray(response) ? response : (response as any).data || [];
+            })
+        );
     }
 
     /**

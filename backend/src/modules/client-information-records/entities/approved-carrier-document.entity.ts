@@ -17,6 +17,9 @@ export class ApprovedCarrierDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
@@ -68,6 +71,9 @@ export class ApprovedCarrierDocumentEntity {
 
     @Column({ type: 'text', nullable: true, name: 'ml_validation_status' })
     mlValidationStatus: 'VALID' | 'LOW_CONFIDENCE' | null;
+
+    @Column({ type: 'jsonb', nullable: true, name: 'ml_extraction_context' })
+    mlExtractionContext: any | null;
 
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;

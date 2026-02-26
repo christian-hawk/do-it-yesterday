@@ -7,22 +7,25 @@ import {
     TotpSetupComponent,
 } from '@/app/shared/components';
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ViewChild, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { MfaSetupResponseDto } from '@qc/shared/dto';
 import { MfaType } from '@qc/shared/enums';
-import { MenuItem } from 'primeng/api';
+import { MenuItem, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { StepsModule } from 'primeng/steps';
-import { filter, take, map } from 'rxjs/operators';
+import { Toast } from 'primeng/toast';
+import { filter, take, map, finalize } from 'rxjs/operators';
 import { AuthWrapperComponent } from './auth-wrapper.component';
 import { ChallengeTimerComponent } from './challenge-timer.component';
 import { Observable } from 'rxjs';
+import { AuthChallengeService } from '@/app/core/services';
 
 @Component({
     selector: 'qc-mfa-setup',
@@ -42,7 +45,9 @@ import { Observable } from 'rxjs';
         OtpVerificationComponent,
         AuthWrapperComponent,
         ChallengeTimerComponent,
+        Toast,
     ],
+    providers: [MessageService],
     template: `
         <qc-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
@@ -75,15 +80,19 @@ import { Observable } from 'rxjs';
                         (tryAnotherMethod)="goToStep(0)"
                     />
                     <qc-otp-verification
+                        #otpVerification
                         *ngIf="currentStep === 2"
                         [otpForm]="otpForm"
                         [otpFormSubmitted]="otpFormSubmitted"
                         [isLoading]="(isLoading$ | async) || false"
                         [error]="(error$ | async) || ''"
+                        [showResend]="mfaMethod === 'SMS'"
                         (onVerify)="verifyOtp()"
+                        (onResendCode)="resendCode()"
                     />
                 </div>
             </div>
+            <p-toast position="bottom-right"></p-toast>
         </qc-auth-wrapper>
     `,
 })
@@ -91,8 +100,13 @@ export class MfaSetupComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
+    readonly #authChallengeService = inject(AuthChallengeService);
+    readonly #messageService = inject(MessageService);
+    readonly #destroyRef = inject(DestroyRef);
     readonly #hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
     readonly #challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
+
+    @ViewChild('otpVerification') otpVerificationRef?: OtpVerificationComponent;
 
     public readonly steps: MenuItem[] = [{ label: 'Method' }, { label: 'Setup' }, { label: 'Verify' }];
     public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
@@ -204,5 +218,36 @@ export class MfaSetupComponent implements OnInit {
 
     goToStep(step: number): void {
         this.currentStep = step;
+    }
+
+    resendCode(): void {
+        this.#authChallengeService
+            .resendOtp()
+            .pipe(
+                finalize(() => {
+                    // Finalize is called whether success or error
+                }),
+                takeUntilDestroyed(this.#destroyRef),
+            )
+            .subscribe({
+                next: ({ data: { authChallengeToken } }) => {
+                    this.#messageService.add({
+                        severity: 'success',
+                        summary: 'Success',
+                        detail: 'New verification code sent!',
+                    });
+                    this.#store.dispatch(AuthActions.updateAuthChallengeToken({ authChallengeToken }));
+                    this.otpVerificationRef?.onResendSuccess();
+                },
+                error: (error) => {
+                    console.error('Error resending OTP:', error);
+                    this.otpVerificationRef?.onResendError();
+                    this.#messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: error.error?.message || 'Could not resend code. Please wait before trying again.',
+                    });
+                },
+            });
     }
 }

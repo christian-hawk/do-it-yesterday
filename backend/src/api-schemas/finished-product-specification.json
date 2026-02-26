@@ -1,0 +1,107 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://example.com/schemas/gea-coa.schema.json",
+    "title": "Finished Product Specifications Extraction",
+    "description": "Schema for extracting product metadata and detailed test specifications or Finished Product Specifications from documents.",
+    "type": "object",
+    "properties": {
+        "metadata": {
+            "type": "object",
+            "description": "Product identification and document metadata.",
+            "properties": {
+                "product_name": {
+                    "type": "string",
+                    "description": "The name of the material (e.g., Teat Kote 10/III RM).",
+                    "aliases": [
+                        "Material Name",
+                        "Product"
+                    ]
+                },
+                "din_number": {
+                    "type": "string",
+                    "description": "The specific din identifier."
+                },
+                "document_title": {
+                    "type": "string",
+                    "description": "The title of the Finished Product Specification document."
+                },
+                "document_version": {
+                    "type": "string",
+                    "description": "The version or revision number of the document (e.g., 'Rev 1.0', 'Version 2.3')."
+                },
+                "document_number": {
+                    "type": "string",
+                    "description": "The unique document number or identifier."
+                }
+            },
+            "required": [
+                "product_name"
+            ]
+        },
+        "test_specifications": {
+            "type": "array",
+            "description": "Extracted rows from the Finished Product table or Specifications table.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "parameter": {
+                        "type": "string",
+                        "description": "The name of the test (e.g., Appearance, pH, % Iodine).",
+                        "aliases": [
+                            "Finished Product",
+                            "Tests",
+                            "Test Item"
+                        ]
+                    },
+                    "test_method": {
+                        "type": "string",
+                        "description": "The test method reference code (WSM #4, PF001_06_01), usually found under finished product, Analytical Procedure,",
+                        "aliases": [
+                            "Finished Product",
+                            "Analytical Procedure"
+                        ]
+                    },
+                    "specification": {
+                        "type": "string",
+                        "description": "The required range or description (e.g., 'Viscous Liquid' or '3.9 to 5.9').",
+                        "aliases": [
+                            "Specified Range",
+                            "Min",
+                            "Max",
+                            "Acceptance Criteria",
+                            "Specifications",
+                            "Limits"
+                        ]
+                    },
+                    "actual_result": {
+                        "type": "string",
+                        "description": "The recorded measurement for this specific lot.",
+                        "aliases": [
+                            "Results"
+                        ]
+                    },
+                    "confidence": {
+                        "type": "number",
+                        "description": "Confidence score for this match between 0.0 and 1.0. Use lower confidence if the match is ambiguous or if the text is unclear.",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "examples": [
+                            0.95,
+                            0.85,
+                            0.60
+                        ]
+                    }
+                },
+                "required": [
+                    "parameter",
+                    "test_method",
+                    "specification"
+                ]
+            }
+        }
+    },
+    "required": [
+        "metadata",
+        "test_specifications"
+    ]
+}

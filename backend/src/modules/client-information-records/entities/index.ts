@@ -21,4 +21,6 @@ export { ClientInformationRecordGeneralOverviewEntity } from './client-informati
 export { ClientInformationRecordDocumentApprovalEntity } from './client-information-record-document-approval.entity';
 export { ClientInformationRecordProductStorageEntity } from './client-information-record-product-storage.entity';
 export { CirDocumentEntity } from './cir-document.entity';
+export { CirVersionChangeEntity, ChangeType, ChangeCategory } from './cir-version-change.entity';
 export { ApprovedCarrierDocumentEntity } from './approved-carrier-document.entity';
+export { WarehouseDetailsEntity } from '@qc/modules/warehouses/entities';

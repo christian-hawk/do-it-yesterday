@@ -5,6 +5,7 @@ import { DialogBaseComponent } from '@/app/core/components';
 import { OrganizationSelectorComponent } from '../entity-selection/organization-selector.component';
 import { OrganizationResponseDto } from '@qc/shared';
 import { OrganizationType } from '@qc/shared/enums';
+import { ContactWithRole } from '../../interfaces/contact.interface';
 import { Button } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
@@ -16,6 +17,10 @@ export interface OrganizationRoleData {
     roleType: OrganizationType;
     isPrimaryForRole: boolean;
     notes?: string;
+    organizationDraft?: {
+        organization: Partial<OrganizationResponseDto>;
+        contacts: ContactWithRole[];
+    };
 }
 
 @Component({
@@ -48,10 +53,12 @@ export interface OrganizationRoleData {
                             [showCreateButton]="true"
                             [useInlineForm]="true"
                             [useTaggedDisplay]="true"
+                            [deferSave]="deferSave"
                             [initialValue]="selectedOrganization"
                             (organizationSelected)="onOrganizationSelected($event)"
                             (organizationCleared)="onOrganizationCleared()"
                             (organizationCreated)="onOrganizationSelected($event)"
+                            (organizationCreatedWithContacts)="onOrganizationCreatedWithContacts($event)"
                             (createModeChange)="onOrganizationCreateModeChange($event)"
                         />
                     </div>
@@ -110,6 +117,7 @@ export interface OrganizationRoleData {
 export class AddOrganizationRoleDialogComponent extends DialogBaseComponent implements OnInit {
     @Input() editMode: boolean = false;
     @Input() organizationRoleToEdit: OrganizationRoleData | null = null;
+    @Input() deferSave: boolean = false;
     @Output() organizationRoleAdded = new EventEmitter<OrganizationRoleData>();
     @Output() organizationRoleUpdated = new EventEmitter<OrganizationRoleData>();
 
@@ -118,6 +126,7 @@ export class AddOrganizationRoleDialogComponent extends DialogBaseComponent impl
     organizationRoleForm!: FormGroup;
     selectedOrganization: OrganizationResponseDto | null = null;
     organizationSelectorInCreateMode = false;
+    organizationDraft: { organization: Partial<OrganizationResponseDto>; contacts: ContactWithRole[] } | null = null;
 
     organizationTypeOptions = Object.values(OrganizationType).map((value) => ({ label: value, value }));
 
@@ -158,10 +167,30 @@ export class AddOrganizationRoleDialogComponent extends DialogBaseComponent impl
 
     onOrganizationSelected(organization: OrganizationResponseDto): void {
         this.selectedOrganization = organization;
+        this.organizationDraft = null;
+    }
+
+    onOrganizationCreatedWithContacts(data: { organization: OrganizationResponseDto; contacts: ContactWithRole[] }): void {
+        if (!this.deferSave) {
+            this.onOrganizationSelected(data.organization);
+            return;
+        }
+
+        const tempOrgId = 'temp-org-' + Date.now();
+        this.selectedOrganization = {
+            ...data.organization,
+            id: (data.organization as any).id || tempOrgId,
+        } as OrganizationResponseDto;
+
+        this.organizationDraft = {
+            organization: data.organization,
+            contacts: data.contacts || [],
+        };
     }
 
     onOrganizationCleared(): void {
         this.selectedOrganization = null;
+        this.organizationDraft = null;
     }
 
     onOrganizationCreateModeChange(isInCreateMode: boolean): void {
@@ -176,6 +205,7 @@ export class AddOrganizationRoleDialogComponent extends DialogBaseComponent impl
                 roleType: this.organizationRoleForm.value.roleType,
                 isPrimaryForRole: this.organizationRoleForm.value.isPrimaryForRole,
                 notes: this.organizationRoleForm.value.notes,
+                organizationDraft: this.organizationDraft || undefined,
             };
 
             if (this.editMode) {

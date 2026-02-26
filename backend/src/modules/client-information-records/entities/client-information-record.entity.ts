@@ -5,7 +5,9 @@ import {
     Entity,
     OneToMany,
     ManyToMany,
+    ManyToOne,
     JoinTable,
+    JoinColumn,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
@@ -29,6 +31,7 @@ import { MandatoryProblemReportingConfigEntity } from './mandatory-problem-repor
 import { ShippingProcessConfigEntity } from './shipping-process-config.entity';
 import { RegulatoryDetailsEntity } from './regulatory-details.entity';
 import { ProductEntity } from '@qc/modules/products/entities';
+import { WarehouseDetailsEntity } from '@qc/modules/warehouses/entities';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { UserEntity } from '@qc/modules/users/entities';
 
@@ -53,6 +56,10 @@ export class ClientInformationRecordEntity {
     @ApiProperty({ example: 'www.acmepharma.com/canada/', description: 'Website of the client' })
     @Column({ type: 'varchar', length: 255, nullable: true })
     clientWebsite: string;
+
+    @ApiProperty({ description: 'Market Authorization Holder (MAH)' })
+    @Column({ type: 'boolean', nullable: true, name: 'mah_holder' })
+    mahHolder: boolean | null;
 
     @ApiProperty({ description: 'Effective date of the record' })
     @Column({ type: 'date' })
@@ -198,6 +205,42 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => RegulatoryDetailsEntity, (details) => details.clientInformationRecord)
     regulatoryDetails: RegulatoryDetailsEntity[];
+
+    @OneToMany(() => WarehouseDetailsEntity, (details) => details.clientInformationRecordId)
+    warehouseDetails: WarehouseDetailsEntity[];
+
+    @ApiProperty({ description: 'Major version number' })
+    @Column({ type: 'integer', name: 'version_major', default: 1 })
+    versionMajor: number;
+
+    @ApiProperty({ description: 'Minor version number' })
+    @Column({ type: 'integer', name: 'version_minor', default: 0 })
+    versionMinor: number;
+
+    @ApiProperty({ description: 'Version string (computed)' })
+    @Column({ type: 'varchar', length: 20, name: 'version_string', generatedType: 'STORED', asExpression: 'version_major || \'.\' || version_minor' })
+    versionString: string;
+
+
+    @ApiProperty({ description: 'Previous version ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'previous_version_id' })
+    previousVersionId: string;
+
+    @ManyToOne(() => ClientInformationRecordEntity)
+    @JoinColumn({ name: 'previous_version_id' })
+    previousVersion: ClientInformationRecordEntity;
+
+    @ApiProperty({ description: 'Timestamp when this version was created' })
+    @Column({ type: 'timestamp', name: 'version_created_at', default: () => 'NOW()' })
+    versionCreatedAt: Date;
+
+    @ApiProperty({ description: 'User who created this version' })
+    @Column({ type: 'uuid', nullable: true, name: 'version_created_by' })
+    versionCreatedBy: string;
+
+    @ManyToOne(() => UserEntity)
+    @JoinColumn({ name: 'version_created_by' })
+    versionCreator: UserEntity;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp' })

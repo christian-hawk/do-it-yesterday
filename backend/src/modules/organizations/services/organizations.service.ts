@@ -111,6 +111,24 @@ export class OrganizationService {
         return organization;
     }
 
+    async findByIds(ids: string[]): Promise<OrganizationEntity[]> {
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return [];
+        }
+
+        const uniqueIds = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.trim().length > 0)));
+        if (uniqueIds.length === 0) {
+            return [];
+        }
+
+        const queryBuilder = this.organizationRepository.createQueryBuilder('organization');
+
+        queryBuilder.where('organization.id IN (:...ids)', { ids: uniqueIds });
+        queryBuilder.andWhere('organization.deletedAt IS NULL');
+
+        return queryBuilder.getMany();
+    }
+
     /**
      * Updates an existing organization with new data.
      *
@@ -161,7 +179,7 @@ export class OrganizationService {
             }
 
             if (!contactId && item.contact) {
-               
+
                 const created = await this.contactService.create(item.contact);
                 contactId = created.id;
             }
@@ -180,7 +198,7 @@ export class OrganizationService {
                 const shouldUpdateRole =
                     (item.roleDescription ?? null) !== (existing.roleDescription ?? null) ||
                     (item.context ?? null) !== (existing.context ?? null);
-               
+
                 if (shouldUpdateRole) {
                     await this.entityContactService.update(existing.id, {
                         roleDescription: item.roleDescription,
@@ -228,6 +246,30 @@ export class OrganizationService {
     async getContacts(organizationId: string): Promise<any[]> {
         const organization = await this.findOne(organizationId);
         return await this.entityContactService.getContactsByEntityIdAndType(organizationId, EntityType.ORGANIZATION);
+    }
+
+    async getContactsForOrganizationOrClientRecord(id: string): Promise<any[]> {
+        await this.findOne(id);
+
+        const [organizationContacts, clientRecordContacts] = await Promise.all([
+            this.entityContactService.getContactsByEntityIdAndType(id, EntityType.ORGANIZATION),
+            this.entityContactService.getContactsByEntityIdAndType(id, EntityType.CLIENT_RECORD),
+        ]);
+
+        const merged = [...(organizationContacts || []), ...(clientRecordContacts || [])];
+
+
+        const seen = new Set<string>();
+        const result: any[] = [];
+        for (const c of merged) {
+            const key = c?.id || c?.contactId || c?.email;
+            if (!key) continue;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            result.push(c);
+        }
+
+        return result;
     }
 
     async addContact(

@@ -14,6 +14,7 @@ export interface ProductSampleRequirementsResponseDto {
     qtyForRetains: string;
     qtyForOtherSamples: string;
     noteForTesting?: string;
+    noteForIdTesting?: string;
     noteForQc?: string;
     noteForRetains?: string;
     noteForOtherSamples?: string;
@@ -30,6 +31,7 @@ export interface CreateProductSampleRequirementDto {
     qtyForRetains: string;
     qtyForOtherSamples: string;
     noteForTesting?: string;
+    noteForIdTesting?: string;
     noteForQc?: string;
     noteForRetains?: string;
     noteForOtherSamples?: string;

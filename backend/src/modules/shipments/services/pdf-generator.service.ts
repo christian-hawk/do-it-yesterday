@@ -67,6 +67,8 @@ export class PdfGeneratorService {
         generatedDate: string,
         documentNumber: string,
         lotNumber: string,
+        clientName?: string | null,
+        qcAddress?: string | null,
         signatureData?: SignatureDataForPdfDto | null,
     ): string {
         const formattedDate = this.formatDate(generatedDate);
@@ -91,6 +93,7 @@ export class PdfGeneratorService {
                                 <td class="border-r-2 border-black p-2 text-sm">${item.product?.productName || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-sm">${lotNumber || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForTesting || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForIdTesting || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForQc || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForRetains || 'N/A'}</td>
                                 <td class="p-2 text-center text-sm">${req?.qtyForOtherSamples || 'N/A'}</td>
@@ -106,6 +109,11 @@ export class PdfGeneratorService {
             .flatMap((item: any) => item.sampleRequirements || [])
             .filter((req: any) => req.noteForTesting && req.noteForTesting.trim())
             .map((req: any) => req.noteForTesting.trim());
+
+        const notesForIdTesting = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.noteForIdTesting && req.noteForIdTesting.trim())
+            .map((req: any) => req.noteForIdTesting.trim());
 
         const notesForQc = data
             .flatMap((item: any) => item.sampleRequirements || [])
@@ -125,12 +133,21 @@ export class PdfGeneratorService {
         // Build special instructions with notes
         const notesHtml = this.buildSpecialInstructionsHtml(
             notesForTesting,
+            notesForIdTesting,
             notesForQc,
             notesForRetains,
             notesForOtherSamples,
+            qcAddress,
         );
 
-        return this.buildHtmlTemplate(tableRows, notesHtml, formattedDate, documentNumber, signatureData);
+        return this.buildHtmlTemplate(
+            tableRows,
+            notesHtml,
+            formattedDate,
+            documentNumber,
+            (clientName || '').trim() || 'N/A',
+            signatureData,
+        );
     }
 
     /**
@@ -138,11 +155,22 @@ export class PdfGeneratorService {
      */
     private buildSpecialInstructionsHtml(
         notesForTesting: string[],
+        notesForIdTesting: string[],
         notesForQc: string[],
         notesForRetains: string[],
         notesForOtherSamples: string[],
+        qcAddress?: string | null,
     ): string {
         let notesHtml = '';
+
+        const defaultQcAddress = '2000 Argentia Road, Plaza 2, Suite 220\nMississauga, ON\nL5N 1V8';
+        const addressValue = (qcAddress || '').trim() || defaultQcAddress;
+        const addressLines = addressValue
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((l) => `<div>${this.escapeHtml(l)}</div>`)
+            .join('');
 
         if (notesForTesting.length > 0) {
             notesHtml += `<div class="instructions-item">* Quantity to be sent to Testing Laboratory<br/>${notesForTesting.join('<br/>')}</div>`;
@@ -150,32 +178,45 @@ export class PdfGeneratorService {
             notesHtml += `<div class="instructions-item">* Quantity to be sent to Testing Laboratory</div>`;
         }
 
-        if (notesForQc.length > 0) {
-            notesHtml += `<div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)<br/>${notesForQc.join('<br/>')}</div>`;
+        if (notesForIdTesting.length > 0) {
+            notesHtml += `<div class="instructions-item">** Quantity to be sent for ID Testing<br/>${notesForIdTesting.join('<br/>')}</div>`;
         } else {
-            notesHtml += `<div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)</div>`;
+            notesHtml += `<div class="instructions-item">** Quantity to be sent for ID Testing</div>`;
+        }
+
+        if (notesForQc.length > 0) {
+            notesHtml += `<div class="instructions-item">*** Quantity to be sent to Quality Control Officer (Q&C)<br/>${notesForQc.join('<br/>')}</div>`;
+        } else {
+            notesHtml += `<div class="instructions-item">*** Quantity to be sent to Quality Control Officer (Q&C)</div>`;
         }
 
         notesHtml += `<div class="instructions-address">
                <div style="font-weight: bold; margin-bottom: 8px;">Quality & Compliance Services Inc.</div>
-               <div>2000 Argentia Road, Plaza 2, Suite 220</div>
-               <div>Mississauga, ON</div>
-               <div>L5N 1V8</div>
+               ${addressLines}
            </div>`;
 
         if (notesForRetains.length > 0) {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample<br/>${notesForRetains.join('<br/>')}</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity to be stored at the warehouse as retention sample<br/>${notesForRetains.join('<br/>')}</div>`;
         } else {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity to be stored at the warehouse as retention sample</div>`;
         }
 
         if (notesForOtherSamples.length > 0) {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)<br/>${notesForOtherSamples.join('<br/>')}</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">***** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)<br/>${notesForOtherSamples.join('<br/>')}</div>`;
         } else {
-            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
+            notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">***** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
         }
 
         return notesHtml;
+    }
+
+    private escapeHtml(value: string): string {
+        return value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     /**
@@ -186,6 +227,7 @@ export class PdfGeneratorService {
         notesHtml: string,
         formattedDate: string,
         documentNumber: string,
+        clientName: string,
         signatureData: SignatureDataForPdfDto | undefined | null,
     ): string {
         return `
@@ -380,8 +422,7 @@ export class PdfGeneratorService {
                             <div class="header-section logo-section">
                                 <div class="logo-text">Q&C SERVICES</div>
                                 <div style="text-align: center; font-size: 10px;">
-                                    <div style="font-weight: 600;">MCP McCaughey</div>
-                                    <div>Consumer Products</div>
+                                    <div style="font-weight: 600;">${this.escapeHtml(clientName)}</div>
                                 </div>
                             </div>
                             <div class="header-section title-section">
@@ -417,13 +458,14 @@ export class PdfGeneratorService {
                                     <th>Product Name</th>
                                     <th>Lot #</th>
                                     <th class="text-center">*QTY for Testing (units)</th>
+                                    <th class="text-center">QTY for ID Testing (units)</th>
                                     <th class="text-center">**QTY for Q&C (units)</th>
                                     <th class="text-center">***QTY for Retains (units)</th>
                                     <th class="text-center">****QTY for Other samples (units)</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${tableRows || '<tr><td colspan="7" style="padding: 16px; text-align: center; color: #666;">No data available</td></tr>'}
+                                ${tableRows || '<tr><td colspan="8" style="padding: 16px; text-align: center; color: #666;">No data available</td></tr>'}
                             </tbody>
                         </table>
                     </div>

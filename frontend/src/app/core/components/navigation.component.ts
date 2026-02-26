@@ -101,12 +101,6 @@ export class NavigationComponent {
             },
             {
                 icon: 'archive',
-                title: 'Projects',
-                link: ['projects'],
-                hasPermission: true,
-            },
-            {
-                icon: 'archive',
                 title: 'Dispositions',
                 link: ['release'],
                 hasPermission: true,
@@ -123,28 +117,8 @@ export class NavigationComponent {
                         hasPermission: true,
                     },
                     {
-                        title: 'Client Profiles',
-                        link: ['clients/profiles'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Import & Export',
-                        link: ['clients/import-export'],
-                        hasPermission: true,
-                    },
-                    {
                         title: 'Access Control',
                         link: ['clients/access-control'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Settings & Configuration',
-                        link: ['clients/settings'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Analytics & Reports',
-                        link: ['clients/analytics'],
                         hasPermission: true,
                     },
                 ],
@@ -163,6 +137,19 @@ export class NavigationComponent {
                     {
                         title: 'Organizations',
                         link: ['mpd/organizations'],
+                        hasPermission: true,
+                    },
+                ],
+            },
+            {
+                icon: 'stability',
+                title: 'Stability',
+                link: ['stability'],
+                hasPermission: true,
+                children: [
+                    {
+                        title: 'Confirmatory Testing',
+                        link: ['stability/confirmatory-testing'],
                         hasPermission: true,
                     },
                 ],
@@ -193,32 +180,13 @@ export class NavigationComponent {
                         link: ['reports/audit/system-logs'],
                         hasPermission: this.user?.role === UserRole.SYSTEM_ADMIN || this.user?.role === UserRole.AUDITOR,
                     },
-                    {
-                        title: 'Confirmatory Testing',
-                        link: ['reports/confirmatory-testing'],
-                        hasPermission: true,
-                    },
                 ],
-            },
-            {
-                icon: 'annotation',
-                title: 'Collaboration',
-                link: ['collaboration'],
-                hasPermission: true,
             },
             {
                 icon: 'check-square',
                 title: 'Compliance',
-                link: ['compliance'],
+                link: ['compliance/document-comparison'],
                 hasPermission: true,
-                children: [
-                    {
-                        title: 'Document Comparison & Audit',
-                        icon: 'pi pi-clone',
-                        link: ['compliance/document-comparison'],
-                        hasPermission: true,
-                    },
-                ],
             },
             {
                 icon: 'bell',

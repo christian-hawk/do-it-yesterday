@@ -198,6 +198,51 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
                         ></textarea>
                     </div>
 
+                    <div
+                        *ngIf="
+                            form.get('organizationType')?.value === OrganizationType.WHOLESALER ||
+                            form.get('organizationType')?.value === OrganizationType.DISTRIBUTOR
+                        "
+                        class="md:col-span-2"
+                    >
+                        <label class="block text-sm mb-1">Is the Wholesale Licence Confirmed?</label>
+                        <div class="flex gap-6 mb-3">
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="wholesaleLicenseMethod"
+                                    value="licence_on_hand"
+                                    inputId="wholesaleLicenseMethodOnHand"
+                                />
+                                <label for="wholesaleLicenseMethodOnHand" class="ml-2"
+                                    >Confirmed, copy of licence on hand</label
+                                >
+                            </div>
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="wholesaleLicenseMethod"
+                                    value="health_canada_database"
+                                    inputId="wholesaleLicenseMethodHealthCanada"
+                                />
+                                <label for="wholesaleLicenseMethodHealthCanada" class="ml-2"
+                                    >Confirmed on Health Canada Inspection Database</label
+                                >
+                            </div>
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="wholesaleLicenseMethod"
+                                    value="unconfirmed"
+                                    inputId="wholesaleLicenseMethodUnconfirmed"
+                                />
+                                <label for="wholesaleLicenseMethodUnconfirmed" class="ml-2">Unconfirmed</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-sm mb-1">Quality Agreement</label>
+                        <input pInputText formControlName="qualityAgreement" placeholder="e.g., 06 Dec 2021" class="w-full" />
+                    </div>
+
                     <div class="md:col-span-2">
                         <label class="block text-sm mb-3">Alternate Sample Retention Annex in DEL?</label>
                         <div class="flex gap-6">
@@ -364,6 +409,9 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
     private entityCacheService = inject(EntityCacheService);
+
+    OrganizationType = OrganizationType;
+
     private destroy$ = new Subject<void>();
 
     mode = input<'create' | 'edit'>('create');
@@ -371,7 +419,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     organizationId = input<string | null>(null);
     showContactsManager = input<boolean>(true);
     showButtons = input<boolean>(true);
-
+    deferSave = input<boolean>(false);
     save = output<OrganizationResponseDto>();
     cancel = output<void>();
     organizationDataWithContacts = output<{ organization: OrganizationResponseDto; contacts: ContactWithRole[] }>();
@@ -380,23 +428,28 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     isSubmitting = signal(false);
 
     organizationContacts = signal<ContactWithRole[]>([]);
-
+    private readonly initialContactIds = new Set<string>();
+    private readonly initialContactsMap = new Map<string, ContactWithRole>();
+    private readonly deletedContactIds = new Set<string>();
     organizationTypes = [
         { label: 'Client', value: OrganizationType.CLIENT },
+        { label: 'Fabricator/Manufacturer', value: OrganizationType.FABRICATOR_MANUFACTURER },
+        { label: 'MAH', value: OrganizationType.MAH },
         { label: 'Importer', value: OrganizationType.IMPORTER },
         { label: 'Distributor', value: OrganizationType.DISTRIBUTOR },
         { label: 'Wholesaler', value: OrganizationType.WHOLESALER },
-        { label: 'MAH', value: OrganizationType.MAH },
-        { label: 'Third Party Logistics', value: OrganizationType.THIRD_PARTY_LOGISTICS },
-        { label: 'API Site', value: OrganizationType.API_SITE },
-        { label: 'Fabricator', value: OrganizationType.FABRICATOR },
+        { label: '3PL', value: OrganizationType.THREE_PL },
+        { label: 'API Supplier', value: OrganizationType.API_SUPPLIER },
+        { label: 'Primary Labeler', value: OrganizationType.PRIMARY_LABELER },
         { label: 'Primary Packager', value: OrganizationType.PRIMARY_PACKAGER },
+        { label: 'Secondary Labeler', value: OrganizationType.SECONDARY_LABELER },
         { label: 'Secondary Packager', value: OrganizationType.SECONDARY_PACKAGER },
-        { label: 'Packager Labeler', value: OrganizationType.PACKAGER_LABELER },
-        { label: 'Tester', value: OrganizationType.TESTER },
-        { label: 'Manufacturer', value: OrganizationType.MANUFACTURER },
-        { label: 'Supplier', value: OrganizationType.SUPPLIER },
-        { label: 'Labeller', value: OrganizationType.LABELLER },
+        { label: 'Tester - Release', value: OrganizationType.TESTER_RELEASE },
+        { label: 'Tester - Release Micro', value: OrganizationType.TESTER_RELEASE_MICRO },
+        { label: 'Tester - Full test', value: OrganizationType.TESTER_FULL_TEST },
+        { label: 'Tester - Confirmatory', value: OrganizationType.TESTER_CONFIRMATORY },
+        { label: 'Tester - ID', value: OrganizationType.TESTER_ID },
+        { label: 'Tester - Stability', value: OrganizationType.TESTER_STABILITY },
     ];
 
     ngOnInit() {
@@ -407,6 +460,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             this.form.patchValue({
                 ...this.organization(),
                 hasNA: !this.organization()!.isLicenseAvailable,
+                qualityAgreement: (this.organization() as any).qualityAgreement || '',
+                wholesaleLicenseMethod: (this.organization() as any).wholesaleLicenseMethod || '',
                 sampleRetentionAnnex: this.organization()!.sampleRetentionAnnex,
                 testingServiceApi: this.organization()!.testingServiceApi || false,
                 testingServiceId: this.organization()!.testingServiceId || false,
@@ -512,6 +567,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             dealersLicence: [''],
             hasNA: [false],
             notes: [''],
+            qualityAgreement: [''],
+            wholesaleLicenseMethod: [''],
             sampleRetentionAnnex: [''],
             sampleRetentionComments: [''],
             testingServiceApi: [false],
@@ -528,6 +585,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             this.form.patchValue({
                 ...orgData,
                 hasNA: !orgData.isLicenseAvailable,
+                qualityAgreement: (orgData as any).qualityAgreement || '',
+                wholesaleLicenseMethod: (orgData as any).wholesaleLicenseMethod || '',
                 sampleRetentionAnnex: orgData.sampleRetentionAnnex,
                 testingServiceApi: orgData.testingServiceApi || false,
                 testingServiceId: orgData.testingServiceId || false,
@@ -541,24 +600,60 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private loadData() {
-        if (this.mode() === 'edit') {
+        if (this.mode() === 'edit' && this.organizationId()) {
             const org = this.organization();
             const orgContacts =
                 (org as any)?.organizationContacts || (org as any)?.contacts || (this.organizationContacts() ?? []);
 
             if (Array.isArray(orgContacts) && orgContacts.length > 0) {
                 this.organizationContacts.set(orgContacts as ContactWithRole[]);
+                this.initializeContactTracking(orgContacts as ContactWithRole[]);
                 return;
             }
 
-            if (this.organizationId()) {
-                this.loadContacts();
-            }
+            this.loadOrganizationContacts(this.organizationId());
         }
     }
 
-    private loadContacts() {
+    private initializeContactTracking(contacts: ContactWithRole[]): void {
+        const contactList = (contacts as ContactWithRole[]) || [];
+        this.initialContactIds.clear();
+        this.initialContactsMap.clear();
+        this.deletedContactIds.clear();
+
+        contactList.forEach((contact) => {
+            if (!contact?.id) {
+                return;
+            }
+            this.initialContactIds.add(contact.id);
+            this.initialContactsMap.set(contact.id, { ...contact });
+        });
+    }
+
+    private emitDeferredContactsChange(): void {
+        if (!this.deferSave() || this.mode() !== 'edit') {
+            return;
+        }
+
         const organizationId = this.organizationId();
+        if (!organizationId) {
+            return;
+        }
+
+        const baseOrganization = this.organization() || ({ id: organizationId } as any);
+        const { contacts: contactsWithFlags, deletedContactIds } = this.buildContactsWithOperationFlags();
+
+        const organizationWithContacts = {
+            ...baseOrganization,
+            id: organizationId,
+            organizationContacts: contactsWithFlags,
+            deletedContactIds: deletedContactIds,
+        };
+
+        this.save.emit(organizationWithContacts as any);
+    }
+
+    private loadOrganizationContacts(organizationId: string | null) {
         if (!organizationId) return;
 
         this.entityCacheService
@@ -566,10 +661,21 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (contacts) => {
-                    this.organizationContacts.set((contacts as ContactWithRole[]) || []);
+                    const contactList = (contacts as ContactWithRole[]) || [];
+                    this.organizationContacts.set(contactList);
+                    this.initialContactIds.clear();
+                    this.initialContactsMap.clear();
+                    this.deletedContactIds.clear();
+                    contactList.forEach((contact) => {
+                        this.initialContactIds.add(contact.id);
+                        this.initialContactsMap.set(contact.id, { ...contact });
+                    });
                 },
                 error: (error) => {
                     this.organizationContacts.set([]);
+                    this.initialContactIds.clear();
+                    this.initialContactsMap.clear();
+                    this.deletedContactIds.clear();
                 },
             });
 
@@ -578,6 +684,10 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     onContactsUpdated() { }
 
     onContactAdded(contact: ContactWithRole) {
+        if (contact?.id) {
+            this.deletedContactIds.delete(contact.id);
+        }
+
         this.organizationContacts.update((contacts) => {
             const existingIndex = contacts.findIndex((c) => c.id === contact.id);
             if (existingIndex >= 0) {
@@ -593,15 +703,48 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         if (organizationId) {
             this.entityCacheService.invalidateOrganizationContacts(organizationId);
         }
+
+        this.emitDeferredContactsChange();
     }
 
     onContactRemoved(contactId: string) {
+        if (this.initialContactIds.has(contactId)) {
+            this.deletedContactIds.add(contactId);
+        }
+
         this.organizationContacts.update((contacts) => contacts.filter((c) => c.id !== contactId));
 
         const organizationId = this.organizationId();
         if (organizationId) {
             this.entityCacheService.invalidateOrganizationContacts(organizationId);
         }
+        console.log('onContactRemoved', this.deletedContactIds);
+        this.emitDeferredContactsChange();
+    }
+
+
+    private buildContactsWithOperationFlags(): { contacts: any[], deletedContactIds: string[] } {
+        const currentContacts = this.organizationContacts();
+        const contactsWithFlags = currentContacts.map(contact => {
+            const isNew = !this.initialContactIds.has(contact.id);
+            const initialContact = this.initialContactsMap.get(contact.id);
+
+            const isUpdated = initialContact && (
+                initialContact.roleDescription !== contact.roleDescription ||
+                initialContact.context !== contact.context
+            );
+
+            return {
+                ...contact,
+                ...(isNew ? { _isNew: true } : {}),
+                ...(isUpdated ? { _isUpdated: true } : {}),
+            };
+        });
+
+        return {
+            contacts: contactsWithFlags,
+            deletedContactIds: Array.from(this.deletedContactIds)
+        };
     }
 
     hasFieldError(fieldName: string): boolean {
@@ -649,6 +792,12 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 dealersLicence: formValue.dealersLicence,
                 isLicenseAvailable: !formValue.hasNA,
                 notes: formValue.notes,
+                qualityAgreement: formValue.qualityAgreement,
+                isWholesaleLicenseConfirmed:
+                    formValue.wholesaleLicenseMethod && formValue.wholesaleLicenseMethod !== 'unconfirmed'
+                        ? true
+                        : undefined,
+                wholesaleLicenseMethod: formValue.wholesaleLicenseMethod ? formValue.wholesaleLicenseMethod : undefined,
                 sampleRetentionAnnex: sampleRetentionAnnex,
                 sampleRetentionComments: formValue.sampleRetentionComments,
                 testingServiceApi: formValue.testingServiceApi,
@@ -666,6 +815,30 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             };
 
             const organizationId = this.organizationId();
+
+            if (this.deferSave()) {
+                const { contacts: contactsWithFlags, deletedContactIds } = this.buildContactsWithOperationFlags();
+
+
+                if (this.mode() === 'edit' && organizationId) {
+                    const organizationWithContacts = {
+                        ...organizationData,
+                        id: organizationId,
+                        organizationContacts: contactsWithFlags,
+                        deletedContactIds: deletedContactIds,
+                    };
+                    this.save.emit(organizationWithContacts as any);
+                } else {
+                    this.organizationDataWithContacts.emit({
+                        organization: organizationData as OrganizationResponseDto,
+                        contacts: contactsWithFlags,
+                    });
+                }
+
+                this.isSubmitting.set(false);
+                return;
+            }
+
             if (organizationId && this.mode() === 'edit') {
                 const updateData: UpdateOrganizationRequestDto = organizationData;
                 this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
@@ -718,6 +891,13 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: this.organization()!.lotReleaseComments || '',
             });
+
+            const orgContacts =
+                (this.organization() as any)?.organizationContacts || (this.organization() as any)?.contacts || null;
+            if (Array.isArray(orgContacts)) {
+                this.organizationContacts.set(orgContacts as ContactWithRole[]);
+                this.initializeContactTracking(orgContacts as ContactWithRole[]);
+            }
         }
     }
 
@@ -726,3 +906,4 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         this.destroy$.complete();
     }
 }
+

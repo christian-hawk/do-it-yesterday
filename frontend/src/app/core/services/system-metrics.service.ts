@@ -3,22 +3,19 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { APP_CONFIG } from '@/environments/environment';
 
-export interface SystemHealthMetric {
+export interface EndpointHealth {
     status: 'healthy' | 'degraded' | 'critical';
-    responseTime?: number;
-    percentage: number;
-    activeJobs?: number;
-    failedJobs?: number;
-    used?: number;
-    total?: number;
-    unit?: string;
+    responseTimeMs: number;
 }
 
 export interface SystemHealth {
-    database: SystemHealthMetric;
-    api: SystemHealthMetric;
-    documentProcessing: SystemHealthMetric;
-    storage: SystemHealthMetric;
+    database: EndpointHealth;
+    shipmentsApi: EndpointHealth;
+    productsApi: EndpointHealth;
+    organizationsApi: EndpointHealth;
+    reportsApi: EndpointHealth;
+    auditLogsApi: EndpointHealth;
+    documentsApi: EndpointHealth;
 }
 
 export interface ActivityDataset {

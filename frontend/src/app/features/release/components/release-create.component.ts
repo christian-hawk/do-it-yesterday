@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { HeaderComponent } from '@/app/shared/components';
 import { SelectModule } from 'primeng/select';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { UserRole } from '@qc/shared/enums';
 import { APP_CONFIG } from '@environments/environment';
 
 @Component({
@@ -17,18 +18,51 @@ import { APP_CONFIG } from '@environments/environment';
         <div class="p-6 max-w-xl">
             <form (ngSubmit)="create()" #f="ngForm" class="space-y-4">
                 <div>
-                    <label class="block text-sm mb-1">Customer</label>
-                    <p-select class="w-full" [options]="customerOptions" optionLabel="label" optionValue="value" [(ngModel)]="customer" name="customer" placeholder="Select customer"></p-select>
+                    <label class="block text-sm font-medium mb-1">Customer <span class="text-red-500">*</span></label>
+                    <p-select
+                        class="w-full"
+                        [options]="customerOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="customer"
+                        name="customer"
+                        placeholder="Select customer"
+                        required
+                        #customerCtrl="ngModel"
+                        [class.ng-invalid]="customerCtrl.invalid && (customerCtrl.touched || submitted)"
+                        [styleClass]="customerCtrl.invalid && (customerCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
+                        (ngModelChange)="onCustomerChange($event)"
+                    ></p-select>
+                    @if (customerCtrl.invalid && (customerCtrl.touched || submitted)) {
+                        <small class="text-red-500 text-xs mt-1 block">Customer is required</small>
+                    }
                 </div>
+
                 <div>
-                    <label class="block text-sm mb-1">Shipment Ref</label>
-                    <input class="border rounded px-3 py-2 w-full" [(ngModel)]="shipmentRef" name="shipmentRef" placeholder="e.g., SHP-0001" />
+                    <label class="block text-sm font-medium mb-1">Assignees <span class="text-red-500">*</span></label>
+                    <p-multiSelect
+                        class="w-full"
+                        [options]="assigneeOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="assignees"
+                        name="assignees"
+                        [placeholder]="!customer ? 'Select a customer first' : 'Select users'"
+                        required
+                        [disabled]="!customer"
+                        #assigneesCtrl="ngModel"
+                        [styleClass]="assigneesCtrl.invalid && (assigneesCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
+                    ></p-multiSelect>
+                    @if (assigneesCtrl.invalid && (assigneesCtrl.touched || submitted)) {
+                        <small class="text-red-500 text-xs mt-1 block">At least one assignee is required</small>
+                    }
                 </div>
-                <div>
-                    <label class="block text-sm mb-1">Assignees (Consultants & Auditors)</label>
-                    <p-multiSelect class="w-full" [options]="assigneeOptions" optionLabel="label" optionValue="value" [(ngModel)]="assignees" name="assignees" placeholder="Select users"></p-multiSelect>
-                </div>
-                <button type="submit" class="bg-lime-600 text-white px-4 py-2 rounded">Create Disposition</button>
+                <button
+                    type="submit"
+                    class="px-4 py-2 rounded font-medium transition-colors"
+                    [class]="f.valid ? 'bg-lime-600 text-white hover:bg-lime-700' : 'bg-gray-300 text-gray-500 cursor-not-allowed'"
+                    [disabled]="f.invalid"
+                >Create Disposition</button>
             </form>
         </div>
     `,
@@ -38,24 +72,30 @@ export class ReleaseCreateComponent {
     private readonly router = inject(Router);
 
     customer = '';
-    shipmentRef = '';
     assignees: string[] = [];
+    submitted = false;
     customerOptions: { label: string; value: string }[] = [];
     assigneeOptions: { label: string; value: string }[] = [];
 
     constructor() {
-        // Load Client Information Records
         const http = inject(HttpClient);
         http.get<{ data: Array<{ id: string; clientName: string }> }>(`${APP_CONFIG.apiUrl}/client-information-records?page=1&limit=100`).subscribe((res) => {
             this.customerOptions = res.data.map((client) => ({ label: client.clientName, value: client.id }));
         });
+    }
 
-        // Load Disposition Consultants and Auditors
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Disposition%20Consultant`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Consultant)`, value: u.id }))];
-        });
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Auditor`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Auditor)`, value: u.id }))];
+    onCustomerChange(clientId: string): void {
+        this.assignees = [];
+        this.assigneeOptions = [];
+        if (!clientId) return;
+
+        this.http.get<{ data: Array<{ id: string; email: string; role: string }> }>(
+            `${APP_CONFIG.apiUrl}/users/by-client/${clientId}`
+        ).subscribe((res) => {
+            this.assigneeOptions = (res.data || []).map((u) => ({
+                label: `${u.email} (${u.role})`,
+                value: u.id,
+            }));
         });
     }
 
@@ -63,12 +103,11 @@ export class ReleaseCreateComponent {
         const selected = Array.isArray(this.assignees)
             ? this.assignees
             : this.assignees
-            ? [this.assignees as unknown as string]
-            : [];
+                ? [this.assignees as unknown as string]
+                : [];
         this.http
             .post<{ data: { id: string } }>(`${APP_CONFIG.apiUrl}/shipments`, {
                 customer: this.customer || undefined,
-                shipmentRef: this.shipmentRef || undefined,
                 assignees: selected.map((id) => ({ userId: id, role: this.labelToRole(id) })),
             })
             .subscribe((res) => this.router.navigate(['/release', res.data.id]));
@@ -76,6 +115,6 @@ export class ReleaseCreateComponent {
 
     private labelToRole(userId: string): string {
         const found = this.assigneeOptions.find((o) => o.value === userId)?.label || '';
-        return found.includes('Auditor') ? 'Auditor' : 'Disposition Consultant';
+        return found.includes(UserRole.AUDITOR) ? UserRole.AUDITOR : UserRole.QC_OFFICER;
     }
 }

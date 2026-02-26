@@ -12,6 +12,7 @@ export interface CreateSopRequestDto {
     documentUrl?: string;
     managedBy?: string;
     context?: string;
+    qncSop?: boolean;
     lastSyncedAt?: string;
     syncStatus?: string;
     warehouseDetailId?: string;
@@ -27,6 +28,7 @@ export interface UpdateSopRequestDto {
     documentUrl?: string;
     managedBy?: string;
     context?: string;
+    qncSop?: boolean;
     lastSyncedAt?: string;
     syncStatus?: string;
     warehouseDetailId?: string;
@@ -34,7 +36,7 @@ export interface UpdateSopRequestDto {
 
 @Injectable()
 export class SopService {
-    constructor(private readonly sopRepository: SopRepository) {}
+    constructor(private readonly sopRepository: SopRepository) { }
 
     async create(createSopDto: CreateSopRequestDto): Promise<SopEntity> {
         if (createSopDto.zenqmsId) {

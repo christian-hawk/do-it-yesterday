@@ -86,6 +86,16 @@ export class OrganizationService extends ApiService {
         return request$;
     }
 
+    getOrganizationsBatch(ids: string[]): Observable<Organization[]> {
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return of([]);
+        }
+
+        return this.http
+            .post<any>(`${this.organizationsApiUrl}/batch`, { ids })
+            .pipe(map((response) => response.data || response || []));
+    }
+
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
         return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(map((response) => response.data));
     }

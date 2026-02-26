@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserEntity } from '@qc/modules/users/entities';
-import { UserRole } from '@qc/shared/enums';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 import {
     ROLE_HIERARCHY,
     ROLE_DESCRIPTIONS,
@@ -103,7 +103,7 @@ export class RbacService {
      */
     async getUsersByRole(role: UserRole): Promise<UserEntity[]> {
         return this.userRepository.find({
-            where: { role },
+            where: { role, status: UserStatus.ACTIVE },
             select: ['id', 'email', 'role', 'status', 'createdAt'],
         });
     }
@@ -157,7 +157,7 @@ export class RbacService {
         const hasAdminPrivileges = [UserRole.SYSTEM_ADMIN, UserRole.QC_OFFICER].includes(role);
         const canManageUsers = isSystemAdmin;
         const canAssignRoles = isSystemAdmin;
-        const canReadSystemConfig = role !== UserRole.DISPOSITION_CONSULTANT;
+        const canReadSystemConfig = true;
         const canModifySystemConfig = isSystemAdmin;
 
         // Determine data access level
@@ -167,7 +167,6 @@ export class RbacService {
                 dataAccessLevel = 'FULL';
                 break;
             case UserRole.QC_OFFICER:
-            case UserRole.DISPOSITION_CONSULTANT:
                 dataAccessLevel = 'LIMITED';
                 break;
             case UserRole.AUDITOR:
@@ -204,13 +203,6 @@ export class RbacService {
     }
 
     /**
-     * Check if user is Disposition Consultant
-     */
-    async isDispositionConsultant(userId: string): Promise<boolean> {
-        return this.userHasRole(userId, UserRole.DISPOSITION_CONSULTANT);
-    }
-
-    /**
      * Check if user is Auditor
      */
     async isAuditor(userId: string): Promise<boolean> {
@@ -243,11 +235,10 @@ export class RbacService {
 
     /**
      * Check if user can read system configuration
-     * All roles except Disposition Consultant can read system config
      */
     async canReadSystemConfig(userId: string): Promise<boolean> {
         const role = await this.getUserRole(userId);
-        return role !== null && role !== UserRole.DISPOSITION_CONSULTANT;
+        return role !== null;
     }
 
     /**
@@ -272,8 +263,6 @@ export class RbacService {
                 return 'FULL'; // Can access and modify all data
             case UserRole.QC_OFFICER:
                 return 'LIMITED'; // Can access and modify assigned data
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'LIMITED'; // Can read and update specific data
             case UserRole.AUDITOR:
                 return 'READ_ONLY'; // Can only read data
             default:
@@ -328,14 +317,6 @@ export class RbacService {
                     products: ['create', 'read', 'update', 'delete'],
                     users: ['read'],
                     system_config: ['read'],
-                };
-            case UserRole.DISPOSITION_CONSULTANT:
-                return {
-                    clients: ['read'],
-                    projects: ['read', 'update'],
-                    documents: ['read', 'update'],
-                    products: ['read', 'update'],
-                    users: ['read'],
                 };
             case UserRole.AUDITOR:
                 return {

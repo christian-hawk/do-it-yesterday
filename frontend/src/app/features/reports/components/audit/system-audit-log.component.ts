@@ -639,12 +639,21 @@ export class SystemAuditLogComponent implements OnInit {
         this.detailDialogVisible = true;
     }
 
-    getChanges(changes: Record<string, any>): Array<{ field: string; old: any; new: any }> {
+    getChanges(changes: any): Array<{ field: string; old: any; new: any }> {
         if (!changes) return [];
+        // Handle array format: [{ field, oldValue, newValue }]
+        if (Array.isArray(changes)) {
+            return changes.map((change: any) => ({
+                field: change.field || 'unknown',
+                old: change.oldValue ?? change.old,
+                new: change.newValue ?? change.new,
+            }));
+        }
+        // Handle object format: { fieldName: { old, new } }
         return Object.entries(changes).map(([field, change]: [string, any]) => ({
             field,
-            old: change.old,
-            new: change.new,
+            old: change.old ?? change.oldValue,
+            new: change.new ?? change.newValue,
         }));
     }
 

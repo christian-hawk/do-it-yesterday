@@ -32,6 +32,10 @@ export class MpdDocumentEntity {
     @Column({ type: 'timestamptz', nullable: true, name: 'uploaded_at' })
     uploadedAt: Date | null;
 
+    @ApiProperty({ description: 'User ID who uploaded the document' })
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'timestamptz', nullable: true, name: 'parsed_at' })
     parsedAt: Date | null;
 
@@ -48,10 +52,14 @@ export class MpdDocumentEntity {
     confidence: number | null; // Document-level confidence from ML pipeline (0-1 range)
 
     @Column({ type: 'text', nullable: true, name: 'ml_job_status' })
-    mlJobStatus: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'REJECTED' | null;
+    mlJobStatus: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'CANCELLED' | null;
 
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_started_at' })
     mlProcessingStartedAt: Date | null;
+
+    @ApiProperty({ description: 'Configuration for version upgrade (e.g. target version)' })
+    @Column({ type: 'jsonb', nullable: true, name: 'version_config' })
+    versionConfig: any | null;
 
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_completed_at' })
     mlProcessingCompletedAt: Date | null;

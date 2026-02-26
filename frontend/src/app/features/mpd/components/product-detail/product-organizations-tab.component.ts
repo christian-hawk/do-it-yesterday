@@ -1,10 +1,10 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { forkJoin, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { catchError, switchMap, map } from 'rxjs/operators';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { OrganizationService } from '@/app/core/services/organization.service';
-import { ProductOrganizationRoleResponseDto, OrganizationResponseDto } from '@qc/shared/dto';
+import { OrganizationResponseDto } from '@qc/shared/dto';
 
 interface OrganizationRoleWithDetails {
     id: string;
@@ -101,26 +101,34 @@ export class ProductOrganizationsTabComponent implements OnInit {
             .pipe(
                 switchMap((roles) => {
                     if (roles.length === 0) {
-                        return of([]);
+                        return of([] as OrganizationRoleWithDetails[]);
                     }
 
-                    const organizationRequests = roles.map((role) =>
-                        this.organizationService.getOrganization(role.organizationId).pipe(
-                            catchError(() => of(null)),
-                            switchMap((organization) =>
-                                of({
-                                    ...role,
-                                    organization,
-                                }),
-                            ),
+                    const organizationIds = Array.from(
+                        new Set(
+                            roles
+                                .map((role) => role.organizationId)
+                                .filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
                         ),
                     );
 
-                    return forkJoin(organizationRequests);
+                    return this.organizationService.getOrganizationsBatch(organizationIds).pipe(
+                        map((organizations) => {
+                            const byId = new Map<string, OrganizationResponseDto>(
+                                (organizations || []).map((org) => [org.id, org]),
+                            );
+
+                            return roles.map((role) => ({
+                                ...role,
+                                organization: byId.get(role.organizationId),
+                            }));
+                        }),
+                        catchError(() => of(roles.map((role) => ({ ...role, organization: undefined })))),
+                    );
                 }),
                 catchError((error) => {
                     console.error('Error loading organization roles:', error);
-                    return of([]);
+                    return of([] as OrganizationRoleWithDetails[]);
                 }),
             )
             .subscribe({

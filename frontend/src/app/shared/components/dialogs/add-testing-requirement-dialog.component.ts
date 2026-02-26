@@ -4,27 +4,32 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { DialogBaseComponent } from '@/app/core/components';
 import { OrganizationSelectorComponent } from '../entity-selection/organization-selector.component';
 import { OrganizationResponseDto } from '@qc/shared/dto';
+import { ContactWithRole } from '../../interfaces/contact.interface';
 import { Button } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
-import { CheckboxModule } from 'primeng/checkbox';
 import { CalendarModule } from 'primeng/calendar';
+import { CheckboxModule } from 'primeng/checkbox';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
+import { OrganizationService } from '@/app/core/services/organization.service';
 
 export interface TestingRequirementData {
     id?: string;
-    testType: string;
-    isRequired: boolean;
-    frequency: string;
-    testingOrganizationId?: string;
-    uicRequired: boolean;
-    uicExemptReason?: string;
-    uiCertExpiryDate?: Date;
-    certificateValidationDate?: Date;
+    testMethod: string;
+    testDescription?: string;
+    testSpecifications?: string;
     testRevision?: string;
+    isIdentity?: boolean;
+    isConfirmatory?: boolean;
+    isRelease?: boolean;
+    isFull?: boolean;
     testValidation?: string;
     testValidationApprovalDate?: Date;
-    exemptionNotes?: string;
+    testingOrganizationId?: string;
+    testingOrganizationDraft?: {
+        organization: Partial<OrganizationResponseDto>;
+        contacts: ContactWithRole[];
+    };
     comments?: string;
 }
 
@@ -34,12 +39,12 @@ export interface TestingRequirementData {
     imports: [
         CommonModule,
         ReactiveFormsModule,
-        OrganizationSelectorComponent,
         Button,
         InputTextModule,
         TextareaModule,
-        CheckboxModule,
         CalendarModule,
+        CheckboxModule,
+        OrganizationSelectorComponent,
     ],
     template: `
         <div class="w-[600px] max-w-[90vw] bg-white rounded-lg shadow-2xl" style="overflow: visible;">
@@ -55,78 +60,35 @@ export interface TestingRequirementData {
             <div class="p-6">
                 <form [formGroup]="testingRequirementForm" class="space-y-4">
                     <div>
-                        <label class="block mb-2">Test Type *</label>
+                        <label class="block mb-2">Test Method *</label>
                         <input
                             pInputText
-                            formControlName="testType"
-                            placeholder="e.g. Heavy Metals, Microbiological"
-                            class="w-full"
-                        />
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block mb-2">Is Required</label>
-                            <p-checkbox formControlName="isRequired" binary="true" />
-                        </div>
-                        <div>
-                            <label class="block mb-2">UIC Required</label>
-                            <p-checkbox formControlName="uicRequired" binary="true" />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block mb-2">Frequency</label>
-                        <input
-                            pInputText
-                            formControlName="frequency"
-                            placeholder="e.g. Annually for first lot"
+                            formControlName="testMethod"
+                            placeholder="e.g. WSM#4"
                             class="w-full"
                         />
                     </div>
 
                     <div>
-                        <label class="block mb-2">Testing Organization</label>
-                        <qc-organization-selector
-                            label=""
-                            [required]="false"
-                            [useTaggedDisplay]="true"
-                            [initialValue]="selectedTestingOrganization || null"
-                            (organizationSelected)="onTestingOrganizationSelected($event)"
-                            (organizationCleared)="onTestingOrganizationCleared()"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block mb-2">UIC Exempt Reason</label>
+                        <label class="block mb-2">Test Description</label>
                         <textarea
                             pTextarea
-                            formControlName="uicExemptReason"
-                            placeholder="Reason for UIC exemption"
+                            formControlName="testDescription"
+                            placeholder="e.g. Appearance"
                             rows="2"
                             class="w-full"
                         ></textarea>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block mb-2">UI Cert Expiry Date</label>
-                            <p-calendar
-                                formControlName="uiCertExpiryDate"
-                                dateFormat="yy-mm-dd"
-                                [showIcon]="true"
-                                styleClass="w-full"
-                            />
-                        </div>
-                        <div>
-                            <label class="block mb-2">Certificate Validation Date</label>
-                            <p-calendar
-                                formControlName="certificateValidationDate"
-                                dateFormat="yy-mm-dd"
-                                [showIcon]="true"
-                                styleClass="w-full"
-                            />
-                        </div>
+                    <div>
+                        <label class="block mb-2">Test Specifications</label>
+                        <textarea
+                            pTextarea
+                            formControlName="testSpecifications"
+                            placeholder="e.g. As per finished product specification"
+                            rows="2"
+                            class="w-full"
+                        ></textarea>
                     </div>
 
                     <div class="grid grid-cols-2 gap-4">
@@ -150,6 +112,25 @@ export interface TestingRequirementData {
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-2 gap-4">
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isRelease" [binary]="true" />
+                            <span>Release</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isFull" [binary]="true" />
+                            <span>Full</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isConfirmatory" [binary]="true" />
+                            <span>Confirmatory</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <p-checkbox formControlName="isIdentity" [binary]="true" />
+                            <span>Identity</span>
+                        </label>
+                    </div>
+
                     <div>
                         <label class="block mb-2">Test Validation Approval Date</label>
                         <p-calendar
@@ -161,14 +142,18 @@ export interface TestingRequirementData {
                     </div>
 
                     <div>
-                        <label class="block mb-2">Exemption Notes</label>
-                        <textarea
-                            pTextarea
-                            formControlName="exemptionNotes"
-                            placeholder="Notes on exemptions"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
+                        <label class="block mb-2">Testing Organization</label>
+                        <qc-organization-selector
+                            label=""
+                            [required]="false"
+                            [useTaggedDisplay]="true"
+                            [showCreateButton]="false"
+                            [deferSave]="deferSave"
+                            [initialValue]="selectedTestingOrganization || null"
+                            (organizationSelected)="onTestingOrganizationSelected($event)"
+                            (organizationCleared)="onTestingOrganizationCleared()"
+                            (organizationCreatedWithContacts)="onTestingOrganizationCreatedWithContacts($event)"
+                        />
                     </div>
 
                     <div>
@@ -220,12 +205,15 @@ export interface TestingRequirementData {
 })
 export class AddTestingRequirementDialogComponent extends DialogBaseComponent implements OnInit {
     @Input() initialData: ProductTestingRequirementsResponseDto | null = null;
+    @Input() deferSave: boolean = false;
     @Output() testingRequirementAdded = new EventEmitter<TestingRequirementData>();
 
     private fb = inject(FormBuilder);
+    private organizationService = inject(OrganizationService);
 
     testingRequirementForm!: FormGroup;
     selectedTestingOrganization: OrganizationResponseDto | null = null;
+    testingOrganizationDraft: { organization: Partial<OrganizationResponseDto>; contacts: ContactWithRole[] } | null = null;
 
     get isEditMode(): boolean {
         return !!this.initialData;
@@ -244,54 +232,78 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
 
     private initForm(): void {
         this.testingRequirementForm = this.fb.group({
-            testType: ['', [Validators.required]],
-            isRequired: [true],
-            frequency: [''],
-            testingOrganizationId: [''],
-            uicRequired: [false],
-            uicExemptReason: [''],
-            uiCertExpiryDate: [''],
-            certificateValidationDate: [''],
+            testMethod: ['', [Validators.required]],
+            testDescription: [''],
+            testSpecifications: [''],
             testRevision: [''],
+            isIdentity: [false],
+            isConfirmatory: [false],
+            isRelease: [false],
+            isFull: [false],
             testValidation: [''],
             testValidationApprovalDate: [''],
-            exemptionNotes: [''],
+            testingOrganizationId: [''],
             comments: [''],
         });
     }
 
     onTestingOrganizationSelected(organization: OrganizationResponseDto): void {
         this.selectedTestingOrganization = organization;
+        this.testingOrganizationDraft = null;
         this.testingRequirementForm.get('testingOrganizationId')?.setValue(organization.id);
+    }
+
+    onTestingOrganizationCreatedWithContacts(data: { organization: OrganizationResponseDto; contacts: ContactWithRole[] }): void {
+        if (!this.deferSave) {
+            this.onTestingOrganizationSelected(data.organization);
+            return;
+        }
+
+        const tempOrgId = 'temp-org-' + Date.now();
+        this.selectedTestingOrganization = {
+            ...data.organization,
+            id: (data.organization as any).id || tempOrgId,
+        } as OrganizationResponseDto;
+
+        this.testingOrganizationDraft = {
+            organization: data.organization,
+            contacts: data.contacts || [],
+        };
+
+        this.testingRequirementForm.get('testingOrganizationId')?.setValue(this.selectedTestingOrganization.id);
     }
 
     onTestingOrganizationCleared(): void {
         this.selectedTestingOrganization = null;
+        this.testingOrganizationDraft = null;
         this.testingRequirementForm.get('testingOrganizationId')?.setValue(null);
     }
 
     private loadInitialData(): void {
         if (this.initialData) {
             this.testingRequirementForm.patchValue({
-                testType: this.initialData.testType,
-                isRequired: this.initialData.isRequired,
-                frequency: this.initialData.frequency,
-                testingOrganizationId: this.initialData.testingOrganizationId,
-                uicRequired: this.initialData.uicRequired,
-                uicExemptReason: this.initialData.uicExemptReason,
-                uiCertExpiryDate: this.initialData.uiCertExpiryDate,
-                certificateValidationDate: this.initialData.certificateValidationDate,
+                testMethod: this.initialData.testMethod,
+                testDescription: this.initialData.testDescription,
+                testSpecifications: this.initialData.testSpecifications,
                 testRevision: this.initialData.testRevision,
+                isIdentity: (this.initialData as any).isIdentity ?? false,
+                isConfirmatory: (this.initialData as any).isConfirmatory ?? false,
+                isRelease: (this.initialData as any).isRelease ?? false,
+                isFull: (this.initialData as any).isFull ?? false,
                 testValidation: this.initialData.testValidation,
                 testValidationApprovalDate: this.initialData.testValidationApprovalDate,
-                exemptionNotes: this.initialData.exemptionNotes,
+                testingOrganizationId: this.initialData.testingOrganizationId,
                 comments: this.initialData.comments,
             });
 
             if (this.initialData.testingOrganizationId) {
-                this.selectedTestingOrganization = {
-                    id: this.initialData.testingOrganizationId,
-                } as OrganizationResponseDto;
+                this.organizationService.getOrganization(this.initialData.testingOrganizationId).subscribe({
+                    next: (org) => {
+                        this.selectedTestingOrganization = org as any;
+                    },
+                    error: () => {
+                    },
+                });
             }
         }
     }
@@ -301,18 +313,18 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
             const formValue = this.testingRequirementForm.value;
             const data: TestingRequirementData = {
                 id: this.initialData?.id,
-                testType: formValue.testType,
-                isRequired: formValue.isRequired ?? true,
-                frequency: formValue.frequency,
-                testingOrganizationId: formValue.testingOrganizationId,
-                uicRequired: formValue.uicRequired ?? false,
-                uicExemptReason: formValue.uicExemptReason,
-                uiCertExpiryDate: formValue.uiCertExpiryDate,
-                certificateValidationDate: formValue.certificateValidationDate,
+                testMethod: formValue.testMethod,
+                testDescription: formValue.testDescription,
+                testSpecifications: formValue.testSpecifications,
                 testRevision: formValue.testRevision,
+                isIdentity: formValue.isIdentity,
+                isConfirmatory: formValue.isConfirmatory,
+                isRelease: formValue.isRelease,
+                isFull: formValue.isFull,
                 testValidation: formValue.testValidation,
                 testValidationApprovalDate: formValue.testValidationApprovalDate,
-                exemptionNotes: formValue.exemptionNotes,
+                testingOrganizationId: formValue.testingOrganizationId,
+                testingOrganizationDraft: this.testingOrganizationDraft || undefined,
                 comments: formValue.comments,
             };
 

@@ -415,8 +415,8 @@ module "ecs" {
         { name = "JWT_REFRESH_SHORT_EXPIRATION", value = "15m" },
         { name = "JWT_REFRESH_LONG_EXPIRATION", value = "7d" },
         { name = "VERIFICATION_TOKEN_EXPIRATION_HOURS", value = "24" },
-        { name = "MFA_REQUIRED", value = false },
-        { name = "DEVICE_VERIFICATION_REQUIRED", value = false },
+        { name = "MFA_REQUIRED", value = true },
+        { name = "DEVICE_VERIFICATION_REQUIRED", value = true },
         { name = "AUTH_SESSION_TOKEN_EXPIRATION", value = "10m" },
         { name = "PASSWORD_RESET_EXPIRATION_MINUTES", value = "60" },
         { name = "USER_MAX_SMS_MFA_METHODS", value = "3" },
@@ -427,7 +427,7 @@ module "ecs" {
         { name = "PASSWORD_HISTORY_LIMIT", value = "10" },
         { name = "PASSWORD_EXPIRATION_DAYS", value = "90" },
         { name = "MAX_FAILED_LOGIN_ATTEMPTS", value = "10" },
-        { name = "DEBUG", value = "true" },
+        { name = "DEBUG", value = "false" },
         { name = "LOOPS_API_KEY", value = local.secrets["LOOPS_API_KEY"] },
         { name = "TWILIO_ACCOUNT_SID", value = local.secrets["TWILIO_ACCOUNT_SID"] },
         { name = "TWILIO_AUTH_TOKEN", value = local.secrets["TWILIO_AUTH_TOKEN"] },
@@ -437,6 +437,7 @@ module "ecs" {
         { name = "LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
+        { name = "LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID", value = local.secrets["LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID"] },
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
         { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] }
       ]

@@ -82,7 +82,7 @@ type ClientRecord = ClientInformationRecordResponseDto;
                                 <div class="flex-1">
                                     <div class="font-medium text-gray-900">{{ doc.filename }}</div>
                                     <div class="text-sm text-gray-500 mt-1">
-                                        <span *ngIf="doc.entityName">{{ doc.entityName }} • </span>
+                                       
                                         Processing for {{ mlJobStatusService.formatDuration(doc.processingDurationSeconds || 0) }}
                                     </div>
                                 </div>
@@ -157,6 +157,7 @@ type ClientRecord = ClientInformationRecordResponseDto;
                                 <th>Client Name</th>
                                 <th>Address</th>
                                 <th>Services</th>
+                                <th>Version</th>
                                 <th>As of Date</th>
                                 <th>Last Updated</th>
                                 <th></th>
@@ -185,6 +186,13 @@ type ClientRecord = ClientInformationRecordResponseDto;
                                 </td>
                                 <td>{{ record.clientAddress }}</td>
                                 <td>{{ getServicesProvidedLabel(record.servicesProvidedByQc) }}</td>
+                                <td>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-sm font-semibold text-gray-700">
+                                            v{{ record.versionString || '1.0' }}
+                                        </span>
+                                    </div>
+                                </td>
                                 <td>{{ formatDate(record.asOfDate) }}</td>
                                 <td>{{ formatDate(record.updatedAt) }}</td>
                                 <td>

@@ -19,14 +19,14 @@ else
 fi
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="us-east-1"
+REGION="${AWS_REGION:-eu-central-1}"
 ACCOUNT_ID="000000000000"
 RUNTIME="python3.13"
 HANDLER="src.lambdas.LAMBDA_NAME.handler.lambda_handler"
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/lambda-execution-role"
 
-TABLE_NAME="JobsTable"
-BUCKET_NAME="doc-pipe-poc-bucket"
+TABLE_NAME="${JOBS_TABLE_NAME:-JobsTable}"
+BUCKET_NAME="${BUCKET_NAME:-master-product-database}"
 # Note: Don't set AWS_ENDPOINT_URL - LocalStack will automatically configure it for Lambda execution
 BASE_ENV="JOBS_TABLE_NAME=${TABLE_NAME},BUCKET_NAME=${BUCKET_NAME},AWS_REGION=${REGION},LOG_LEVEL=DEBUG,IS_LOCAL_DEV=${IS_LOCAL_DEV:-false}"
 
@@ -109,28 +109,109 @@ deploy_lambda() {
 }
 
 echo "=========================================="
-echo "Packaging Lambda functions..."
+echo "Packaging Lambda functions (parallel)..."
 echo "=========================================="
-./scripts/package_lambda.sh api_handler
-./scripts/package_lambda.sh file_type_detection_task
-./scripts/package_lambda.sh doc_type_validation_task
-./scripts/package_lambda.sh xls_to_markdown_task
-./scripts/package_lambda.sh ocr_task
-./scripts/package_lambda.sh llm_task
-./scripts/package_lambda.sh llm_validation_task
-./scripts/package_lambda.sh persistence_task
-./scripts/package_lambda.sh webhook_task
+
+# Package lambdas in batches of 3 to avoid running out of memory
+BATCH_SIZE=1
+LAMBDAS=(api_handler file_type_detection_task doc_type_validation_task xls_to_markdown_task ocr_task llm_task llm_validation_task persistence_task webhook_task)
+FAILED=0
+
+for ((i=0; i<${#LAMBDAS[@]}; i+=BATCH_SIZE)); do
+    BATCH=("${LAMBDAS[@]:i:BATCH_SIZE}")
+    echo "  Packaging batch: ${BATCH[*]}"
+    PIDS=()
+    for lambda in "${BATCH[@]}"; do
+        ./scripts/package_lambda.sh "$lambda" & PIDS+=($!)
+    done
+    for pid in "${PIDS[@]}"; do
+        if ! wait "$pid"; then
+            FAILED=1
+        fi
+    done
+    if [ "$FAILED" -eq 1 ]; then
+        echo -e "\033[0;31mError: One or more Lambda packages failed to build${NC}"
+        exit 1
+    fi
+done
+echo -e "${GREEN}✓ All Lambda packages created${NC}"
 echo ""
 
 echo "=========================================="
-echo "Deploying Lambda functions to LocalStack"
+echo "Deploying Lambda functions to LocalStack (parallel)"
 echo "Endpoint: ${ENDPOINT_URL}"
 echo "=========================================="
-API_HANDLER_EXTRA_ENV="EXTRACTION_STATE_MACHINE_ARN=${EXTRACTION_STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline},CONSOLIDATION_STATE_MACHINE_ARN=${CONSOLIDATION_STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:consolidation-pipeline}"
-[ -n "${REQUIRE_HTTPS_CALLBACK}" ] && API_HANDLER_EXTRA_ENV="${API_HANDLER_EXTRA_ENV},REQUIRE_HTTPS_CALLBACK=${REQUIRE_HTTPS_CALLBACK}"
-deploy_lambda "api-handler" "api_handler" 60 128 "${API_HANDLER_EXTRA_ENV}"
 
-# Create Lambda Function URL for api-handler
+# Verify Textractor Layer ARN is set (required for doc-type-validation and ocr tasks)
+if [ -z "${TEXTRACTOR_LAYER_ARN}" ]; then
+    echo -e "\033[0;31mError: TEXTRACTOR_LAYER_ARN is required but not set${NC}"
+    echo "Deploy the layer first with: ./scripts/deploy_textractor_layer.sh"
+    exit 1
+fi
+
+# Pre-compute all environment variables before parallel deployment
+API_HANDLER_EXTRA_ENV="EXTRACTION_STATE_MACHINE_ARN=${EXTRACTION_STATE_MACHINE_ARN:-arn:aws:states:${REGION}:000000000000:stateMachine:ocr-llm-pipeline},CONSOLIDATION_STATE_MACHINE_ARN=${CONSOLIDATION_STATE_MACHINE_ARN:-arn:aws:states:${REGION}:000000000000:stateMachine:consolidation-pipeline}"
+[ -n "${REQUIRE_HTTPS_CALLBACK}" ] && API_HANDLER_EXTRA_ENV="${API_HANDLER_EXTRA_ENV},REQUIRE_HTTPS_CALLBACK=${REQUIRE_HTTPS_CALLBACK}"
+
+# Setup Textract environment variables (compute once, reuse for both tasks)
+TEXTRACT_EXTRA_ENV="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-eu-central-1}"
+if [ "${IS_LOCAL_DEV}" = "true" ]; then
+    TEXTRACT_EXTRA_ENV="${TEXTRACT_EXTRA_ENV},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
+
+    # Use real AWS credentials from .env file first, then fall back to AWS profile
+    if [ -n "${REAL_AWS_ACCESS_KEY_ID}" ] && [ -n "${REAL_AWS_SECRET_ACCESS_KEY}" ]; then
+        TEXTRACT_EXTRA_ENV="${TEXTRACT_EXTRA_ENV},REAL_AWS_ACCESS_KEY_ID=${REAL_AWS_ACCESS_KEY_ID}"
+        TEXTRACT_EXTRA_ENV="${TEXTRACT_EXTRA_ENV},REAL_AWS_SECRET_ACCESS_KEY=${REAL_AWS_SECRET_ACCESS_KEY}"
+        echo -e "${YELLOW}Using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc} (credentials from .env)${NC}"
+    else
+        # Fall back to AWS profile
+        PROFILE_AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id --profile default 2>/dev/null || echo "")
+        PROFILE_AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key --profile default 2>/dev/null || echo "")
+
+        if [ -n "${PROFILE_AWS_ACCESS_KEY_ID}" ]; then
+            TEXTRACT_EXTRA_ENV="${TEXTRACT_EXTRA_ENV},REAL_AWS_ACCESS_KEY_ID=${PROFILE_AWS_ACCESS_KEY_ID}"
+            TEXTRACT_EXTRA_ENV="${TEXTRACT_EXTRA_ENV},REAL_AWS_SECRET_ACCESS_KEY=${PROFILE_AWS_SECRET_ACCESS_KEY}"
+            echo -e "${YELLOW}Using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc} (credentials from AWS profile)${NC}"
+        else
+            echo -e "${YELLOW}Warning: No AWS credentials found. Textract calls may fail.${NC}"
+        fi
+    fi
+else
+    echo "Using LocalStack Textract"
+fi
+
+# Build LLM task env vars with optional overrides
+LLM_EXTRA_ENV="GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-eu-central-1}"
+[ -n "${GEMINI_API_URL}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_API_URL=${GEMINI_API_URL}"
+[ -n "${GEMINI_SSL_VERIFY}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_SSL_VERIFY=${GEMINI_SSL_VERIFY}"
+
+# Deploy all lambdas in parallel
+DEPLOY_PIDS=()
+deploy_lambda "api-handler" "api_handler" 60 128 "${API_HANDLER_EXTRA_ENV}" & DEPLOY_PIDS+=($!)
+deploy_lambda "file-type-detection-task" "file_type_detection_task" 60 256 & DEPLOY_PIDS+=($!)
+deploy_lambda "xls-to-markdown-task" "xls_to_markdown_task" 120 1024 "" "${TEXTRACTOR_LAYER_ARN}" & DEPLOY_PIDS+=($!)
+deploy_lambda "doc-type-validation-task" "doc_type_validation_task" 60 1024 "${TEXTRACT_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}" & DEPLOY_PIDS+=($!)
+deploy_lambda "ocr-task" "ocr_task" 300 512 "${TEXTRACT_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}" & DEPLOY_PIDS+=($!)
+deploy_lambda "llm-task" "llm_task" 720 512 "${LLM_EXTRA_ENV}" & DEPLOY_PIDS+=($!)
+deploy_lambda "llm-validation-task" "llm_validation_task" 300 512 & DEPLOY_PIDS+=($!)
+deploy_lambda "persistence-task" "persistence_task" 120 & DEPLOY_PIDS+=($!)
+deploy_lambda "webhook-task" "webhook_task" 60 256 & DEPLOY_PIDS+=($!)
+
+# Wait for all deployments and check for failures
+DEPLOY_FAILED=0
+for pid in "${DEPLOY_PIDS[@]}"; do
+    if ! wait "$pid"; then
+        DEPLOY_FAILED=1
+    fi
+done
+if [ "$DEPLOY_FAILED" -eq 1 ]; then
+    echo -e "\033[0;31mError: One or more Lambda deployments failed${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ All Lambda functions deployed${NC}"
+echo ""
+
+# Create Lambda Function URL for api-handler (must be done after deployment)
 echo "Creating Lambda Function URL for api-handler..."
 if aws --endpoint-url="$ENDPOINT_URL" lambda get-function-url-config --function-name api-handler &>/dev/null; then
     echo -e "${YELLOW}✓ Lambda Function URL already exists${NC}"
@@ -144,59 +225,6 @@ else
     echo -e "${GREEN}✓ Lambda Function URL created${NC}"
 fi
 echo "  Function URL: ${FUNCTION_URL}"
-echo ""
-
-# Verify Textractor Layer ARN is set (required for doc-type-validation and ocr tasks)
-if [ -z "${TEXTRACTOR_LAYER_ARN}" ]; then
-    echo -e "\033[0;31mError: TEXTRACTOR_LAYER_ARN is required but not set${NC}"
-    echo "Deploy the layer first with: ./scripts/deploy_textractor_layer.sh"
-    exit 1
-fi
-
-# Helper function to setup Textract environment variables
-setup_textract_env() {
-    local task_name="$1"
-    local extra_env="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
-
-    if [ "${IS_LOCAL_DEV}" = "true" ]; then
-        extra_env="${extra_env},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
-        extra_env="${extra_env},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
-        extra_env="${extra_env},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
-        if [ -n "${AWS_SESSION_TOKEN}" ]; then
-            extra_env="${extra_env},AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}"
-        fi
-        echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}" >&2
-    else
-        echo "${task_name} using LocalStack Textract" >&2
-    fi
-
-    echo "$extra_env"
-}
-
-# File Type Detection Task (detects PDF/XLS/XLSX via extension + MIME validation)
-deploy_lambda "file-type-detection-task" "file_type_detection_task" 60 256
-
-# XLS to Markdown Task (converts XLS/XLSX files to markdown format)
-deploy_lambda "xls-to-markdown-task" "xls_to_markdown_task" 120 1024 "" "${TEXTRACTOR_LAYER_ARN}"
-
-# Document Type Validation Task (validates title on first page before OCR)
-# Uses Textractor for OCR, so needs same layer and env vars as OCR task
-DOC_TYPE_EXTRA_ENV=$(setup_textract_env "Doc Type Validation")
-deploy_lambda "doc-type-validation-task" "doc_type_validation_task" 60 1024 "${DOC_TYPE_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
-
-# OCR Task with Textractor Layer (required for to_markdown() support)
-# Note: Don't set AWS_ENDPOINT_URL - LocalStack automatically configures it for Lambda execution
-OCR_EXTRA_ENV=$(setup_textract_env "OCR Task")
-deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
-
-# Build LLM task env vars with optional overrides
-LLM_EXTRA_ENV="GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-us-east-1}"
-[ -n "${GEMINI_API_URL}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_API_URL=${GEMINI_API_URL}"
-[ -n "${GEMINI_SSL_VERIFY}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_SSL_VERIFY=${GEMINI_SSL_VERIFY}"
-deploy_lambda "llm-task" "llm_task" 720 512 "${LLM_EXTRA_ENV}"
-deploy_lambda "llm-validation-task" "llm_validation_task" 300 512
-deploy_lambda "persistence-task" "persistence_task" 120
-deploy_lambda "webhook-task" "webhook_task" 60 256
 
 echo ""
 echo "=========================================="

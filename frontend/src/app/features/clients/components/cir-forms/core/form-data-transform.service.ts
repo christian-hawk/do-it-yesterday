@@ -5,13 +5,6 @@ import { FormSectionType } from './form-section.interface';
     providedIn: 'root',
 })
 export class FormDataTransformService {
-    private normalizeFrequency(value: unknown): string {
-        if (typeof value !== 'string') return '';
-        const trimmed = value.trim();
-        if (!trimmed) return '';
-        return trimmed.toUpperCase();
-    }
-
     getFormDataForApi(formData: any, includeRelations: boolean = true): any {
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
 
@@ -24,18 +17,20 @@ export class FormDataTransformService {
             clientName: basicInfo.clientName,
             clientAddress: basicInfo.clientAddress || null,
             clientWebsite: basicInfo.clientWebsite || null,
+            mahHolder: basicInfo.mahHolder ?? null,
             asOfDate: basicInfo.asOfDate,
             servicesProvidedByQc: basicInfo.servicesProvidedByQc || null,
             generalOverviewNotes: basicInfo.generalOverviewNotes || null,
             documentControlToClient: basicInfo.documentControlToClient || null,
             documentControlToClientContactId: basicInfo.documentControlToClientContactId || null,
+            sopTrainingProvided: basicInfo.sopTrainingProvided ?? false,
             sopTrainingDeliveryElectronically: basicInfo.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: basicInfo.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: basicInfo.sopTrainingArrangedBy || null,
-            gmpTrainingArrangedBy: basicInfo.gmpTrainingArrangedBy || null,
+            gmpTrainingProvided: basicInfo.gmpTrainingProvided || false,
             gmpTrainingDeliveryElectronically: basicInfo.gmpTrainingDeliveryElectronically || false,
             gmpTrainingDeliveryOnsite: basicInfo.gmpTrainingDeliveryOnsite || false,
-            clientQualityManualReferenceNumber: basicInfo.clientQualityManualReferenceNumber || null,
+            gmpTrainingArrangedBy: basicInfo.gmpTrainingArrangedBy || '',
             generalOverview: this.extractSelectedItems(basicInfo, 'generalOverview_'),
             licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_'),
             productStorageConfigs: this.extractSelectedItems(basicInfo, 'productStorage_'),
@@ -85,18 +80,21 @@ export class FormDataTransformService {
             clientName: record.clientName || '',
             clientAddress: record.clientAddress || '',
             clientWebsite: record.clientWebsite || '',
+            mahHolder: record.mahHolder ?? null,
             asOfDate: record.asOfDate ? new Date(record.asOfDate) : null,
             servicesProvidedByQc: record.servicesProvidedByQc || null,
             generalOverviewNotes: record.generalOverviewNotes || '',
             documentControlType: record.documentControlToClient || null,
             documentControlContact: record.documentControlToClientContactId || null,
-            clientQualityManualReferenceNumber: record.clientQualityManualReferenceNumber || null,
+            sopTrainingProvided: record.sopTrainingProvided || false,
             sopTrainingDeliveryElectronically: record.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: record.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: record.sopTrainingArrangedBy || '',
-            gmpTrainingArrangedBy: record.gmpTrainingArrangedBy || null,
+            gmpTrainingProvided: record.gmpTrainingProvided || false,
             gmpTrainingDeliveryElectronically: record.gmpTrainingDeliveryElectronically || false,
             gmpTrainingDeliveryOnsite: record.gmpTrainingDeliveryOnsite || false,
+            gmpTrainingArrangedBy: record.gmpTrainingArrangedBy || '',
+            clientQualityManualReferenceNumber: record.clientQualityManualReferenceNumber || '',
         };
 
         if (record.generalOverview && Array.isArray(record.generalOverview)) {
@@ -125,18 +123,6 @@ export class FormDataTransformService {
 
         populatedData[FormSectionType.BASIC_INFORMATION] = basicInfoData;
 
-        if (record.regulatoryDetails && Array.isArray(record.regulatoryDetails) && record.regulatoryDetails.length > 0) {
-            const reg = record.regulatoryDetails[0];
-            populatedData[FormSectionType.REGULATORY_DETAILS] = {
-                id: reg.id || null,
-                qcManagesProductLifeCycle: !!reg.qcManagesProductLifeCycle,
-                qcReviewsMasterDocuments: !!reg.qcReviewsMasterDocuments,
-                qcManagesDel: !!reg.qcManagesDel,
-                comments: reg.comments || '',
-                notes: reg.notes || '',
-            };
-        }
-
         if (record.organizations && Array.isArray(record.organizations)) {
             record.organizations.forEach((org: any, index: number) => {
                 const sectionId = index === 0 ? 'organizations' : `organizations-${index + 1}`;
@@ -149,6 +135,9 @@ export class FormDataTransformService {
                     nhpSiteLicence: org.nhpSiteLicence || '',
                     mdelNumber: org.mdelNumber || '',
                     dealersLicence: org.dealersLicence || '',
+                    qualityAgreement: org.qualityAgreement || '',
+                    isWholesaleLicenseConfirmed: org.isWholesaleLicenseConfirmed || false,
+                    wholesaleLicenseMethod: org.wholesaleLicenseMethod || '',
                     notes: org.notes || '',
                     hasDel: org.hasDel || false,
                     hasNhpSiteLicence: org.hasNhpSiteLicence || false,
@@ -160,7 +149,6 @@ export class FormDataTransformService {
                     testingServiceApi: org.testingServiceApi || false,
                     testingServiceId: org.testingServiceId || false,
                     testingServiceConfirmatory: org.testingServiceConfirmatory || false,
-                    testingServiceStability: org.testingServiceStability || false,
                     specialLabNotes: org.specialLabNotes || '',
                     lotReleaseBlockedUntilConfirmatory: org.lotReleaseBlockedUntilConfirmatory || false,
                     lotReleaseComments: org.lotReleaseComments || '',
@@ -224,7 +212,7 @@ export class FormDataTransformService {
                     followUpToHcContactId: configs.recall.followUpToHcContactId,
                     reportingToHcContactId: configs.recall.reportingToHcContactId,
                     notes: configs.recall.notes || '',
-                    sops: configs.recall.sops || [],
+                    sops: configs.recall.sops || '',
                 };
             }
 
@@ -300,10 +288,10 @@ export class FormDataTransformService {
                     qncReceivesFromEmail: configs.complaints.qncReceivesFromEmail || '',
                     qncSendsToEmail: configs.complaints.qncSendsToEmail || '',
                     reconciliationRequired: configs.complaints.reconciliationRequired || false,
-                    reconciliationFrequency: this.normalizeFrequency(configs.complaints.reconciliationFrequency),
+                    reconciliationFrequency: configs.complaints.reconciliationFrequency || '',
                     investigationReportFrom: configs.complaints.investigationReportFrom || '',
-                    investigationReportDueDays: configs.complaints.investigationReportDueDays ?? null,
-                    zenProjectDueDays: configs.complaints.zenProjectDueDays ?? null,
+                    investigationReportDueDays: configs.complaints.investigationReportDueDays || 0,
+                    zenProjectDueDays: configs.complaints.zenProjectDueDays || 0,
                     notes: configs.complaints.notes || '',
                     sops: configs.complaints.sops || [],
                 };
@@ -320,8 +308,6 @@ export class FormDataTransformService {
                     pmsEmail: configs.pv.pmsEmail || '',
                     literatureSearchOrganizationId: configs.pv.literatureSearchOrganizationId || '',
                     literatureSearchOrganizationName: configs.pv.literatureSearchOrganizationName || '',
-                    qncConductingGvpSelfInspection: configs.pv.qncConductingGvpSelfInspection || false,
-                    gvpSelfInspectionFrequency: this.normalizeFrequency(configs.pv.gvpSelfInspectionFrequency),
                     notes: configs.pv.notes || '',
                     sops: configs.pv.sops || [],
                 };
@@ -354,35 +340,15 @@ export class FormDataTransformService {
                 populatedData['destruction-process'] = {
                     id: configs.destruction.id,
                     approvedByQnCOnly: configs.destruction.approvedByQncOnly || false,
+                    approvedByQnCOnlyComments: configs.destruction.approvedByQncOnlyComments || '',
                     approvedByQnCAndClient: configs.destruction.approvedByQncAndClient || false,
+                    approvedByQnCAndClientComments: configs.destruction.approvedByQncAndClientComments || '',
                     certificateOfDestructionReq: configs.destruction.certificateOfDestructionReq || false,
                     warehouseDamageReportRef: configs.destruction.warehouseDamageReportRef || '',
                     productOnHoldReportDetails: configs.destruction.productOnHoldReportDetails || '',
                     shortDatedReportDetails: configs.destruction.shortDatedReportDetails || '',
                     notes: configs.destruction.notes || '',
                 };
-            }
-
-            if (configs.medicalDevice) {
-                const medicalDeviceConfigs = Array.isArray(configs.medicalDevice)
-                    ? configs.medicalDevice
-                    : [configs.medicalDevice];
-
-                medicalDeviceConfigs.forEach((config: any, index: number) => {
-                    if (!config) {
-                        return;
-                    }
-
-                    const sectionId = index === 0 ? 'medical-device-release' : `medical-device-release-${index + 1}`;
-                    populatedData[sectionId] = {
-                        id: config.id,
-                        deviceClass: config.deviceClass || '',
-                        receivedIntoQuarantine: config.receivedIntoQuarantine || false,
-                        verificationByQcRequired: config.verificationByQcRequired || false,
-                        destructionApprovedByQc: config.destructionApprovedByQc || false,
-                        notes: config.notes || '',
-                    };
-                });
             }
 
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {
@@ -392,11 +358,13 @@ export class FormDataTransformService {
                         const product = record.products.find((p: any) => p.id === config.productId);
                         productName = product?.productName || '';
                     }
+
                     const sectionId = index === 0 ? 'hc-lot-release' : `hc-lot-release-${index + 1}`;
                     populatedData[sectionId] = {
                         id: config.id,
                         productId: config.productId || '',
                         productName: productName,
+                        group: config.group || 'Group 2',
                         submissionEmailTo: config.submissionEmailTo || '',
                         submittedBy: config.submittedBy || '',
                         lotReleaseContactId: config.lotReleaseContactId || '',
@@ -434,9 +402,20 @@ export class FormDataTransformService {
             }
         }
 
+        const warehouseProductManagementByWarehouseId = new Map<string, any>();
+        if (record.warehouseProductManagement && Array.isArray(record.warehouseProductManagement)) {
+            record.warehouseProductManagement.forEach((pm: any) => {
+                const warehouseId = pm?.warehouseDetailId || pm?.warehouse_detail_id;
+                if (warehouseId) {
+                    warehouseProductManagementByWarehouseId.set(warehouseId, pm);
+                }
+            });
+        }
+
         if (record.warehouseDetails && Array.isArray(record.warehouseDetails)) {
             record.warehouseDetails.forEach((warehouse: any, index: number) => {
                 const sectionId = index === 0 ? 'warehouse-details' : `warehouse-details-${index + 1}`;
+                const pm = warehouseProductManagementByWarehouseId.get(warehouse.id);
                 populatedData[sectionId] = {
                     id: warehouse.id,
                     organizationId: warehouse.organizationId || '',
@@ -444,7 +423,6 @@ export class FormDataTransformService {
                     warehouseAddress: warehouse.warehouseAddress || '',
                     warehouseWebsite: warehouse.warehouseWebsite || '',
                     warehouseContactId: warehouse.warehouseContactId || null,
-                    contacts: warehouse.contacts || [],
                     storageType: warehouse.storageType || '',
                     clientImporterDelAnnex: warehouse.clientImporterDelAnnex || false,
                     hasOwnQms: warehouse.hasOwnQms || false,
@@ -456,8 +434,13 @@ export class FormDataTransformService {
                     tempMonitoringSelfInspection: warehouse.tempMonitoringSelfInspection || false,
                     sanitationPerformedBy: warehouse.sanitationPerformedBy || '',
                     sanitationSelfInspectionFreq: warehouse.sanitationSelfInspectionFreq || '',
+                    sanitationSelfInspection: warehouse.sanitationSelfInspection || false,
+                    sanitationClientDownloads: warehouse.sanitationClientDownloads || false,
                     pestControlVendor: warehouse.pestControlVendor || '',
                     pestControlSelfInspectionFreq: warehouse.pestControlSelfInspectionFreq || '',
+                    pestControlSelfInspection: warehouse.pestControlSelfInspection || false,
+                    pestControlClientDownloads: warehouse.pestControlClientDownloads || false,
+                    pestControlAutomatedAlerts: warehouse.pestControlAutomatedAlerts || false,
                     temperatureControlled: warehouse.temperatureControlled || false,
                     temperatureRange: warehouse.temperatureRange || '',
                     gmpCertified: warehouse.gmpCertified || false,
@@ -466,6 +449,25 @@ export class FormDataTransformService {
                     gdpCertificationNumber: warehouse.gdpCertificationNumber || '',
                     specialHandlingRequirements: warehouse.specialHandlingRequirements || '',
                     notes: warehouse.notes || '',
+                    contacts: warehouse.contacts || [],
+                    sops: warehouse.sops || [],
+                    warehouseProductManagement: {
+                        id: pm?.id || '',
+                        statusControlPrimary: pm?.statusControlPrimary || '',
+                        wmsSystemName: pm?.wmsSystemName || '',
+                        placardControlRef: pm?.placardControlRef || '',
+                        productTrackingUnit: pm?.productTrackingUnit || '',
+                        newProductSetupProcess: pm?.newProductSetupProcess || '',
+                        storageAmbient15_30C: pm?.storageAmbient15_30C || false,
+                        storageAmbient15_25C: pm?.storageAmbient15_25C || false,
+                        storageColdChain2_8C: pm?.storageColdChain2_8C || false,
+                        storageAerosolCage: pm?.storageAerosolCage || false,
+                        storageControlledDrugCage: pm?.storageControlledDrugCage || false,
+                        storageOtherDesc: pm?.storageOtherDesc || '',
+                        wmsScreenshotOnReceipt: pm?.wmsScreenshotOnReceipt || false,
+                        wmsScreenshotOnDisposition: pm?.wmsScreenshotOnDisposition || false,
+                        notes: pm?.notes || '',
+                    },
                 };
             });
         }

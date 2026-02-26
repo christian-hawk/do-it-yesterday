@@ -25,6 +25,10 @@ export class CreateHcLotReleaseConfigRequestDto {
     @IsString()
     submissionEmailTo?: string;
 
+    @IsOptional()
+    @IsString()
+    group?: string;
+
     /**
      * Notes on the process
      * @example 'Additional HC submission notes'

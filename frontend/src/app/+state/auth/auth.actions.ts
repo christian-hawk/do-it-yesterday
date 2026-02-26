@@ -10,6 +10,7 @@ export const loginSuccess = createAction(
         refreshToken?: string | null;
         authChallengeToken?: string | null;
         challenge?: ChallengeDto;
+        rememberMe?: boolean;
     }>(),
 );
 export const loginFailure = createAction('[Auth] Login Failure', props<{ error: string }>());
@@ -119,3 +120,13 @@ export const initiateChallengeVerification = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
+
+export const resendOtp = createAction('[Auth] Resend OTP');
+export const resendOtpSuccess = createAction(
+    '[Auth] Resend OTP Success',
+    props<{
+        authChallengeToken: string;
+        challenge?: ChallengeDto;
+    }>(),
+);
+export const resendOtpFailure = createAction('[Auth] Resend OTP Failure', props<{ error: string }>());

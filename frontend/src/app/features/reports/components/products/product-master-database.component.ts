@@ -343,11 +343,11 @@ export class ProductMasterDatabaseComponent implements OnInit {
     totalProducts = computed(() => this.filteredProducts().length);
     
     productsWithDin = computed(() =>
-        this.filteredProducts().filter((p) => p.din).length,
+        this.filteredProducts().filter((p) => p.din && p.din !== 'N/A').length,
     );
 
     productsWithNpn = computed(() =>
-        this.filteredProducts().filter((p) => p.npn).length,
+        this.filteredProducts().filter((p) => p.npn && p.npn !== 'N/A').length,
     );
 
     discontinuedProducts = computed(() =>
@@ -390,8 +390,8 @@ export class ProductMasterDatabaseComponent implements OnInit {
         const active = products.filter(p => !p.discontinuationStatus && !p.isReworked).length;
         const discontinued = products.filter(p => p.discontinuationStatus).length;
         const reworked = products.filter(p => p.isReworked).length;
-        const withDin = products.filter(p => p.din).length;
-        const withNpn = products.filter(p => p.npn).length;
+        const withDin = products.filter(p => p.din && p.din !== 'N/A').length;
+        const withNpn = products.filter(p => p.npn && p.npn !== 'N/A').length;
 
         return {
             labels: ['Active', 'Discontinued', 'Reworked', 'With DIN', 'With NPN'],

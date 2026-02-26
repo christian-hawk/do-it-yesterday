@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { HeaderComponent } from '@/app/shared/components';
+import { CanAccessDirective } from '@/app/shared/directives/can-access.directive';
 import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -33,11 +34,12 @@ interface ShipmentItem {
         InputTextModule,
         ButtonModule,
         RouterLink,
+        CanAccessDirective,
     ],
     template: `
         <qc-header title="Dispositions">
             <div class="flex gap-4">
-                <p-button label="Create New Disposition" [routerLink]="['/release/create']" />
+                <p-button *canAccess="'create'; subject: 'clients'" label="Create New Disposition" [routerLink]="['/release/create']" />
             </div>
         </qc-header>
 
@@ -82,7 +84,11 @@ interface ShipmentItem {
                         <ng-template pTemplate="body" let-s>
                             <tr>
                                 <td>
-                                    <a [routerLink]="['/release', s.id]" class="text-lime-600 hover:underline font-medium">
+                                    <a
+                                        [routerLink]="['/release', s.id]"
+                                        class="hover:underline font-medium"
+                                        [ngClass]="(s.shipmentRef || '').startsWith('DAP-') ? 'text-lime-600' : 'text-neutral-400'"
+                                    >
                                         {{ s.shipmentRef || s.id.slice(0, 8) }}
                                     </a>
                                 </td>
@@ -93,11 +99,13 @@ interface ShipmentItem {
                                 <td>
                                     <span class="px-2 py-1 rounded-full text-xs font-medium"
                                           [ngClass]="{
-                                              'bg-yellow-100 text-yellow-800': s.isDraft,
-                                              'bg-green-100 text-green-800': !s.isDraft && s.progressPercent === 100,
-                                              'bg-blue-100 text-blue-800': !s.isDraft && s.progressPercent < 100
+                                              'bg-yellow-100 text-yellow-800': (s.projectStatus || 'Draft') === 'Draft',
+                                              'bg-blue-100 text-blue-800': s.projectStatus === 'In Progress',
+                                              'bg-purple-100 text-purple-800': s.projectStatus === 'Pending Review',
+                                              'bg-green-100 text-green-800': s.projectStatus === 'Completed',
+                                              'bg-red-100 text-red-800': s.projectStatus === 'On Hold'
                                           }">
-                                        {{ s.isDraft ? 'Draft' : (s.progressPercent === 100 ? 'Complete' : 'In Progress') }}
+                                        {{ s.projectStatus || 'Draft' }}
                                     </span>
                                 </td>
                                 <td>

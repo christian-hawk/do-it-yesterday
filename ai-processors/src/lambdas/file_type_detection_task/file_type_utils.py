@@ -23,7 +23,8 @@ def infer_file_type_from_extension(filename: str) -> DocumentInputType:
         '.xlsx': DocumentInputType.XLSX,
         '.xls': DocumentInputType.XLS,
         '.jpeg': DocumentInputType.JPEG,
-        '.jpg': DocumentInputType.JPEG
+        '.jpg': DocumentInputType.JPEG,
+        '.png': DocumentInputType.PNG,
     }
 
     try:
@@ -100,6 +101,21 @@ def is_jpeg_mime_type(file_bytes: bytes) -> bool:
     """
     return file_bytes.startswith(b'\xFF\xD8\xFF')
 
+
+def is_png_mime_type(file_bytes: bytes) -> bool:
+    """Check if file bytes represent a PNG image.
+
+    PNG files start with an 8-byte signature: 89 50 4E 47 0D 0A 1A 0A
+
+    Args:
+        file_bytes: Raw bytes of the file
+
+    Returns:
+        True if the file is a PNG, False otherwise
+    """
+    return file_bytes.startswith(b'\x89PNG\r\n\x1a\n')
+
+
 def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
     """Detect and validate file type using both extension and MIME type.
 
@@ -119,6 +135,7 @@ def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
         DocumentInputType.XLS: is_xls_mime_type,
         DocumentInputType.XLSX: is_xlsx_mime_type,
         DocumentInputType.JPEG: is_jpeg_mime_type,
+        DocumentInputType.PNG: is_png_mime_type,
     }
 
     validator = mime_validators[file_type]

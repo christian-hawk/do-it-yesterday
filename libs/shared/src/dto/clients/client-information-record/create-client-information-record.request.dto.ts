@@ -43,6 +43,10 @@ export class CreateClientInformationRecordRequestDto {
     @MaxLength(255)
     clientWebsite?: string;
 
+    @IsOptional()
+    @IsBoolean()
+    mahHolder?: boolean;
+
     /**
      * Effective date of this client information record (ISO 8601 format)
      * @example '2024-01-15'
@@ -193,4 +197,15 @@ export class CreateClientInformationRecordRequestDto {
     @IsArray()
     @IsEnum(ActivityType, { each: true })
     licensableActivities?: ActivityType[];
+
+    /**
+     * Version upgrade information for tracking changes
+     * Only used when updating existing records
+     * @example { "upgradeMajor": true, "targetVersion": { "major": 2, "minor": 0 } }
+     */
+    @IsOptional()
+    versionUpgrade?: {
+        upgradeMajor: boolean;
+        targetVersion?: { major: number; minor: number };
+    };
 }

@@ -21,6 +21,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
 import { UserRoleAssignmentDialogComponent } from './user-role-assignment-dialog.component';
 import { UserDetailsDialogComponent } from './user-details-dialog.component';
 import { AddUserDialogComponent } from './add-user-dialog.component';
+import { EditUserDialogComponent } from './edit-user-dialog.component';
 
 @Component({
     selector: 'app-users-management',
@@ -41,6 +42,7 @@ import { AddUserDialogComponent } from './add-user-dialog.component';
         UserRoleAssignmentDialogComponent,
         UserDetailsDialogComponent,
         AddUserDialogComponent,
+        EditUserDialogComponent,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
@@ -113,7 +115,7 @@ import { AddUserDialogComponent } from './add-user-dialog.component';
             </div>
 
             <!-- Main Content -->
-            <div class="bg-white shadow-sm rounded-lg overflow-hidden">
+            <div class="bg-white shadow-sm rounded-lg">
                 <div class="p-4 border-b flex justify-between items-center">
                     <div class="flex items-center space-x-4">
                         <div class="relative">
@@ -198,6 +200,16 @@ import { AddUserDialogComponent } from './add-user-dialog.component';
                                             (click)="viewUserDetails(user)"
                                         />
                                     </div>
+                                    <!-- Edit User Button -->
+                                    <div *canAccess="'update'" canAccessSubject="'users'">
+                                        <p-button
+                                            type="button"
+                                            icon="pi pi-pencil"
+                                            class="p-button-text p-button-sm"
+                                            title="Edit User"
+                                            (click)="editUser(user)"
+                                        />
+                                    </div>
                                     <!-- Assign Role Button (System Admin only) -->
                                     <div *canAccess="'update'" canAccessSubject="'users'">
                                         <p-button
@@ -216,6 +228,26 @@ import { AddUserDialogComponent } from './add-user-dialog.component';
                                             [class]="user.status === UserStatus.BLOCKED ? 'p-button-text p-button-sm p-button-success' : 'p-button-text p-button-sm p-button-danger'"
                                             [title]="user.status === UserStatus.BLOCKED ? 'Unblock User' : 'Block User'"
                                             (click)="toggleUserStatus(user)"
+                                        />
+                                    </div>
+                                    <!-- Delete User Button -->
+                                    <div *canAccess="'delete'" canAccessSubject="'users'">
+                                        <p-button
+                                            type="button"
+                                            icon="pi pi-trash"
+                                            class="p-button-text p-button-sm p-button-danger"
+                                            title="Delete User"
+                                            (click)="confirmDeleteUser(user)"
+                                        />
+                                    </div>
+                                    <!-- Reset MFA Button -->
+                                    <div *canAccess="'update'" canAccessSubject="'users'">
+                                        <p-button
+                                            type="button"
+                                            icon="pi pi-key"
+                                            class="p-button-text p-button-sm p-button-warning"
+                                            title="Reset MFA"
+                                            (click)="resetUserMfa(user)"
                                         />
                                     </div>
                                 </div>
@@ -245,6 +277,7 @@ import { AddUserDialogComponent } from './add-user-dialog.component';
                         [totalRecords]="totalRecords"
                         [rowsPerPageOptions]="[10, 25, 50]"
                         (onPageChange)="onPageChange($event)"
+                        dropdownAppendTo="body"
                     ></p-paginator>
                 </div>
             </div>
@@ -270,6 +303,14 @@ import { AddUserDialogComponent } from './add-user-dialog.component';
             [visible]="showAddUserDialog()"
             (userAdded)="onUserAdded($event)"
             (cancelled)="closeAddUserDialog()"
+        />
+
+        <!-- Edit User Dialog -->
+        <qc-edit-user-dialog
+            [visible]="showEditUserDialog()"
+            [user]="selectedUser()"
+            (userUpdated)="onUserUpdated()"
+            (cancelled)="closeEditUserDialog()"
         />
     `,
 })
@@ -305,13 +346,13 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     showUserDetailsDialog = signal<boolean>(false);
     showRoleAssignmentDialog = signal<boolean>(false);
     showAddUserDialog = signal<boolean>(false);
+    showEditUserDialog = signal<boolean>(false);
 
-    // Role filter options
+    // Role filter options (QCO is legacy, hidden from UI)
     roleFilterOptions = [
         { label: 'All Roles', value: null },
         { label: 'System Administrator', value: UserRole.SYSTEM_ADMIN },
         { label: 'Quality Control Officer', value: UserRole.QC_OFFICER },
-        { label: 'Disposition Consultant', value: UserRole.DISPOSITION_CONSULTANT },
         { label: 'Auditor', value: UserRole.AUDITOR },
     ];
 
@@ -450,7 +491,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     }
 
     private performUserStatusToggle(user: UserResponseDto, action: string): void {
-        const serviceCall = action === 'block' 
+        const serviceCall = action === 'block'
             ? this.#adminUserService.blockUser(user.id)
             : this.#adminUserService.unblockUser(user.id);
 
@@ -461,7 +502,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                     summary: `User ${action === 'block' ? 'Blocked' : 'Unblocked'}`,
                     detail: `${user.email} has been ${action}ed`,
                 });
-                
+
                 // Update the user in allUsers array for statistics
                 const userIndex = this.allUsers.findIndex(u => u.id === user.id);
                 if (userIndex !== -1) {
@@ -471,7 +512,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                     };
                     this.calculateStaticStatistics();
                 }
-                
+
                 this.loadUsers();
             },
             error: () => {
@@ -479,6 +520,64 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                     severity: 'error',
                     summary: 'Error',
                     detail: `Failed to ${action} user`,
+                });
+            },
+        });
+    }
+
+    confirmDeleteUser(user: UserResponseDto): void {
+        this.#confirmationService.confirm({
+            message: `Are you sure you want to delete ${user.email}? This action cannot be undone.`,
+            header: 'Delete User',
+            icon: 'pi pi-exclamation-triangle',
+            acceptButtonStyleClass: 'p-button-danger',
+            accept: () => {
+                this.#adminUserService.deleteUser(user.id).subscribe({
+                    next: () => {
+                        this.#messageService.add({
+                            severity: 'success',
+                            summary: 'User Deleted',
+                            detail: `${user.email} has been deleted`,
+                        });
+                        this.loadUsers();
+                    },
+                    error: () => {
+                        this.#messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to delete user',
+                        });
+                    },
+                });
+            },
+        });
+    }
+
+    resetUserMfa(user: UserResponseDto): void {
+        this.#confirmationService.confirm({
+            message: `Are you sure you want to reset MFA for ${user.email}? This will remove all MFA methods and require the user to set up MFA again on their next login.`,
+            header: 'Reset MFA',
+            icon: 'pi pi-exclamation-triangle',
+            accept: () => {
+                this.performMfaReset(user);
+            },
+        });
+    }
+
+    private performMfaReset(user: UserResponseDto): void {
+        this.#adminUserService.resetUserMfa(user.id).subscribe({
+            next: (response) => {
+                this.#messageService.add({
+                    severity: 'success',
+                    summary: 'MFA Reset',
+                    detail: response.message,
+                });
+            },
+            error: () => {
+                this.#messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to reset MFA for user',
                 });
             },
         });
@@ -519,6 +618,22 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         this.showAddUserDialog.set(false);
     }
 
+    editUser(user: UserResponseDto): void {
+        this.selectedUser.set(user);
+        this.showEditUserDialog.set(true);
+    }
+
+    closeEditUserDialog(): void {
+        this.showEditUserDialog.set(false);
+        this.selectedUser.set(null);
+    }
+
+    onUserUpdated(): void {
+        this.closeEditUserDialog();
+        this.loadUsers();
+        this.loadAllUsersForStatistics();
+    }
+
     onRoleAssigned(event: { userId: string; newRole: UserRole }): void {
         this.closeRoleAssignmentDialog();
         
@@ -535,7 +650,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         this.loadUsers(); // Refresh the user list
     }
 
-    onUserAdded(event: { email: string; password: string }): void {
+    onUserAdded(event: { email: string; firstName?: string; lastName?: string }): void {
         this.closeAddUserDialog();
         this.loadUsers(); // Refresh the user list to show the new user
         this.loadAllUsersForStatistics(); // Refresh statistics
@@ -548,8 +663,6 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 return 'System Administrator';
             case UserRole.QC_OFFICER:
                 return 'Quality Control Officer';
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'Disposition Consultant';
             case UserRole.AUDITOR:
                 return 'Auditor';
             default:
@@ -563,8 +676,6 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 return 'danger';
             case UserRole.QC_OFFICER:
                 return 'info';
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'success';
             case UserRole.AUDITOR:
                 return 'secondary';
             default:

@@ -113,6 +113,13 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                         No licensing information available
                                     </div>
                                 </div>
+
+                                <div class="border border-gray-200 rounded-lg p-3 md:col-span-2">
+                                    <div class="text-xs uppercase tracking-wide text-gray-500">Quality Agreement</div>
+                                    <div class="text-sm font-medium text-gray-900">
+                                        {{ org.qualityAgreement || 'Not specified' }}
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -175,9 +182,8 @@ export class FabricatorManufacturerTabComponent implements OnInit {
                     // Filter for FABRICATOR, MANUFACTURER, API_SITE
                     const filtered = orgList.filter(
                         (org) =>
-                            org.organizationType === 'FABRICATOR' ||
-                            org.organizationType === 'MANUFACTURER' ||
-                            org.organizationType === 'API_SITE'
+                            org.organizationType === 'FABRICATOR_MANUFACTURER' ||
+                            org.organizationType === 'API_SUPPLIER'
                     );
                     this.organizations.set(filtered);
 

@@ -2,6 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from 'src/core/enums';
 
+interface LoopsEmailAttachment {
+    filename: string;
+    contentType: string;
+    data: string;
+}
+
 @Injectable()
 export class LoopsService {
     private readonly logger = new Logger(LoopsService.name);
@@ -23,6 +29,7 @@ export class LoopsService {
         templateId: string,
         email: string,
         dataVariables: Record<string, any>,
+        attachments?: LoopsEmailAttachment[],
     ): Promise<boolean> {
         if (!this.apiKey) {
             this.logger.error('Loops API key not configured. Cannot send email.');
@@ -47,6 +54,7 @@ export class LoopsService {
                     transactionalId: templateId,
                     email,
                     dataVariables,
+                    attachments: attachments && attachments.length > 0 ? attachments : undefined,
                 }),
             });
 

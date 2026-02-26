@@ -19,6 +19,8 @@ export class ProductOrganizationRoleResponseDto {
      */
     organizationId: string;
 
+    organizationName?: string;
+
     /**
      * Role type for this organization
      * @example 'FABRICATOR'

@@ -2,10 +2,14 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { OrganizationsModule } from '@qc/modules/organizations';
+import { ContactsModule } from '@qc/modules/contacts';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
 import { RbacModule } from '@qc/modules/rbac';
+import { NotificationsModule } from '@qc/modules/notifications';
+import { AuditModule } from '@qc/modules/audit';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
+import { PdfGeneratorService } from '@qc/modules/shipments/services/pdf-generator.service';
 import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import {
@@ -21,6 +25,8 @@ import {
     DeviationsEntity,
     BatchRecordsEntity,
     MpdDocumentEntity,
+    ProductVersionChangeEntity,
+    FinishedProductSpecificationDocumentEntity,
 } from './entities';
 import {
     ProductRepository,
@@ -33,6 +39,8 @@ import {
     DeviationsRepository,
     BatchRecordsRepository,
     MpdDocumentsRepository,
+    ProductVersionChangeRepository,
+    FinishedProductSpecificationDocumentsRepository,
 } from './repositories';
 import { ProductPreservativesRepository } from './repositories/product-preservatives.repository';
 import {
@@ -46,6 +54,7 @@ import {
     DeviationsService,
     BatchRecordsService,
 } from './services';
+import { ProductVersioningService } from './services/product-versioning.service';
 import { ProductPreservativesService } from './services/product-preservatives.service';
 import { ProductProcessValidationsRepository } from './repositories/product-process-validations.repository';
 import { ProductProcessValidationsService } from './services/product-process-validations.service';
@@ -74,12 +83,18 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             DeviationsEntity,
             BatchRecordsEntity,
             MpdDocumentEntity,
+            ProductVersionChangeEntity,
+            FinishedProductSpecificationDocumentEntity,
             ApprovedCarrierDocumentEntity,
         ]),
         HttpModule,
         OrganizationsModule,
+        ContactsModule,
         MLJobStatusModule,
+        NotificationsModule,
         RbacModule,
+        NotificationsModule,
+        AuditModule,
     ],
     controllers: [
         ProductController,
@@ -114,9 +129,13 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsRepository,
         BatchRecordsService,
         MpdDocumentsRepository,
+        ProductVersionChangeRepository,
+        ProductVersioningService,
+        FinishedProductSpecificationDocumentsRepository,
         ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
+        PdfGeneratorService,
     ],
     exports: [
         ProductService,

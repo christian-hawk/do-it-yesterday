@@ -71,6 +71,18 @@ export class OrganizationEntity {
     @Column({ type: 'boolean', default: true, name: 'is_license_available' })
     isLicenseAvailable: boolean;
 
+    @ApiProperty({ description: 'Quality agreement reference/date', required: false })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'quality_agreement' })
+    qualityAgreement: string;
+
+    @ApiProperty({ description: 'Wholesale licence confirmed', required: false })
+    @Column({ type: 'boolean', nullable: true, name: 'is_wholesale_license_confirmed' })
+    isWholesaleLicenseConfirmed: boolean;
+
+    @ApiProperty({ description: 'Wholesale licence confirmation method', required: false })
+    @Column({ type: 'varchar', length: 256, nullable: true, name: 'wholesale_license_method' })
+    wholesaleLicenseMethod: string;
+
     @ApiProperty({ description: 'Testing Service - API (TESTER type only)' })
     @Column({ type: 'boolean', default: false, name: 'testing_service_api' })
     testingServiceApi: boolean;

@@ -90,6 +90,7 @@ export class PasswordService {
     /**
      * Sets a new password for a user without requiring current password verification.
      * Used during password reset or forced password changes.
+     * Also invalidates all active sessions by updating passwordChangedAt and clearing refresh token.
      *
      * @param payload - Password setting details
      * @param payload.userId - The user's unique identifier
@@ -112,8 +113,11 @@ export class PasswordService {
         // Hash the password using Argon2id
         const hashedPassword = await this.passwordHashingService.hashPassword(newPassword);
 
+        // Update password and set passwordChangedAt to invalidate existing sessions
         const userEntity = await this.userService.updateUser(userId, {
             password: hashedPassword,
+            passwordChangedAt: new Date(),
+            hashedRefreshToken: null, // Clear refresh token to prevent token refresh
         });
         if (userEntity) {
             await this.passwordHistoryService.addToPasswordHistory(userId, hashedPassword);

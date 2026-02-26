@@ -185,14 +185,14 @@ class TestFileTypeDetectionFailures:
     @pytest.mark.integration
     def test_file_type_detection_task_fails_for_unsupported_extension(self, lambda_client, s3_client, dynamodb_table, test_job_id):
         """file_type_detection_task must fail for unsupported file extensions."""
-        # Upload PNG file
-        png_content = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        s3_key = f'test-docs/{test_job_id}.png'
+        # Upload GIF file (unsupported format)
+        gif_content = b'GIF89a' + b'\x00' * 100
+        s3_key = f'test-docs/{test_job_id}.gif'
         s3_client.put_object(
             Bucket=BUCKET_NAME,
             Key=s3_key,
-            Body=png_content,
-            ContentType='image/png'
+            Body=gif_content,
+            ContentType='image/gif'
         )
         
         # Create initial job record

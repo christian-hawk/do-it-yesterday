@@ -113,6 +113,13 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                         No licensing information available
                                     </div>
                                 </div>
+
+                                <div class="border border-gray-200 rounded-lg p-3 md:col-span-2">
+                                    <div class="text-xs uppercase tracking-wide text-gray-500">Quality Agreement</div>
+                                    <div class="text-sm font-medium text-gray-900">
+                                        {{ org.qualityAgreement || 'Not specified' }}
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -175,10 +182,9 @@ export class LabellerPackagerTabComponent implements OnInit {
                     // Filter for LABELLER, PRIMARY_PACKAGER, SECONDARY_PACKAGER, PACKAGER_LABELER
                     const filtered = orgList.filter(
                         (org) =>
-                            org.organizationType === 'LABELLER' ||
+                            org.organizationType === 'PRIMARY_LABELER' ||
                             org.organizationType === 'PRIMARY_PACKAGER' ||
-                            org.organizationType === 'SECONDARY_PACKAGER' ||
-                            org.organizationType === 'PACKAGER_LABELER'
+                            org.organizationType === 'SECONDARY_PACKAGER'
                     );
                     this.organizations.set(filtered);
 

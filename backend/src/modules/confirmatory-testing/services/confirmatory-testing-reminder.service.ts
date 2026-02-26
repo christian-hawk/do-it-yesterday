@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfirmatoryTestingScheduleEntity } from '../entities/confirmatory-testing-schedule.entity';
 import { YearlyTestRecordEntity } from '../entities/yearly-test-record.entity';
+import { ReminderNotificationLogEntity } from '../entities/reminder-notification-log.entity';
 import { NotificationService } from '@qc/modules/notifications/services/notification.service';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { RbacService } from '@qc/modules/rbac/services/rbac.service';
@@ -19,6 +20,8 @@ export class ConfirmatoryTestingReminderService {
         private readonly scheduleRepository: Repository<ConfirmatoryTestingScheduleEntity>,
         @InjectRepository(YearlyTestRecordEntity)
         private readonly yearlyTestRepository: Repository<YearlyTestRecordEntity>,
+        @InjectRepository(ReminderNotificationLogEntity)
+        private readonly reminderLogRepository: Repository<ReminderNotificationLogEntity>,
         private readonly notificationService: NotificationService,
         private readonly rbacService: RbacService,
     ) {}
@@ -54,6 +57,7 @@ export class ConfirmatoryTestingReminderService {
 
             this.logger.debug(`Found ${schedules.length} active schedules with scheduled tests`);
 
+            const todayStr = this.formatDate(today);
             let notificationsSent = 0;
 
             for (const schedule of schedules) {
@@ -76,28 +80,44 @@ export class ConfirmatoryTestingReminderService {
 
                     // Check if overdue (past scheduled date)
                     if (scheduledDateOnly < today) {
+                        if (await this.hasNotificationBeenSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_OVERDUE, todayStr)) {
+                            continue;
+                        }
                         await this.sendOverdueNotification(schedule, yearlyTest);
+                        await this.recordNotificationSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_OVERDUE, todayStr);
                         notificationsSent++;
                         continue;
                     }
 
                     // Check if due today
                     if (this.isSameDay(scheduledDateOnly, today)) {
+                        if (await this.hasNotificationBeenSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_DUE_TODAY, todayStr)) {
+                            continue;
+                        }
                         await this.sendDueTodayNotification(schedule, yearlyTest);
+                        await this.recordNotificationSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_DUE_TODAY, todayStr);
                         notificationsSent++;
                         continue;
                     }
 
                     // Check if due in 7 days
                     if (this.isSameDay(scheduledDateOnly, in7Days)) {
+                        if (await this.hasNotificationBeenSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_DUE_7_DAYS, todayStr)) {
+                            continue;
+                        }
                         await this.sendDueIn7DaysNotification(schedule, yearlyTest);
+                        await this.recordNotificationSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_DUE_7_DAYS, todayStr);
                         notificationsSent++;
                         continue;
                     }
 
                     // Check if due in 30 days
                     if (this.isSameDay(scheduledDateOnly, in30Days)) {
+                        if (await this.hasNotificationBeenSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_DUE_30_DAYS, todayStr)) {
+                            continue;
+                        }
                         await this.sendDueIn30DaysNotification(schedule, yearlyTest);
+                        await this.recordNotificationSent(yearlyTest.id, NotificationType.CONFIRMATORY_TESTING_DUE_30_DAYS, todayStr);
                         notificationsSent++;
                     }
                 }
@@ -241,6 +261,43 @@ export class ConfirmatoryTestingReminderService {
             title,
             message,
         );
+    }
+
+    private async hasNotificationBeenSent(
+        yearlyTestId: string,
+        notificationType: NotificationType,
+        sentDate: string,
+    ): Promise<boolean> {
+        const existing = await this.reminderLogRepository.findOne({
+            where: { yearlyTestId, notificationType, sentDate },
+        });
+        return !!existing;
+    }
+
+    private async recordNotificationSent(
+        yearlyTestId: string,
+        notificationType: NotificationType,
+        sentDate: string,
+    ): Promise<void> {
+        try {
+            await this.reminderLogRepository.save({
+                yearlyTestId,
+                notificationType,
+                sentDate,
+            });
+        } catch (error: any) {
+            // Unique constraint violation (23505) means already recorded — safe to ignore
+            if (error?.code !== '23505') {
+                throw error;
+            }
+        }
+    }
+
+    private formatDate(date: Date): string {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
     }
 
     private isSameDay(date1: Date, date2: Date): boolean {

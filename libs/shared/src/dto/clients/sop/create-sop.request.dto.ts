@@ -54,6 +54,12 @@ export class CreateSopRequestDto {
     context?: string;
 
     /**
+     * Whether this SOP is a Q&C SOP
+     * @example true
+     */
+    qncSop?: boolean;
+
+    /**
      * When this record was last synced from ZenQMS (ISO 8601 format)
      * @example '2025-04-05T14:30:22.000Z'
      */

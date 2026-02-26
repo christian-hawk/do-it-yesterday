@@ -113,6 +113,13 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                         No licensing information available
                                     </div>
                                 </div>
+
+                                <div class="border border-gray-200 rounded-lg p-3 md:col-span-2">
+                                    <div class="text-xs uppercase tracking-wide text-gray-500">Quality Agreement</div>
+                                    <div class="text-sm font-medium text-gray-900">
+                                        {{ org.qualityAgreement || 'Not specified' }}
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -175,8 +182,8 @@ export class Warehouse3plTabComponent implements OnInit {
                     // Filter for THIRD_PARTY_LOGISTICS, SUPPLIER
                     const filtered = orgList.filter(
                         (org) =>
-                            org.organizationType === 'THIRD_PARTY_LOGISTICS' ||
-                            org.organizationType === 'SUPPLIER'
+                            org.organizationType === 'THREE_PL' ||
+                            org.organizationType === 'DISTRIBUTOR'
                     );
                     this.organizations.set(filtered);
 
