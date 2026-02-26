@@ -115,6 +115,14 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                     </div>
                                 </div>
 
+                                <!-- Linked Organization (3PL/Distributor) -->
+                                <div *ngIf="getOrganizationForWarehouse(warehouse) as org" class="mt-6 border-t border-gray-200 pt-4">
+                                    <h4 class="text-base font-semibold text-gray-900 mb-3">Organization (3PL / Distributor)</h4>
+                                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                        <ng-container *ngTemplateOutlet="organizationDetail; context: { $implicit: org }"></ng-container>
+                                    </div>
+                                </div>
+
                                 <div class="mt-6 border-t border-gray-200 pt-4">
                                     <h4 class="text-base font-semibold text-gray-900 mb-3">Quality Management</h4>
 
