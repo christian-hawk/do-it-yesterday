@@ -17,6 +17,24 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
             </div>
 
             <div *ngIf="!loading()" class="space-y-6">
+                <!-- 3PL / Distributor Organizations (not linked to a warehouse) -->
+                <div *ngIf="unlinkedOrganizations().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('unlinkedOrganizations')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">3PL / Distributor Organizations</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['unlinkedOrganizations']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['unlinkedOrganizations']" class="divide-y divide-gray-200 border-t border-gray-200">
+                        <div *ngFor="let org of unlinkedOrganizations()" class="p-6">
+                            <ng-container *ngTemplateOutlet="organizationDetail; context: { $implicit: org }"></ng-container>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Warehouse Details Section - Collapsible -->
                 <div *ngIf="warehouseDetails().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
                     <button
