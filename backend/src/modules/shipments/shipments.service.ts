@@ -386,17 +386,29 @@ export class ShipmentsService {
 
         // Deduplicate: when multiple documents of the same type exist without replaced_by_id links,
         // identify older ones as implicitly replaced by the latest one of that type
+        // For CertificateOfAnalysis with testingCategory, group by BOTH type and category
         const nonFailedDocs = allDocuments.filter((doc: any) => doc.parseStatus !== 'Failed');
-        const docsByType = new Map<string, typeof nonFailedDocs>();
+        const docsByTypeAndCategory = new Map<string, typeof nonFailedDocs>();
         for (const doc of nonFailedDocs) {
-            if (!docsByType.has(doc.type)) {
-                docsByType.set(doc.type, []);
+            // Create a composite key: for COA with testingCategory, include it in the key
+            const key = doc.type === 'CertificateOfAnalysis' && doc.testingCategory
+                ? `${doc.type}:${doc.testingCategory}`
+                : doc.type;
+
+            if (!docsByTypeAndCategory.has(key)) {
+                docsByTypeAndCategory.set(key, []);
             }
-            docsByType.get(doc.type)!.push(doc);
+            docsByTypeAndCategory.get(key)!.push(doc);
         }
 
         const implicitReplacedByMap = new Map<string, string>(); // old doc ID -> latest doc ID
-        for (const [, typeDocs] of docsByType) {
+        for (const [key, typeDocs] of docsByTypeAndCategory) {
+            // Skip automatic deduplication for CertificateOfAnalysis documents
+            // Allow multiple COA documents per testingCategory to coexist
+            if (key.startsWith('CertificateOfAnalysis')) {
+                continue;
+            }
+
             const sorted = typeDocs.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
             const unlinked = sorted.filter((d) => !d.replacedById);
             if (unlinked.length > 1) {
@@ -980,6 +992,7 @@ export class ShipmentsService {
         file: Express.Multer.File | undefined,
         user?: any,
         oldDocumentId?: string,
+        testingCategory?: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -1003,6 +1016,7 @@ export class ShipmentsService {
             uploadedBy: user?.id || null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
+            testingCategory: testingCategory || null,
         } as any);
 
         try {
@@ -2454,9 +2468,9 @@ export class ShipmentsService {
 
         // Filter out failed documents and documents that have been replaced by newer versions
         // Replaced documents (replaced_by_id IS NOT NULL) are kept for audit trail but excluded from Review Parsed Data
-        const allCurrentDocuments: Array<{ id: string; type: string; filename: string; created_at: Date }> =
+        const allCurrentDocuments: Array<{ id: string; type: string; filename: string; created_at: Date; testing_category?: string }> =
             await this.shipmentDocumentsRepository.manager.query(
-                `SELECT id, type, filename, created_at FROM shipment_documents
+                `SELECT id, type, filename, created_at, testing_category FROM shipment_documents
                  WHERE shipment_id=$1
                    AND (parse_status IS NULL OR parse_status != 'Failed')
                    AND replaced_by_id IS NULL
@@ -2466,18 +2480,24 @@ export class ShipmentsService {
 
         // Deduplicate: when multiple documents of the same type exist without replaced_by_id links,
         // keep only the latest one and treat older ones as previous versions
-        const docsByType = new Map<string, Array<typeof allCurrentDocuments[0]>>();
+        // For CertificateOfAnalysis with testingCategory, group by BOTH type and category
+        const docsByTypeAndCategory = new Map<string, Array<typeof allCurrentDocuments[0]>>();
         for (const doc of allCurrentDocuments) {
-            if (!docsByType.has(doc.type)) {
-                docsByType.set(doc.type, []);
+            // Create a composite key: for COA with testingCategory, include it in the key
+            const key = doc.type === 'CertificateOfAnalysis' && doc.testing_category
+                ? `${doc.type}:${doc.testing_category}`
+                : doc.type;
+
+            if (!docsByTypeAndCategory.has(key)) {
+                docsByTypeAndCategory.set(key, []);
             }
-            docsByType.get(doc.type)!.push(doc);
+            docsByTypeAndCategory.get(key)!.push(doc);
         }
 
         const documents: Array<{ id: string; type: string; filename: string }> = [];
         const implicitReplacedDocs = new Map<string, Array<{ id: string; type: string; filename: string; createdAt: Date }>>();
 
-        for (const [, typeDocs] of docsByType) {
+        for (const [, typeDocs] of docsByTypeAndCategory) {
             // Latest document (by created_at) is the current one
             const latest = typeDocs[typeDocs.length - 1];
             documents.push({ id: latest.id, type: latest.type, filename: latest.filename });
@@ -2831,6 +2851,68 @@ export class ShipmentsService {
 
         let validationCount = 0;
 
+        // Document-level validations (run once)
+        if (document.type === 'CertificateOfAnalysis' || document.type === 'COA') {
+            const hasTestResultsTable = (tables || []).some((t: any) => t?.name === 'test_results' && Array.isArray(t.rows) && t.rows.length > 0);
+            if (hasTestResultsTable) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'test_results',
+                        '',
+                        ValidationType.TEST_RESULTS_REQUIREMENTS_COUNT,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for test_results (document-level):`, error);
+                }
+            }
+
+
+            const hasTestingLaboratoryValue = (fields || []).some((f: any) => {
+                const key = String(f?.field_key || '');
+                if (key.includes('testing_laboratory_address')) return false;
+                if (!key.includes('testing_laboratory')) return false;
+                const value = f?.value_text || f?.value_number || f?.value_date;
+                return value !== null && value !== undefined && String(value).trim().length > 0;
+            });
+
+            if (!hasTestingLaboratoryValue) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'testing_laboratory',
+                        '',
+                        ValidationType.TESTING_LABORATORY_MATCH,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for testing_laboratory (document-level):`, error);
+                }
+            }
+
+            const hasTestingLaboratoryAddressValue = (fields || []).some((f: any) => {
+                const key = String(f?.field_key || '');
+                if (!key.includes('testing_laboratory_address')) return false;
+                const value = f?.value_text || f?.value_number || f?.value_date;
+                return value !== null && value !== undefined && String(value).trim().length > 0;
+            });
+
+            if (!hasTestingLaboratoryAddressValue) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'testing_laboratory_address',
+                        '',
+                        ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for testing_laboratory_address (document-level):`, error);
+                }
+            }
+        }
+
         // Run validations for each field
         this.logger.log(`\n🔍 Checking which fields have validations...`);
         for (const field of fields) {
@@ -3078,6 +3160,13 @@ export class ShipmentsService {
                 // Test Results validation (when implemented)
                 test_results: ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
                 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+
+                testing_laboratory: ValidationType.TESTING_LABORATORY_MATCH,
+                'metadata.testing_laboratory': ValidationType.TESTING_LABORATORY_MATCH,
+
+                testing_laboratory_address: ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+                'metadata.testing_laboratory_address': ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+
             };
         }
 
@@ -4654,21 +4743,21 @@ export class ShipmentsService {
         const [inspectedBySignature, packagingInspectedBySignature, approvedBySignature] = await Promise.all([
             inspectedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                      inspectedByUserId,
-                      'I inspected this packaging inspection form',
-                  )
+                    inspectedByUserId,
+                    'I inspected this packaging inspection form',
+                )
                 : Promise.resolve(null),
             packagingInspectedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                      packagingInspectedByUserId,
-                      'I inspected the packaging components for this form',
-                  )
+                    packagingInspectedByUserId,
+                    'I inspected the packaging components for this form',
+                )
                 : Promise.resolve(null),
             approvedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                      approvedByUserId,
-                      (formData as any)?.signatureReason || 'I approve this packaging inspection form',
-                  )
+                    approvedByUserId,
+                    (formData as any)?.signatureReason || 'I approve this packaging inspection form',
+                )
                 : Promise.resolve(null),
         ]);
 

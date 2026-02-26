@@ -73,6 +73,13 @@ export class ShipmentDocumentEntity {
     @JoinColumn({ name: 'replaced_by_id' })
     replacedBy: ShipmentDocumentEntity | null;
 
+    @ApiProperty({
+        description: 'Testing category for CertificateOfAnalysis documents: RELEASE, FULL, CONFIRMATORY, IDENTITY',
+        nullable: true
+    })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'testing_category' })
+    testingCategory: string | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 

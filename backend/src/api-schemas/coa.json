@@ -241,11 +241,44 @@
               }
             }
           ]
+        },
+        "testing_laboratory": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Name of the testing organization or laboratory that performed the testing. Usually found at the top of the certificate.",
+                  "example": "Gentium Srl"
+                }
+              }
+            }
+          ]
+        },
+        "testing_laboratory_address": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "address of the testing organization or laboratory that performed the testing. Usually found at the top of the certificate under testing laboratory.",
+                  "example": "Piazza XX Settembre, 2 22079 Villa Guardia (CO)Italy"
+                }
+              }
+            }
+          ]
         }
       },
       "required": [
         "product_name",
-        "batch_lot_number"
+        "batch_lot_number",
+        "testing_laboratory"
       ]
     },
     "test_results": {
@@ -291,6 +324,7 @@
                     "description": "Specific attribute or test performed.",
                     "aliases": [
                       "Test",
+                      "Name",
                       "Determinations",
                       "Identifications",
                       "Descriptions"
@@ -313,6 +347,7 @@
                     "aliases": [
                       "Specification",
                       "Specifications",
+                      "Acceptance Criteria",
                       "Limit"
                     ]
                   }
@@ -375,6 +410,7 @@
                     "description": "Analytical method or reference used.",
                     "aliases": [
                       "Method",
+                      "Analysis",
                       "Test method No.",
                       "Pharmacopoeial reference",
                       "SOP",
@@ -436,6 +472,8 @@
           }
         },
         "required": [
+          "method",
+          "specification",
           "parameter",
           "result"
         ]

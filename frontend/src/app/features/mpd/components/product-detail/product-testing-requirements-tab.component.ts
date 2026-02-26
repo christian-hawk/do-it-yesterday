@@ -51,7 +51,9 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                         Identity
                                     </th>
-                                   
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Organization
+                                    </th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                         Comments
                                     </th>
@@ -90,7 +92,9 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm text-gray-900">{{ requirement.isIdentity ? 'Yes' : 'No' }}</div>
                                     </td>
-                                   
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm text-gray-900">{{ requirement.organizationName || '—' }}</div>
+                                    </td>
                                     <td class="px-6 py-4">
                                         <div class="text-sm text-gray-900 whitespace-pre-wrap">{{ requirement.comments || '—' }}</div>
                                     </td>

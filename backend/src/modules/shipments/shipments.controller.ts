@@ -35,7 +35,7 @@ import { Request, Response } from 'express';
 @UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class ShipmentsController {
-    constructor(private readonly shipmentsService: ShipmentsService) {}
+    constructor(private readonly shipmentsService: ShipmentsService) { }
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -126,6 +126,7 @@ export class ShipmentsController {
             type: 'object',
             properties: {
                 documentType: { type: 'string' },
+                testingCategory: { type: 'string', description: 'Testing category for CertificateOfAnalysis: RELEASE, FULL, CONFIRMATORY, IDENTITY' },
                 file: { type: 'string', format: 'binary' },
             },
         },
@@ -134,6 +135,7 @@ export class ShipmentsController {
     async uploadDocument(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Body('documentType') documentType: string,
+        @Body('testingCategory') testingCategory: string | undefined,
         @Body('oldDocumentId') oldDocumentId: string | undefined,
         @UploadedFile() file: Express.Multer.File,
         @Req() req: Request,
@@ -149,7 +151,7 @@ export class ShipmentsController {
 
         validateFileContent(file);
 
-        return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user, oldDocumentId);
+        return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user, oldDocumentId, testingCategory);
     }
 
     @Get(':id/documents/download-all')
