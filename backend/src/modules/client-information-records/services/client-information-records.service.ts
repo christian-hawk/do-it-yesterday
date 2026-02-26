@@ -1965,8 +1965,8 @@ export class ClientInformationRecordService {
                 if (orgData.testing_services && Array.isArray(orgData.testing_services)) {
                     updateData.testingServiceApi = orgData.testing_services.includes('API');
                     updateData.testingServiceId = orgData.testing_services.includes('ID');
-                    updateData.testingServiceConfirmatory = orgData.testing_services.includes('Confirmatory');
-                    updateData.testingServiceStability = orgData.testing_services.includes('Stability');
+                    updateData.testingServiceConfirmatory = orgData.testing_services.includes('CONFIRMATORY');
+                    updateData.testingServiceStability = orgData.testing_services.includes('STABILITY');
                 }
 
                 Object.keys(updateData).forEach(key => updateData[key] === undefined && delete updateData[key]);
@@ -1976,8 +1976,8 @@ export class ClientInformationRecordService {
                 const testingServices = orgData.testing_services || [];
                 const testingServiceApi = testingServices.includes('API');
                 const testingServiceId = testingServices.includes('ID');
-                const testingServiceConfirmatory = testingServices.includes('Confirmatory');
-                const testingServiceStability = testingServices.includes('Stability');
+                const testingServiceConfirmatory = testingServices.includes('CONFIRMATORY');
+                const testingServiceStability = testingServices.includes('STABILITY');
 
                 const result = await manager.query(
                     `INSERT INTO organizations
@@ -2329,17 +2329,17 @@ export class ClientInformationRecordService {
                 for (const roleItem of productData.testers) {
                     // Determine tester type based on role_type string
                     let roleType = OrganizationType.TESTER_RELEASE;
-                    const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
+                    const roleTypeArr= roleItem.testing_services || [];
 
-                    if (roleTypeStr.includes('micro')) {
+                    if (roleTypeArr.includes('MICRO') || roleTypeArr.includes('SPECIAL LABORATORY')) {
                         roleType = OrganizationType.TESTER_RELEASE_MICRO;
-                    } else if (roleTypeStr.includes('full')) {
+                    } else if (roleTypeArr.includes('FULL')) {
                         roleType = OrganizationType.TESTER_FULL_TEST;
-                    } else if (roleTypeStr.includes('confirmatory')) {
+                    } else if (roleTypeArr.includes('CONFIRMATORY')) {
                         roleType = OrganizationType.TESTER_CONFIRMATORY;
-                    } else if (roleTypeStr.includes('id')|| roleTypeStr.includes('identity')) {
+                    } else if (roleTypeArr.includes('ID')|| roleTypeArr.includes('IDENTITY')) {
                         roleType = OrganizationType.TESTER_ID;
-                    } else if (roleTypeStr.includes('stability')) {
+                    } else if (roleTypeArr.includes('STABILITY')) {
                         roleType = OrganizationType.TESTER_STABILITY;
                     }               
 
@@ -2350,7 +2350,7 @@ export class ClientInformationRecordService {
                         true,
                     );
                     if (orgId) {
-                        const isPrimary = roleTypeStr.includes('primary') || roleItem.role_type === null || !roleItem.role_type;
+                        const isPrimary = roleTypeArr.includes('primary') || roleItem.role_type === null || !roleItem.role_type;
 
                         // Check if role already exists
                         const existing = await manager.query(

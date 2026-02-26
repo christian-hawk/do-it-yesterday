@@ -234,20 +234,24 @@
           "type": "string",
           "description": "STRICT RULE: Must be a SINGLE role type (not an array). If an organization has multiple roles, create separate OrganizationDefinition objects. Maps to `organizations.organization_type`.",
           "enum": [
-            "CLIENT",
-            "IMPORTER",
-            "DISTRIBUTOR",
-            "WHOLESALER",
-            "MAH",
-            "THIRD_PARTY_LOGISTICS",
-            "FABRICATOR",
-            "PACKAGER_LABELER",
-            "TESTER",
-            "MANUFACTURER",
-            "SUPPLIER",
-            "LABELLER",
+            "FABRICATOR_MANUFACTURER",
+            "THREE_PL",
+            "API_SUPPLIER",
+            "PRIMARY_LABELER",
+            "SECONDARY_LABELER",
+            "TESTER_RELEASE",
+            "TESTER_RELEASE_MICRO",
+            "TESTER_FULL_TEST",
+            "TESTER_CONFIRMATORY",
+            "TESTER_ID",
+            "TESTER_STABILITY",
             "PRIMARY_PACKAGER",
-            "SECONDARY_PACKAGER"
+            "SECONDARY_PACKAGER",
+            "DISTRIBUTOR",
+            "IMPORTER",
+            "MAH",
+            "CLIENT",
+            "WHOLESALER"
           ]
         },
         "address": {
@@ -451,9 +455,11 @@
             "enum": [
               "API",
               "ID",
-              "Confirmatory",
-              "Stability",
-              "Special Laboratory"
+              "CONFIRMATORY",
+              "STABILITY",
+              "SPECIAL LABORATORY",
+              "MICRO",
+              "FULL"
             ]
           }
         },

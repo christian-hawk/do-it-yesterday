@@ -72,9 +72,12 @@ export class UpdateOrganizationTypeEnum20260216192227 implements MigrationInterf
             'TESTER_STABILITY',
             // Keep existing values that are still in use
             'PRIMARY_PACKAGER',
+            'SECONDARY_PACKAGER',
             'DISTRIBUTOR',
             'IMPORTER',
             'MAH',
+            'CLIENT',
+            'WHOLESALER',
         ];
 
         const enumValues = [...new Set([...existingValues, ...requiredValues])];

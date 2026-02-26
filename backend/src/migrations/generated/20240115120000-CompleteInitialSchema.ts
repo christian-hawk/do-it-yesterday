@@ -87,6 +87,20 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE document_control_type_enum AS ENUM (
+                    'YES',
+                    'HARD_COPY',
+                    'ECOPY',
+                    'NO',
+                    'NA'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+
         // Create users table
         await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "users" (
