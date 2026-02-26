@@ -28,6 +28,37 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         await queryRunner.query(`
             DO $$ BEGIN
+                CREATE TYPE services_provided_type_enum AS ENUM (
+                    'QCO_SERVICES',
+                    'QA_REGULATORY_SUPPORT',
+                    'FULL_REGULATORY_COMPLIANCE',
+                    'CUSTOM_SERVICES'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE general_overview_type_enum AS ENUM (
+                    'PRODUCT_DESCRIPTION',
+                    'INTENDED_USE',
+                    'DOSAGE_ADMINISTRATION',
+                    'CONTRAINDICATIONS',
+                    'WARNINGS_PRECAUTIONS',
+                    'ADVERSE_REACTIONS',
+                    'DRUG_INTERACTIONS',
+                    'STORAGE_HANDLING',
+                    'OTHER'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null; 
+            END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
                 CREATE TYPE "discontinuation_status_enum" AS ENUM('DISCONTINUED', 'DISCONTINUED_RECALL', 'ACTIVE', 'ON_HOLD', 'UNDER_REVIEW', 'PENDING_DISCONTINUATION', 'TEMPORARILY_UNAVAILABLE', 'OTHER');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
@@ -1495,6 +1526,8 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(`DROP TYPE IF EXISTS mfa_method_type_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS discontinuation_status_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS schedule_enum`);
+        await queryRunner.query(`DROP TYPE IF EXISTS general_overview_type_enum`);
+        await queryRunner.query(`DROP TYPE IF EXISTS services_provided_type_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS size_unit_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS dosage_form_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS sample_retention_annex_enum`);
