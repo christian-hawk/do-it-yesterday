@@ -1,7 +1,7 @@
 import { Component, Input, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
-import { WarehouseDetailsResponseDto, WarehouseProductManagementResponseDto, ReturnsProcessConfigResponseDto, DestructionProcessConfigResponseDto, ShippingProcessConfigResponseDto } from '@qc/shared';
+import { WarehouseDetailsResponseDto, WarehouseProductManagementResponseDto, ReturnsProcessConfigResponseDto, DestructionProcessConfigResponseDto, ShippingProcessConfigResponseDto, OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
 import { forkJoin } from 'rxjs';
 import { ReturnsProcessConfigComponent } from './returns-process-config.component';
 import { DestructionProcessConfigComponent } from './destruction-process-config.component';
@@ -614,6 +614,10 @@ export class WarehouseTabComponent implements OnInit {
     returnsProcessConfig = signal<ReturnsProcessConfigResponseDto | null>(null);
     destructionProcessConfig = signal<DestructionProcessConfigResponseDto | null>(null);
     expandedSections = signal<Record<string, boolean>>({});
+    threePlOrganizations = signal<OrganizationResponseDto[]>([]);
+    organizationContactsMap = signal<Map<string, ContactWithRoleResponseDto[]>>(new Map());
+    unlinkedOrganizations = signal<OrganizationResponseDto[]>([]);
+    organizationsByWarehouseId = signal<Map<string, OrganizationResponseDto>>(new Map());
 
     ngOnInit() {
         this.loadWarehouseData();
@@ -649,14 +653,11 @@ export class WarehouseTabComponent implements OnInit {
             management: this.clientRecordsService.getWarehouseProductManagement(this.clientRecordId),
             returnsConfig: this.clientRecordsService.getReturnsProcessConfig(this.clientRecordId),
             destructionConfig: this.clientRecordsService.getDestructionProcessConfig(this.clientRecordId),
+            organizations: this.clientRecordsService.getOrganizationsForClient(this.clientRecordId),
         }).subscribe({
             next: (data) => {
-                // Check if data is actually an array
-                if (!Array.isArray(data.details)) {
-                    this.warehouseDetails.set([]);
-                } else {
-                    this.warehouseDetails.set(data.details);
-                }
+                const warehouseDetailsList = Array.isArray(data.details) ? data.details : [];
+                this.warehouseDetails.set(warehouseDetailsList);
 
                 if (!Array.isArray(data.management)) {
                     this.warehouseProductManagement.set([]);
@@ -667,6 +668,11 @@ export class WarehouseTabComponent implements OnInit {
                 this.returnsProcessConfig.set(data.returnsConfig);
                 this.destructionProcessConfig.set(data.destructionConfig);
 
+                this.processOrganizations(
+                    Array.isArray(data.organizations) ? data.organizations : [],
+                    warehouseDetailsList,
+                );
+
                 this.loading.set(false);
             },
             error: (error) => {
@@ -674,6 +680,43 @@ export class WarehouseTabComponent implements OnInit {
                 this.loading.set(false);
             },
         });
+    }
+
+    private processOrganizations(
+        allOrganizations: OrganizationResponseDto[],
+        warehouseDetailsList: WarehouseDetailsResponseDto[],
+    ): void {
+        const threePlAndDistributor = allOrganizations.filter(
+            (org) => org.organizationType === 'THREE_PL' || org.organizationType === 'DISTRIBUTOR',
+        );
+        this.threePlOrganizations.set(threePlAndDistributor);
+
+        const contactsMap = new Map<string, ContactWithRoleResponseDto[]>();
+        const orgLookup = new Map<string, OrganizationResponseDto>();
+        for (const org of threePlAndDistributor) {
+            contactsMap.set(org.id, org.contacts && Array.isArray(org.contacts) ? org.contacts : []);
+            orgLookup.set(org.id, org);
+        }
+        this.organizationContactsMap.set(contactsMap);
+        this.organizationsByWarehouseId.set(orgLookup);
+
+        const linkedOrganizationIds = new Set(
+            warehouseDetailsList
+                .filter((wh) => wh.organizationId)
+                .map((wh) => wh.organizationId),
+        );
+        this.unlinkedOrganizations.set(
+            threePlAndDistributor.filter((org) => !linkedOrganizationIds.has(org.id)),
+        );
+    }
+
+    getOrganizationForWarehouse(warehouse: WarehouseDetailsResponseDto): OrganizationResponseDto | null {
+        if (!warehouse.organizationId) return null;
+        return this.organizationsByWarehouseId().get(warehouse.organizationId) ?? null;
+    }
+
+    getOrganizationContacts(organizationId: string): ContactWithRoleResponseDto[] {
+        return this.organizationContactsMap().get(organizationId) ?? [];
     }
 
     getShippingProcessesForWarehouse(warehouse: WarehouseDetailsResponseDto, direction: string): ShippingProcessConfigResponseDto[] {
