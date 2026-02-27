@@ -23,7 +23,6 @@ services:
       context: .
       dockerfile: backend/Dockerfile-dev
     container_name: qc-backend-dev
-    user: root
     ports:
       - "3000:3000"
     environment:
