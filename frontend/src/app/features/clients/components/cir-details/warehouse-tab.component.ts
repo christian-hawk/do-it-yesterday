@@ -17,19 +17,19 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
             </div>
 
             <div *ngIf="!loading()" class="space-y-6">
-                <!-- 3PL / Distributor Organizations (not linked to a warehouse) -->
-                <div *ngIf="unlinkedOrganizations().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                <!-- 3PL / Distributor Organizations -->
+                <div *ngIf="threePlOrganizations().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
                     <button
-                        (click)="toggleSection('unlinkedOrganizations')"
+                        (click)="toggleSection('threePlOrganizations')"
                         class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
                     >
                         <h3 class="text-lg font-semibold text-gray-800">3PL / Distributor Organizations</h3>
-                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['unlinkedOrganizations']">
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['threePlOrganizations']">
                             expand_more
                         </span>
                     </button>
-                    <div *ngIf="expandedSections()['unlinkedOrganizations']" class="divide-y divide-gray-200 border-t border-gray-200">
-                        <div *ngFor="let org of unlinkedOrganizations()" class="p-6">
+                    <div *ngIf="expandedSections()['threePlOrganizations']" class="divide-y divide-gray-200 border-t border-gray-200">
+                        <div *ngFor="let org of threePlOrganizations()" class="p-6">
                             <ng-container *ngTemplateOutlet="organizationDetail; context: { $implicit: org }"></ng-container>
                         </div>
                     </div>
@@ -112,14 +112,6 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                             Is Warehouse on Client/Importer DEL Annex
                                         </label>
                                         <p class="mt-1 text-sm font-medium text-gray-900">{{ getYesNo(warehouse.clientImporterDelAnnex) }}</p>
-                                    </div>
-                                </div>
-
-                                <!-- Linked Organization (3PL/Distributor) -->
-                                <div *ngIf="getOrganizationForWarehouse(warehouse) as org" class="mt-6 border-t border-gray-200 pt-4">
-                                    <h4 class="text-base font-semibold text-gray-900 mb-3">Organization (3PL / Distributor)</h4>
-                                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                        <ng-container *ngTemplateOutlet="organizationDetail; context: { $implicit: org }"></ng-container>
                                     </div>
                                 </div>
 
@@ -620,7 +612,7 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                 </div>
 
                 <div
-                    *ngIf="warehouseDetails().length === 0 && warehouseProductManagement().length === 0 && !returnsProcessConfig() && !destructionProcessConfig() && unlinkedOrganizations().length === 0"
+                    *ngIf="warehouseDetails().length === 0 && warehouseProductManagement().length === 0 && !returnsProcessConfig() && !destructionProcessConfig() && threePlOrganizations().length === 0"
                     class="text-center py-8"
                 >
                     <p class="text-gray-500">No warehouse information available</p>
@@ -756,8 +748,6 @@ export class WarehouseTabComponent implements OnInit {
     expandedSections = signal<Record<string, boolean>>({});
     threePlOrganizations = signal<OrganizationResponseDto[]>([]);
     organizationContactsMap = signal<Map<string, ContactWithRoleResponseDto[]>>(new Map());
-    unlinkedOrganizations = signal<OrganizationResponseDto[]>([]);
-    organizationsByWarehouseId = signal<Map<string, OrganizationResponseDto>>(new Map());
 
     ngOnInit() {
         this.loadWarehouseData();
@@ -810,7 +800,6 @@ export class WarehouseTabComponent implements OnInit {
 
                 this.processOrganizations(
                     Array.isArray(data.organizations) ? data.organizations : [],
-                    warehouseDetailsList,
                 );
 
                 this.loading.set(false);
@@ -822,37 +811,17 @@ export class WarehouseTabComponent implements OnInit {
         });
     }
 
-    private processOrganizations(
-        allOrganizations: OrganizationResponseDto[],
-        warehouseDetailsList: WarehouseDetailsResponseDto[],
-    ): void {
+    private processOrganizations(allOrganizations: OrganizationResponseDto[]): void {
         const threePlAndDistributor = allOrganizations.filter(
             (org) => org.organizationType === 'THREE_PL' || org.organizationType === 'DISTRIBUTOR',
         );
         this.threePlOrganizations.set(threePlAndDistributor);
 
         const contactsMap = new Map<string, ContactWithRoleResponseDto[]>();
-        const orgLookup = new Map<string, OrganizationResponseDto>();
         for (const org of threePlAndDistributor) {
             contactsMap.set(org.id, org.contacts && Array.isArray(org.contacts) ? org.contacts : []);
-            orgLookup.set(org.id, org);
         }
         this.organizationContactsMap.set(contactsMap);
-        this.organizationsByWarehouseId.set(orgLookup);
-
-        const linkedOrganizationIds = new Set(
-            warehouseDetailsList
-                .filter((wh) => wh.organizationId)
-                .map((wh) => wh.organizationId),
-        );
-        this.unlinkedOrganizations.set(
-            threePlAndDistributor.filter((org) => !linkedOrganizationIds.has(org.id)),
-        );
-    }
-
-    getOrganizationForWarehouse(warehouse: WarehouseDetailsResponseDto): OrganizationResponseDto | null {
-        if (!warehouse.organizationId) return null;
-        return this.organizationsByWarehouseId().get(warehouse.organizationId) ?? null;
     }
 
     getOrganizationContacts(organizationId: string): ContactWithRoleResponseDto[] {

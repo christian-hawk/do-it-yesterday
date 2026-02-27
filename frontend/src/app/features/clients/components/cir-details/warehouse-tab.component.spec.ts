@@ -188,84 +188,6 @@ describe('WarehouseTabComponent', () => {
         });
     });
 
-    describe('Organization-warehouse linking', () => {
-        it('should map organization to warehouse when organizationId matches', () => {
-            const threePlOrg = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            const warehouse = createMockWarehouseDetails({ organizationId: 'org-1' });
-
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([threePlOrg]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([warehouse]));
-
-            fixture.detectChanges();
-
-            const linkedOrg = component.getOrganizationForWarehouse(warehouse);
-            expect(linkedOrg).toBeTruthy();
-            expect(linkedOrg!.id).toBe('org-1');
-        });
-
-        it('should return null when warehouse has no organizationId', () => {
-            const warehouse = createMockWarehouseDetails({ organizationId: null as any });
-
-            fixture.detectChanges();
-
-            expect(component.getOrganizationForWarehouse(warehouse)).toBeNull();
-        });
-
-        it('should return null when organizationId does not match any 3PL org', () => {
-            const threePlOrg = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            const warehouse = createMockWarehouseDetails({ organizationId: 'org-999' });
-
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([threePlOrg]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([warehouse]));
-
-            fixture.detectChanges();
-
-            expect(component.getOrganizationForWarehouse(warehouse)).toBeNull();
-        });
-    });
-
-    describe('Unlinked organizations', () => {
-        it('should identify unlinked organizations', () => {
-            const org1 = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            const org2 = createMockOrganization({ id: 'org-2', organizationType: 'DISTRIBUTOR' as any });
-            const warehouse = createMockWarehouseDetails({ organizationId: 'org-1' });
-
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([org1, org2]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([warehouse]));
-
-            fixture.detectChanges();
-
-            expect(component.unlinkedOrganizations().length).toBe(1);
-            expect(component.unlinkedOrganizations()[0].id).toBe('org-2');
-        });
-
-        it('should show all organizations as unlinked when no warehouses exist', () => {
-            const org1 = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            const org2 = createMockOrganization({ id: 'org-2', organizationType: 'DISTRIBUTOR' as any });
-
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([org1, org2]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([]));
-
-            fixture.detectChanges();
-
-            expect(component.unlinkedOrganizations().length).toBe(2);
-        });
-
-        it('should have empty unlinked list when all orgs are linked', () => {
-            const org1 = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            const org2 = createMockOrganization({ id: 'org-2', organizationType: 'DISTRIBUTOR' as any });
-            const warehouse1 = createMockWarehouseDetails({ id: 'wh-1', organizationId: 'org-1' });
-            const warehouse2 = createMockWarehouseDetails({ id: 'wh-2', organizationId: 'org-2' });
-
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([org1, org2]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([warehouse1, warehouse2]));
-
-            fixture.detectChanges();
-
-            expect(component.unlinkedOrganizations().length).toBe(0);
-        });
-    });
-
     describe('Organization contacts', () => {
         it('should build contacts map from organization contacts', () => {
             const contact = createMockContact({ fullName: 'Jane Smith' });
@@ -298,21 +220,19 @@ describe('WarehouseTabComponent', () => {
     });
 
     describe('Template rendering', () => {
-        it('should not render unlinked organizations section when none exist', () => {
+        it('should not render 3PL organizations section when none exist', () => {
             mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([]));
 
             fixture.detectChanges();
 
-            const sectionHeader = fixture.nativeElement.querySelector('button');
             const headerTexts = Array.from(fixture.nativeElement.querySelectorAll('h3'))
                 .map((el: any) => el.textContent.trim());
             expect(headerTexts).not.toContain('3PL / Distributor Organizations');
         });
 
-        it('should render unlinked organizations section when they exist', () => {
-            const unlinkedOrg = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([unlinkedOrg]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([]));
+        it('should render 3PL organizations section when they exist', () => {
+            const threePlOrg = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
+            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([threePlOrg]));
 
             fixture.detectChanges();
 
@@ -329,10 +249,9 @@ describe('WarehouseTabComponent', () => {
             expect(emptyMessage.textContent.trim()).toBe('No warehouse information available');
         });
 
-        it('should not show empty state when unlinked organizations exist', () => {
-            const unlinkedOrg = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
-            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([unlinkedOrg]));
-            mockClientRecordsService.getWarehouseDetails.and.returnValue(of([]));
+        it('should not show empty state when 3PL organizations exist', () => {
+            const threePlOrg = createMockOrganization({ id: 'org-1', organizationType: 'THREE_PL' as any });
+            mockClientRecordsService.getOrganizationsForClient.and.returnValue(of([threePlOrg]));
 
             fixture.detectChanges();
 
