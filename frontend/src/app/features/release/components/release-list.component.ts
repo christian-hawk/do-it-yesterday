@@ -118,6 +118,7 @@ interface ShipmentItem {
                                             formControlName="projectStatus"
                                             placeholder="All"
                                             [showClear]="true"
+                                            [scrollHeight]="'300px'"
                                             styleClass="w-full"
                                             appendTo="body"
                                         />
