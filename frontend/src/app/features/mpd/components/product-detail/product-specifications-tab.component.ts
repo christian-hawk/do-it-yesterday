@@ -21,26 +21,6 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
                         <div class="mb-4 flex justify-between items-start">
                             <div>
                             <h4 class="text-lg font-semibold text-gray-900">{{ spec.specificationType }}</h4>
-                            <div class="flex gap-4 mt-2">
-                                <span
-                                    *ngIf="spec.isCurrentVersion"
-                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"
-                                >
-                                    Current Version
-                                </span>
-                                <span
-                                    *ngIf="spec.isMaster"
-                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                                >
-                                    Master
-                                </span>
-                                <span
-                                    *ngIf="spec.regulatoryReviewRequired"
-                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800"
-                                >
-                                    Regulatory Review Required
-                                </span>
-                                </div>
                             </div>
                             <div class="flex gap-2">
                                 <button
