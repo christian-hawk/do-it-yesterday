@@ -55,7 +55,6 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                     <tr>
                         <th>Organization</th>
                         <th>Role Type</th>
-                        <th>Primary</th>
                         <th>Notes</th>
                         <th class="w-30">Actions</th>
                     </tr>
@@ -64,16 +63,6 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                     <tr>
                         <td>{{ item.organizationName || item.organizationId }}</td>
                         <td>{{ item.roleType || item?.data.roleType }}</td>
-                        <td>
-                            <i
-                                class="pi"
-                                [ngClass]="
-                                    item.isPrimaryForRole || item?.data?.isPrimaryForRole
-                                        ? 'pi-check text-green-500'
-                                        : 'pi-times text-red-500'
-                                "
-                            ></i>
-                        </td>
                         <td>{{ item.notes || item?.data?.notes || '-' }}</td>
                         <td>
                             <p-button
@@ -93,7 +82,7 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="5" class="text-center p-4 text-gray-500">No organization roles defined yet</td>
+                        <td colspan="4" class="text-center p-4 text-gray-500">No organization roles defined yet</td>
                     </tr>
                 </ng-template>
             </p-table>
