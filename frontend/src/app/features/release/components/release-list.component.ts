@@ -78,7 +78,7 @@ interface ShipmentItem {
                                     <th>Lots</th>
                                     <th>Status</th>
                                     <th>Progress</th>
-                                    <th style="min-width: 310px">Created</th>
+                                    <th class="min-w-[310px]">Created</th>
                                     <th></th>
                                 </tr>
                                 <tr>
