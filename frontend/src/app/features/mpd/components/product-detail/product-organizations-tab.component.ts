@@ -42,14 +42,6 @@ interface OrganizationRoleWithDetails {
                                 <strong>Notes:</strong> {{ role.notes }}
                             </div>
                         </div>
-                        <div class="ml-6 text-right">
-                            <span
-                                *ngIf="role.isPrimaryForRole"
-                                class="inline-block px-2 py-1 text-xs font-medium text-green-800 bg-green-100 rounded-full"
-                            >
-                                Primary
-                            </span>
-                        </div>
                     </div>
                     <div *ngIf="role.organization" class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                         <div *ngIf="role.organization.delNumber">
