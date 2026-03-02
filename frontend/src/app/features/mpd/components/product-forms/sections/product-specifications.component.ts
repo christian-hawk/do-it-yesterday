@@ -237,6 +237,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
         { label: 'Incoming Material Inspection Form', value: 'IncomingMaterialInspectionForm' },
         { label: 'Production Data Form', value: 'ProductionDataForm' },
         { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' },
+        { label: 'Master Manufacturing Doc', value: 'MasterManufacturingDoc' },
     ];
 
     ngOnInit() {
