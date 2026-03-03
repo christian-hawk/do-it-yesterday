@@ -76,22 +76,6 @@ export class ProductValidationService {
     }
 
     /**
-     * Validates product size is positive
-     */
-    positiveSize(control: AbstractControl): ValidationErrors | null {
-        if (!control.value) return null;
-
-        const size = parseFloat(control.value);
-        if (isNaN(size)) return { pattern: 'Must be a number' };
-
-        if (size <= 0) {
-            return { min: 'Size must be greater than 0' };
-        }
-
-        return null;
-    }
-
-    /**
      * Gets error message for field name (convenience method)
      */
     getFieldErrorByName(form: any, fieldName: string): string | null {
