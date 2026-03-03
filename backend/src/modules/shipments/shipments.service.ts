@@ -3180,6 +3180,12 @@ export class ShipmentsService {
                 testing_laboratory_address: ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
                 'metadata.testing_laboratory_address': ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
 
+                // Specification document validations
+                specification_number: ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                'metadata.specification_number': ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                specification_revision: ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                'metadata.specification_revision': ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+
             };
         }
 
