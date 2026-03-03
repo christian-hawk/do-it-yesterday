@@ -80,8 +80,8 @@ interface ProductWithOrganizations extends ProductResponseDto {
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900">
                                     <div *ngIf="product.dosageForm">{{ product.dosageForm }}</div>
-                                    <div *ngIf="product.size && product.sizeUnit" class="text-gray-600">
-                                        {{ product.size }} {{ product.sizeUnit }}
+                                    <div *ngIf="product.size" class="text-gray-600">
+                                        {{ product.size }}
                                     </div>
                                     <span *ngIf="!product.dosageForm && !product.size" class="text-gray-400">-</span>
                                 </td>
