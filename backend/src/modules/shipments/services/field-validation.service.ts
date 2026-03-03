@@ -597,7 +597,11 @@ export class FieldValidationService {
             };
         }
 
-        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+        // Normalize and remove all spaces for comparison
+        const normalizedParsedSpec = normalizeString(parsedRowSpecification).replace(/\s/g, '');
+        const normalizedMpdSpec = normalizeString(mpdSpec).replace(/\s/g, '');
+
+        if (parsedRowSpecification && normalizedParsedSpec !== normalizedMpdSpec) {
             this.logger.warn(
                 `COA row specification does not match MPD requirement specification for method "${matchedRequirement.test_method}". fieldKey=${fieldKey}`,
             );
@@ -607,7 +611,7 @@ export class FieldValidationService {
         const comparison = this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
         const issues = [...comparison.issues];
 
-        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+        if (parsedRowSpecification && normalizedParsedSpec !== normalizedMpdSpec) {
             issues.push({
                 severity: 'warning',
                 field: 'specification',
