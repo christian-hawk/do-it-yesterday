@@ -1741,9 +1741,9 @@ interface ShipmentDetail {
                                         </div>
 
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
+                                            <div *ngFor="let f of getFilteredParsedFields(d)" class="flex flex-col gap-1">
                                                 <div>
-                                                    <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
+                                                    <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey, d.type) }}</label>
                                                 </div>
                                                 <div class="relative w-full">
                                                     <input
@@ -2024,9 +2024,9 @@ interface ShipmentDetail {
                                         </div>
 
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
+                                            <div *ngFor="let f of getFilteredParsedFields(d)" class="flex flex-col gap-1">
                                                 <div>
-                                                    <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
+                                                    <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey, d.type) }}</label>
                                                 </div>
                                                 <div class="relative w-full">
                                                     <input
@@ -2904,6 +2904,22 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Auto-save status indicator
     provisionSaveStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
+
+    // CertificateOfAnalysis field filtering and custom labels
+    coaHiddenFields: string[] = [
+        'metadata.approval_date',
+        'metadata.analysis_date',
+        'metadata.authorized_signatory.name',
+        'metadata.authorized_signatory.title',
+        'metadata.reference_number',
+        'metadata.issue_date',
+        'metadata.comments'
+    ];
+
+    coaCustomLabels: Record<string, string> = {
+        'metadata.batch_lot_number': 'Lot Number',
+        'metadata.expiration_date': 'Expiry Date'
+    };
 
     qcoReviewFields = [
         { label: 'QCI Customer', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
@@ -3796,8 +3812,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }
     }
 
-    formatFieldKey(fieldKey: string): string {
+    formatFieldKey(fieldKey: string, documentType?: string): string {
         if (!fieldKey) return '';
+
+        // Check for custom labels for CertificateOfAnalysis
+        if (documentType === 'CertificateOfAnalysis' && this.coaCustomLabels[fieldKey]) {
+            return this.coaCustomLabels[fieldKey];
+        }
 
         // Split by dots to handle nested keys like "metadata.analysis_date"
         const parts = fieldKey.split('.');
@@ -3819,6 +3840,21 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return formattedWords
             .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
             .join(' ');
+    }
+
+    // Filter parsed fields for CertificateOfAnalysis documents
+    getFilteredParsedFields(document: DocumentDetail): any[] {
+        if (!this.parsedFields[document.id]) return [];
+
+        // If it's a CertificateOfAnalysis, filter out hidden fields
+        if (document.type === 'CertificateOfAnalysis') {
+            return this.parsedFields[document.id].filter(f =>
+                !this.coaHiddenFields.includes(f.fieldKey)
+            );
+        }
+
+        // For other document types, return all fields
+        return this.parsedFields[document.id];
     }
 
     // Helper to get object keys in template
