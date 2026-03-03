@@ -1,0 +1,393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/sample-requirement-summary.schema.json",
+  "title": "Multi-Product Sample Requirement Extraction",
+  "description": "Schema for parsing documents where each row is a distinct product with its own metadata and requirement set.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "metadata": {
+        "type": "object",
+        "description": "Product-level identification and regulatory metadata.",
+        "properties": {
+          "product_name": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "The name of the product.",
+                    "aliases": [
+                      "Product Name",
+                      "Product"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "product_code": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Internal product identifier.",
+                    "aliases": [
+                      "Product Code"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "din": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Drug Identification Number.",
+                    "aliases": [
+                      "DIN",
+                      "Marketing Authorization DIN/NPN"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "npn": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Natural Product Number.",
+                    "aliases": [
+                      "NPN",
+                      "Marketing Authorization DIN/NPN"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_name",
+          "product_code"
+        ]
+      },
+      "sample_distributions": {
+        "type": "object",
+        "description": "The specific sample requirement set for this product.",
+        "properties": {
+          "package_size": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "The unit configuration (e.g., '10 vials', '1 vial').",
+                    "aliases": [
+                      "Pkg. Size (units per case)"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_id_testing": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Identity Testing (I) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Identity Testing (1)",
+                      "Identity Testing"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_packaging_id": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Packaging ID (P) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Packaging ID (P)"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_lab_testing": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Full Testing (L) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Lab Testing Quantity (L)",
+                      "Lab Testing"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_full_testing": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Full Testing (C) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Full Testing (C)",
+                      "Full Testing"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_retains_id": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Retain Samples or Quantity (ID/PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Retain Quantity (ID/PKG Testing) (R)"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_retains_full": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Retention samples (R) requirement. The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Retain Samples (R)",
+                      "Retain Quantity (Full Testing) (R)"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_retains_lab": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Retain Samples or Quantity (Lab/ID/ PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Retain Quantity (Lab/ID/ PKG Testing) (R)"
+                    ],
+                    "examples": [
+                      "10",
+                      "1",
+                      "N/A"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "package_size",
+          "qty_for_packaging_id",
+          "qty_for_id_testing",
+          "qty_for_full_testing",
+          "qty_for_lab_testing",
+          "qty_for_retains_full"
+        ]
+      }
+    },
+    "required": [
+      "metadata",
+      "sample_distributions"
+    ]
+  },
+  "definitions": {
+    "confidence_metadata": {
+      "type": "object",
+      "required": [
+        "value",
+        "confidence",
+        "reasoning"
+      ],
+      "properties": {
+        "value": {
+          "description": "The extracted value from the source text."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Heuristic confidence score (0.00 to 1.00)."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Technical justification for the assigned confidence score."
+        }
+      }
+    }
+  }
+}

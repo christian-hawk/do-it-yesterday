@@ -29,13 +29,21 @@ export class ProductSampleRequirementsEntity {
     @Column({ type: 'varchar', length: 255, name: 'package_size' })
     packageSize: string;
 
-    @ApiProperty({ example: '1 unit', description: 'Quantity for testing (units) or NA' })
-    @Column({ type: 'varchar', length: 100, name: 'qty_for_testing' })
-    qtyForTesting: string;
+    @ApiProperty({ example: '1 unit', description: 'Quantity for full testing (units) or NA' })
+    @Column({ type: 'varchar', length: 100, name: 'qty_for_full_testing' })
+    qtyForFullTesting: string;
 
     @ApiProperty({ example: '1 unit', description: 'Quantity for ID testing (units) or NA' })
     @Column({ type: 'varchar', length: 100, name: 'qty_for_id_testing', nullable: true })
     qtyForIdTesting: string;
+
+    @ApiProperty({ example: '1 unit', description: 'Quantity for packaging ID (units) or NA' })
+    @Column({ type: 'varchar', length: 100, name: 'qty_for_packaging_id', nullable: true })
+    qtyForPackagingId: string;
+
+    @ApiProperty({ example: '1 unit', description: 'Quantity for lab testing (units) or NA' })
+    @Column({ type: 'varchar', length: 100, name: 'qty_for_lab_testing', nullable: true })
+    qtyForLabTesting: string;
 
     @ApiProperty({ example: 'ID testing notes', description: 'Notes for ID testing', required: false })
     @Column({ type: 'text', nullable: true, name: 'note_for_id_testing' })
@@ -45,9 +53,17 @@ export class ProductSampleRequirementsEntity {
     @Column({ type: 'varchar', length: 100, name: 'qty_for_qc' })
     qtyForQc: string;
 
-    @ApiProperty({ example: '1 unit', description: 'Quantity for retains (units) or NA' })
-    @Column({ type: 'varchar', length: 100, name: 'qty_for_retains' })
-    qtyForRetains: string;
+    @ApiProperty({ example: '1 unit', description: 'Quantity for retains full testing (units) or NA' })
+    @Column({ type: 'varchar', length: 100, name: 'qty_for_retains_full' })
+    qtyForRetainsFull: string;
+
+    @ApiProperty({ example: '1 unit', description: 'Quantity for retains ID/PKG testing (units) or NA' })
+    @Column({ type: 'varchar', length: 100, name: 'qty_for_retains_id', nullable: true })
+    qtyForRetainsId: string;
+
+    @ApiProperty({ example: '1 unit', description: 'Quantity for retains lab testing (units) or NA' })
+    @Column({ type: 'varchar', length: 100, name: 'qty_for_retains_lab', nullable: true })
+    qtyForRetainsLab: string;
 
     @ApiProperty({ example: '2 unit', description: 'Quantity for other samples (units) or NA' })
     @Column({ type: 'varchar', length: 100, name: 'qty_for_other_samples' })

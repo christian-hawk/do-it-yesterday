@@ -7,17 +7,13 @@ import { Textarea } from 'primeng/inputtextarea';
 
 export interface SampleRequirementData {
     packageSize: string;
-    qtyForTesting: string;
+    qtyForFullTesting: string;
     qtyForIdTesting?: string;
-    qtyForQc: string;
-    qtyForRetains: string;
-    qtyForOtherSamples: string;
-    noteForTesting?: string;
-    noteForIdTesting?: string;
-    noteForQc?: string;
-    noteForRetains?: string;
-    noteForOtherSamples?: string;
-    notes?: string;
+    qtyForPackagingId?: string;
+    qtyForLabTesting?: string;
+    qtyForRetainsFull: string;
+    qtyForRetainsId?: string;
+    qtyForRetainsLab?: string;
 }
 
 // Custom validator to check for non-empty strings
@@ -57,42 +53,28 @@ function requiredNonEmpty(control: any) {
                     </div>
 
                     <div>
-                        <label for="qtyForTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            QTY for Testing (units) <span class="text-red-500">*</span>
+                        <label for="qtyForFullTesting" class="block text-sm font-medium text-gray-700 mb-1">
+                            Full Testing (C) <span class="text-red-500">*</span>
                         </label>
                         <input
                             pInputText
-                            id="qtyForTesting"
-                            formControlName="qtyForTesting"
+                            id="qtyForFullTesting"
+                            formControlName="qtyForFullTesting"
                             placeholder="e.g., 1 unit OR NA"
                             class="w-full"
                         />
-                        <small class="text-gray-500">Total units for testing</small>
+                        <small class="text-gray-500">Quantity for full testing</small>
                         <small
-                            *ngIf="form.get('qtyForTesting')?.invalid && form.get('qtyForTesting')?.touched"
+                            *ngIf="form.get('qtyForFullTesting')?.invalid && form.get('qtyForFullTesting')?.touched"
                             class="block text-red-500"
                         >
-                            Quantity for testing is required
+                            Quantity for full testing is required
                         </small>
                     </div>
 
                     <div>
-                        <label for="noteForTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            Note for Testing
-                        </label>
-                        <textarea
-                            pInputTextarea
-                            id="noteForTesting"
-                            formControlName="noteForTesting"
-                            rows="2"
-                            placeholder="Additional notes for testing..."
-                            class="w-full"
-                        ></textarea>
-                    </div>
-
-                    <div>
                         <label for="qtyForIdTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            QTY for ID Testing (units)
+                            Identity Testing (I)
                         </label>
                         <input
                             pInputText
@@ -101,137 +83,84 @@ function requiredNonEmpty(control: any) {
                             placeholder="e.g., 1 unit OR NA"
                             class="w-full"
                         />
-                        <small class="text-gray-500">Quantity for ID testing</small>
+                        <small class="text-gray-500">Quantity for identity testing</small>
                     </div>
 
                     <div>
-                        <label for="noteForIdTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            Note for ID Testing
-                        </label>
-                        <textarea
-                            pInputTextarea
-                            id="noteForIdTesting"
-                            formControlName="noteForIdTesting"
-                            rows="2"
-                            placeholder="Additional notes for ID testing..."
-                            class="w-full"
-                        ></textarea>
-                    </div>
-
-                    <div>
-                        <label for="qtyForQc" class="block text-sm font-medium text-gray-700 mb-1">
-                            QTY for Q&C (units) <span class="text-red-500">*</span>
+                        <label for="qtyForPackagingId" class="block text-sm font-medium text-gray-700 mb-1">
+                            Packaging ID (P)
                         </label>
                         <input
                             pInputText
-                            id="qtyForQc"
-                            formControlName="qtyForQc"
+                            id="qtyForPackagingId"
+                            formControlName="qtyForPackagingId"
                             placeholder="e.g., 1 unit OR NA"
                             class="w-full"
                         />
-                        <small class="text-gray-500">Standard Q&C units</small>
-                        <small
-                            *ngIf="form.get('qtyForQc')?.invalid && form.get('qtyForQc')?.touched"
-                            class="block text-red-500"
-                        >
-                            Quantity for Q&C is required
-                        </small>
+                        <small class="text-gray-500">Quantity for packaging ID</small>
                     </div>
 
                     <div>
-                        <label for="noteForQc" class="block text-sm font-medium text-gray-700 mb-1">
-                            Note for Q&C
-                        </label>
-                        <textarea
-                            pInputTextarea
-                            id="noteForQc"
-                            formControlName="noteForQc"
-                            rows="2"
-                            placeholder="Additional notes for Q&C..."
-                            class="w-full"
-                        ></textarea>
-                    </div>
-
-                    <div>
-                        <label for="qtyForRetains" class="block text-sm font-medium text-gray-700 mb-1">
-                            QTY for Retains (units) <span class="text-red-500">*</span>
+                        <label for="qtyForLabTesting" class="block text-sm font-medium text-gray-700 mb-1">
+                            Lab Testing (L)
                         </label>
                         <input
                             pInputText
-                            id="qtyForRetains"
-                            formControlName="qtyForRetains"
+                            id="qtyForLabTesting"
+                            formControlName="qtyForLabTesting"
                             placeholder="e.g., 1 unit OR NA"
                             class="w-full"
                         />
-                        <small
-                            *ngIf="form.get('qtyForRetains')?.invalid && form.get('qtyForRetains')?.touched"
-                            class="block text-red-500"
-                        >
-                            Quantity for retains is required
-                        </small>
+                        <small class="text-gray-500">Quantity for lab testing</small>
                     </div>
 
                     <div>
-                        <label for="noteForRetains" class="block text-sm font-medium text-gray-700 mb-1">
-                            Note for Retains
-                        </label>
-                        <textarea
-                            pInputTextarea
-                            id="noteForRetains"
-                            formControlName="noteForRetains"
-                            rows="2"
-                            placeholder="Additional notes for retains..."
-                            class="w-full"
-                        ></textarea>
-                    </div>
-
-                    <div>
-                        <label for="qtyForOtherSamples" class="block text-sm font-medium text-gray-700 mb-1">
-                            QTY for Other Samples (units) <span class="text-red-500">*</span>
+                        <label for="qtyForRetainsFull" class="block text-sm font-medium text-gray-700 mb-1">
+                            Retain Samples (Full Testing) (R) <span class="text-red-500">*</span>
                         </label>
                         <input
                             pInputText
-                            id="qtyForOtherSamples"
-                            formControlName="qtyForOtherSamples"
-                            placeholder="e.g., 2 unit OR NA"
+                            id="qtyForRetainsFull"
+                            formControlName="qtyForRetainsFull"
+                            placeholder="e.g., 1 unit OR NA"
                             class="w-full"
                         />
-                        <small class="text-gray-500">Quantity requested as Other samples</small>
+                        <small class="text-gray-500">Retention samples for full testing</small>
                         <small
-                            *ngIf="form.get('qtyForOtherSamples')?.invalid && form.get('qtyForOtherSamples')?.touched"
+                            *ngIf="form.get('qtyForRetainsFull')?.invalid && form.get('qtyForRetainsFull')?.touched"
                             class="block text-red-500"
                         >
-                            Quantity for other samples is required
+                            Quantity for retains (full) is required
                         </small>
                     </div>
 
                     <div>
-                        <label for="noteForOtherSamples" class="block text-sm font-medium text-gray-700 mb-1">
-                            Note for Other Samples
+                        <label for="qtyForRetainsId" class="block text-sm font-medium text-gray-700 mb-1">
+                            Retain Quantity (ID/PKG Testing) (R)
                         </label>
-                        <textarea
-                            pInputTextarea
-                            id="noteForOtherSamples"
-                            formControlName="noteForOtherSamples"
-                            rows="2"
-                            placeholder="Specify if requested by Client, Health Canada etc..."
+                        <input
+                            pInputText
+                            id="qtyForRetainsId"
+                            formControlName="qtyForRetainsId"
+                            placeholder="e.g., 1 unit OR NA"
                             class="w-full"
-                        ></textarea>
+                        />
+                        <small class="text-gray-500">Retention samples for ID/PKG testing</small>
                     </div>
-    
-                    <!--
+
                     <div>
-                        <label for="notes" class="block text-sm font-medium text-gray-700 mb-1"> Notes (Optional) </label>
-                        <textarea
-                            pInputTextarea
-                            id="notes"
-                            formControlName="notes"
-                            rows="3"
-                            placeholder="Additional notes..."
+                        <label for="qtyForRetainsLab" class="block text-sm font-medium text-gray-700 mb-1">
+                            Retain Quantity (Lab/ID/PKG Testing) (R)
+                        </label>
+                        <input
+                            pInputText
+                            id="qtyForRetainsLab"
+                            formControlName="qtyForRetainsLab"
+                            placeholder="e.g., 1 unit OR NA"
                             class="w-full"
-                        ></textarea>
+                        />
+                        <small class="text-gray-500">Retention samples for lab/ID/PKG testing</small>
                     </div>
-                    -->
                 </div>
 
                 <div class="flex justify-end gap-2 mt-6">
@@ -270,17 +199,13 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
     private initializeForm() {
         this.form = this.fb.group({
             packageSize: [this.initialData?.packageSize || '', [Validators.required, requiredNonEmpty]],
-            qtyForTesting: [this.initialData?.qtyForTesting || '', [Validators.required, requiredNonEmpty]],
-            noteForTesting: [this.initialData?.noteForTesting || ''],
+            qtyForFullTesting: [this.initialData?.qtyForFullTesting || '', [Validators.required, requiredNonEmpty]],
             qtyForIdTesting: [this.initialData?.qtyForIdTesting || ''],
-            noteForIdTesting: [this.initialData?.noteForIdTesting || ''],
-            qtyForQc: [this.initialData?.qtyForQc || '', [Validators.required, requiredNonEmpty]],
-            noteForQc: [this.initialData?.noteForQc || ''],
-            qtyForRetains: [this.initialData?.qtyForRetains || '', [Validators.required, requiredNonEmpty]],
-            noteForRetains: [this.initialData?.noteForRetains || ''],
-            qtyForOtherSamples: [this.initialData?.qtyForOtherSamples || '', [Validators.required, requiredNonEmpty]],
-            noteForOtherSamples: [this.initialData?.noteForOtherSamples || ''],
-            notes: [this.initialData?.notes || ''],
+            qtyForPackagingId: [this.initialData?.qtyForPackagingId || ''],
+            qtyForLabTesting: [this.initialData?.qtyForLabTesting || ''],
+            qtyForRetainsFull: [this.initialData?.qtyForRetainsFull || '', [Validators.required, requiredNonEmpty]],
+            qtyForRetainsId: [this.initialData?.qtyForRetainsId || ''],
+            qtyForRetainsLab: [this.initialData?.qtyForRetainsLab || ''],
         });
     }
 
@@ -288,17 +213,13 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
         if (this.initialData) {
             this.form.patchValue({
                 packageSize: this.initialData.packageSize || '',
-                qtyForTesting: this.initialData.qtyForTesting || '',
-                noteForTesting: this.initialData.noteForTesting || '',
+                qtyForFullTesting: this.initialData.qtyForFullTesting || '',
                 qtyForIdTesting: this.initialData.qtyForIdTesting || '',
-                noteForIdTesting: this.initialData.noteForIdTesting || '',
-                qtyForQc: this.initialData.qtyForQc || '',
-                noteForQc: this.initialData.noteForQc || '',
-                qtyForRetains: this.initialData.qtyForRetains || '',
-                noteForRetains: this.initialData.noteForRetains || '',
-                qtyForOtherSamples: this.initialData.qtyForOtherSamples || '',
-                noteForOtherSamples: this.initialData.noteForOtherSamples || '',
-                notes: this.initialData.notes || '',
+                qtyForPackagingId: this.initialData.qtyForPackagingId || '',
+                qtyForLabTesting: this.initialData.qtyForLabTesting || '',
+                qtyForRetainsFull: this.initialData.qtyForRetainsFull || '',
+                qtyForRetainsId: this.initialData.qtyForRetainsId || '',
+                qtyForRetainsLab: this.initialData.qtyForRetainsLab || '',
             });
         }
     }

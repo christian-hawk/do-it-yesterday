@@ -3523,10 +3523,14 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
-                qtyForTesting?: string;
+                qtyForFullTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
-                qtyForRetains?: string;
+                qtyForRetainsFull?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -3560,7 +3564,11 @@ export class ShipmentsService {
             if (!row?.sampleRequirementId) {
                 continue;
             }
-            editsByRequirementId.set(row.sampleRequirementId, row);
+            editsByRequirementId.set(row.sampleRequirementId, {
+                ...row,
+                qtyForFullTesting: (row as any).qtyForFullTesting ?? (row as any).qtyForTesting,
+                qtyForRetainsFull: (row as any).qtyForRetainsFull ?? (row as any).qtyForRetains,
+            });
         }
 
         const editedProducts = (products || []).map((item: any) => {
@@ -3572,10 +3580,17 @@ export class ShipmentsService {
 
                 return {
                     ...req,
-                    qtyForTesting: edit.qtyForTesting !== undefined ? edit.qtyForTesting : req.qtyForTesting,
+                    qtyForFullTesting:
+                        edit.qtyForFullTesting !== undefined ? edit.qtyForFullTesting : req.qtyForFullTesting,
                     qtyForIdTesting: edit.qtyForIdTesting !== undefined ? edit.qtyForIdTesting : req.qtyForIdTesting,
+                    qtyForPackagingId:
+                        edit.qtyForPackagingId !== undefined ? edit.qtyForPackagingId : req.qtyForPackagingId,
+                    qtyForLabTesting: edit.qtyForLabTesting !== undefined ? edit.qtyForLabTesting : req.qtyForLabTesting,
                     qtyForQc: edit.qtyForQc !== undefined ? edit.qtyForQc : req.qtyForQc,
-                    qtyForRetains: edit.qtyForRetains !== undefined ? edit.qtyForRetains : req.qtyForRetains,
+                    qtyForRetainsFull:
+                        edit.qtyForRetainsFull !== undefined ? edit.qtyForRetainsFull : req.qtyForRetainsFull,
+                    qtyForRetainsId: edit.qtyForRetainsId !== undefined ? edit.qtyForRetainsId : req.qtyForRetainsId,
+                    qtyForRetainsLab: edit.qtyForRetainsLab !== undefined ? edit.qtyForRetainsLab : req.qtyForRetainsLab,
                     qtyForOtherSamples:
                         edit.qtyForOtherSamples !== undefined ? edit.qtyForOtherSamples : req.qtyForOtherSamples,
                     noteForTesting: edit.noteForTesting !== undefined ? edit.noteForTesting : req.noteForTesting,
@@ -3600,10 +3615,14 @@ export class ShipmentsService {
             if (productEntry) {
                 productEntry.sampleRequirements.push({
                     id: null,
-                    qtyForTesting: row.qtyForTesting || '',
+                    qtyForFullTesting: ((row as any).qtyForFullTesting ?? (row as any).qtyForTesting) || '',
                     qtyForIdTesting: row.qtyForIdTesting || '',
+                    qtyForPackagingId: row.qtyForPackagingId || '',
+                    qtyForLabTesting: row.qtyForLabTesting || '',
                     qtyForQc: row.qtyForQc || '',
-                    qtyForRetains: row.qtyForRetains || '',
+                    qtyForRetainsFull: ((row as any).qtyForRetainsFull ?? (row as any).qtyForRetains) || '',
+                    qtyForRetainsId: row.qtyForRetainsId || '',
+                    qtyForRetainsLab: row.qtyForRetainsLab || '',
                     qtyForOtherSamples: row.qtyForOtherSamples || '',
                     noteForTesting: row.noteForTesting || '',
                     noteForIdTesting: row.noteForIdTesting || '',
@@ -3836,10 +3855,16 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
+                qtyForFullTesting?: string;
                 qtyForTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
+                qtyForRetainsFull?: string;
                 qtyForRetains?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -3880,10 +3905,16 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
+                qtyForFullTesting?: string;
                 qtyForTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
+                qtyForRetainsFull?: string;
                 qtyForRetains?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -3980,10 +4011,16 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
+                qtyForFullTesting?: string;
                 qtyForTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
+                qtyForRetainsFull?: string;
                 qtyForRetains?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;

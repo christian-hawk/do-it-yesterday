@@ -141,7 +141,7 @@ export class MLJobStatusService {
      */
     async syncJobStatus(
         documentId: string,
-        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION' | 'SAMPLE_REQUEST_SUMMARY',
         userId?: string,
     ): Promise<void> {
         const repository =
@@ -151,7 +151,9 @@ export class MLJobStatusService {
                     ? this.approvedCarrierDocumentsRepository
                     : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
                         ? this.finishedProductSpecificationDocumentsRepository
-                        : this.mpdDocumentsRepository;
+                        : entityType === 'SAMPLE_REQUEST_SUMMARY'
+                            ? this.mpdDocumentsRepository
+                            : this.mpdDocumentsRepository;
 
         const doc = await repository.findOne({ where: { id: documentId } as any });
         if (!doc || !doc.mlJobId) {
@@ -232,7 +234,7 @@ export class MLJobStatusService {
                     entityId:
                         entityType === 'CIR' || entityType === 'APPROVED_CARRIER'
                             ? (doc as any).clientInformationRecordId
-                            : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
+                            : entityType === 'FINISHED_PRODUCT_SPECIFICATION' || entityType === 'SAMPLE_REQUEST_SUMMARY'
                                 ? (doc as any).productId
                                 : null,
                     mlJobId: doc.mlJobId,
@@ -249,7 +251,7 @@ export class MLJobStatusService {
 
     private async createStalledMlNotification(
         userId: string,
-        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION' | 'SAMPLE_REQUEST_SUMMARY',
         data: {
             documentId: string;
             filename?: string;
@@ -265,7 +267,9 @@ export class MLJobStatusService {
                     ? 'MPD'
                     : entityType === 'APPROVED_CARRIER'
                         ? 'Approved Carrier'
-                        : 'Finished Product Specification';
+                        : entityType === 'SAMPLE_REQUEST_SUMMARY'
+                            ? 'Sample Request Summary'
+                            : 'Finished Product Specification';
 
         const filename = data.filename || 'Document';
         const minutes = Math.floor((Date.now() - data.startedAt.getTime()) / 60000);
@@ -275,9 +279,11 @@ export class MLJobStatusService {
                 ? `/clients/records/${data.entityId}`
                 : entityType === 'FINISHED_PRODUCT_SPECIFICATION' && data.entityId
                     ? `/mpd/products/${data.entityId}?tab=specifications`
-                    : entityType === 'MPD'
-                        ? '/mpd/products'
-                        : undefined;
+                    : entityType === 'SAMPLE_REQUEST_SUMMARY' && data.entityId
+                        ? `/mpd/products/${data.entityId}?tab=samples`
+                        : entityType === 'MPD'
+                            ? '/mpd/products'
+                            : undefined;
 
         try {
             await this.notificationService.create({
@@ -307,7 +313,7 @@ export class MLJobStatusService {
 
     private async createMlStatusNotification(
         userId: string,
-        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION' | 'SAMPLE_REQUEST_SUMMARY',
         data: {
             documentId: string;
             filename?: string;
@@ -326,7 +332,9 @@ export class MLJobStatusService {
                     ? 'MPD'
                     : entityType === 'APPROVED_CARRIER'
                         ? 'Approved Carrier'
-                        : 'Finished Product Specification';
+                        : entityType === 'SAMPLE_REQUEST_SUMMARY'
+                            ? 'Sample Request Summary'
+                            : 'Finished Product Specification';
 
         const filename = data.filename || 'Document';
 
@@ -436,7 +444,7 @@ export class MLJobStatusService {
     /**
      * Sync status from Step Functions for in-process documents
      */
-    private async syncStatusFromStepFunctions(documentId: string, mlJobId: string, entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION'): Promise<void> {
+    private async syncStatusFromStepFunctions(documentId: string, mlJobId: string, entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION' | 'SAMPLE_REQUEST_SUMMARY'): Promise<void> {
         const sfnStatus = await this.getStepFunctionsStatus(mlJobId);
 
         if (!sfnStatus) {
@@ -479,7 +487,7 @@ export class MLJobStatusService {
      * Get all documents with in-process jobs (with real-time status sync)
      */
     async getInProcessDocuments(
-        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION' | 'SAMPLE_REQUEST_SUMMARY',
     ): Promise<DocumentWithJobStatus[]> {
         try {
             let documents: any[];

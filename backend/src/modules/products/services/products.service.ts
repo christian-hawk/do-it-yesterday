@@ -21,7 +21,7 @@ import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
-import { EntityType, OrganizationType,TESTER_ORGANIZATION_TYPES, SizeUnit, UserRole } from '@qc/shared/enums';
+import { EntityType, OrganizationType, TESTER_ORGANIZATION_TYPES, SizeUnit, UserRole } from '@qc/shared/enums';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { ProductVersioningService } from './product-versioning.service';
@@ -47,7 +47,7 @@ export class ProductService {
             { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
             { field: 'labellers', type: OrganizationType.PRIMARY_LABELER },
             { field: 'finished_product_testers', type: OrganizationType.TESTER_RELEASE, isPrimaryDefault: true },
-            { field: 'identity_testers', type: OrganizationType.TESTER_ID},
+            { field: 'identity_testers', type: OrganizationType.TESTER_ID },
             { field: 'microbial_testers', type: OrganizationType.TESTER_RELEASE_MICRO },
             { field: 'canadian_labs', type: OrganizationType.TESTER_FULL_TEST },
             { field: 'confirmatory_testers', type: OrganizationType.TESTER_CONFIRMATORY },
@@ -1371,10 +1371,14 @@ export class ProductService {
             const payload: any = {
                 productId,
                 packageSize: r.packageSize,
-                qtyForTesting: r.qtyForTesting,
+                qtyForFullTesting: r.qtyForFullTesting ?? r.qtyForTesting,
                 qtyForIdTesting: r.qtyForIdTesting,
+                qtyForPackagingId: r.qtyForPackagingId,
+                qtyForLabTesting: r.qtyForLabTesting,
                 qtyForQc: r.qtyForQc,
-                qtyForRetains: r.qtyForRetains,
+                qtyForRetainsFull: r.qtyForRetainsFull ?? r.qtyForRetains,
+                qtyForRetainsId: r.qtyForRetainsId,
+                qtyForRetainsLab: r.qtyForRetainsLab,
                 qtyForOtherSamples: r.qtyForOtherSamples,
                 noteForIdTesting: r.noteForIdTesting,
                 noteForTesting: r.noteForTesting,
@@ -2490,6 +2494,427 @@ export class ProductService {
                         message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
                         actionUrl: `/mpd/products/${doc.productId}`,
                         metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message, productId: doc.productId },
+                    });
+                }
+                throw error;
+            }
+        }
+
+        return { status: 'unknown' };
+    }
+
+    async processSampleRequestSummaryDocument(
+        file: Express.Multer.File,
+        userId: string,
+        clientRecordId: string,
+        versionConfig: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+            comment?: string;
+        },
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        const doc = await this.mpdDocumentsRepository.save({
+            type: 'SampleRequestSummary',
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            storageUri: null,
+            uploadedAt: new Date(),
+            uploadedBy: userId,
+            parseStatus: 'Pending',
+            versionConfig: { ...versionConfig, clientRecordId, userId },
+        } as any);
+
+        try {
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'sample-request-summary',
+                file,
+                productId: clientRecordId,
+                documentId: doc.id,
+            });
+
+            await this.mpdDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    storageUri,
+                    sha256,
+                } as any,
+            );
+
+            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/sample-request-summary/documents/${doc.id}/ml-callback`;
+
+            const schema = await this.mlPipelineService.loadAndEnrichSchema('SampleRequestSummary', {});
+
+            const mlResponse = await this.mlPipelineService.processDocumentWithCustomSchema(
+                {
+                    documentId: doc.id,
+                    storageUri,
+                    documentType: 'SampleRequestSummary',
+                    callbackUrl,
+                },
+                schema,
+            );
+
+            await this.mpdDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    parseStatus: 'Parsing',
+                    mlJobId: mlResponse.jobId,
+                    mlJobStatus: 'PENDING',
+                    mlProcessingStartedAt: new Date(),
+                } as any,
+            );
+
+            return {
+                documentId: doc.id,
+                clientRecordId,
+                documentType: 'SampleRequestSummary',
+                status: 'processing',
+                mlJobId: mlResponse.jobId,
+                message: 'Sample request summary uploaded and sent to ML pipeline for processing',
+            };
+        } catch (error) {
+            await this.mpdDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+            this.logger.error(`Failed to process sample request summary document ${doc.id}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    async handleSampleRequestSummaryMLCallback(documentId: string, payload: any): Promise<any> {
+        this.logger.log(`Received ML callback for Sample Request Summary document ${documentId}: ${JSON.stringify(payload)}`);
+
+        const doc = await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        if (!this.mlPipelineService.validateCallbackPayload(payload)) {
+            throw new BadRequestException('Invalid callback payload');
+        }
+
+        const versionConfig = (doc as any).versionConfig || {};
+        const clientRecordId = versionConfig.clientRecordId;
+        const userId = versionConfig.userId || (doc as any).uploadedBy;
+
+        if (!clientRecordId) {
+            throw new BadRequestException('Missing clientRecordId in document versionConfig');
+        }
+
+        if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for Sample Request Summary document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
+            await this.mpdDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    parseStatus: 'Failed',
+                    mlJobStatus: payload.status,
+                    mlProcessingCompletedAt: new Date(),
+                    mlErrorMessage: extractedErrorMessage,
+                } as any,
+            );
+
+            if (userId) {
+                await this.createNotification(userId, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (Sample Request Summary)`,
+                    message: `${(doc as any).filename} • ${extractedErrorMessage}`,
+                    actionUrl: `/mpd/products`,
+                    metadata: { entityType: 'SAMPLE_REQUEST_SUMMARY', documentId, mlJobId: (doc as any).mlJobId, status: payload.status, clientRecordId },
+                });
+            }
+
+            return { status: 'failed', message: extractedErrorMessage };
+        }
+
+        if (payload.status === 'COMPLETED') {
+            try {
+                const jobStatus = (doc as any).mlJobStatus;
+                const alreadyCompletedOnce =
+                    jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                    (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
+                    !!(doc as any).parsedAt;
+
+                if (alreadyCompletedOnce) {
+                    this.logger.warn(`Duplicate completed callback ignored for sample request summary document ${documentId}`);
+                    return {
+                        status: 'success',
+                        confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                    };
+                }
+
+                if (!payload.resultUrl) {
+                    throw new Error('Missing resultUrl in callback payload');
+                }
+
+                const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+                const extractedRows: any[] = Array.isArray(extractedData)
+                    ? extractedData
+                    : extractedData && (extractedData.metadata || extractedData.sample_distributions)
+                        ? [extractedData]
+                        : [];
+
+                const normalizeQtyString = (value: any): string | null => {
+                    if (value === null || value === undefined) {
+                        return null;
+                    }
+
+                    if (typeof value === 'number' && Number.isFinite(value)) {
+                        return String(value);
+                    }
+
+                    if (typeof value === 'string') {
+                        const trimmed = value.trim();
+                        if (!trimmed) {
+                            return null;
+                        }
+                        const upper = trimmed.toUpperCase();
+                        if (upper === 'N/A' || upper === 'NA') {
+                            return 'NA';
+                        }
+                        return trimmed;
+                    }
+
+                    return String(value);
+                };
+
+                const normalizeRequiredQty = (value: any, fallback: string = 'NA'): string => {
+                    return normalizeQtyString(value) ?? fallback;
+                };
+
+                const normalizeOptionalQty = (value: any): string | null => {
+                    const normalized = normalizeQtyString(value);
+                    return normalized === 'NA' ? null : normalized;
+                };
+
+                const versionComment = versionConfig.comment;
+                const affectedProductIds = new Set<string>();
+
+                await this.productRepository.manager.transaction(async (manager) => {
+                    const oldByProductId = new Map<string, any>();
+
+                    for (const extractedRow of extractedRows) {
+                        const metadata = extractedRow?.metadata || {};
+                        const productName = metadata?.product_name?.value;
+                        const productCode = metadata?.product_code?.value;
+
+                        if (!productName && !productCode) {
+                            continue;
+                        }
+
+                        const distRaw = extractedRow?.sample_distributions;
+                        const sampleDistributions = Array.isArray(distRaw) ? distRaw : distRaw ? [distRaw] : [];
+
+                        this.logger.log(
+                            `Processing sample request for client ${clientRecordId}: productName="${productName}", productCode="${productCode}"`,
+                        );
+
+                        const productRows = await manager.query(
+                            `SELECT p.id
+                             FROM products p
+                             INNER JOIN client_information_record_products cirp ON cirp.product_id = p.id
+                             WHERE cirp.client_information_record_id = $1
+                               AND p.deleted_at IS NULL
+                               AND (
+                                   LOWER(p.product_name) = LOWER($2)
+                                   OR LOWER(p.product_item_code) = LOWER($3)
+                               )`,
+                            [clientRecordId, productName || '', productCode || ''],
+                        );
+
+                        if (productRows.length === 0) {
+                            this.logger.warn(
+                                `No products found for client ${clientRecordId} with name="${productName}" or code="${productCode}"`,
+                            );
+                            continue;
+                        }
+
+                        for (const row of productRows) {
+                            const productId = row.id;
+                            affectedProductIds.add(productId);
+
+                            if (!oldByProductId.has(productId)) {
+                                const oldProductData = await this.fetchCompleteProductData(productId, manager);
+                                oldByProductId.set(productId, oldProductData);
+                            }
+
+                            for (const dist of sampleDistributions) {
+                                const packageSize = dist?.package_size?.value || 'N/A';
+
+                                const sampleRequirement: any = {
+                                    productId,
+                                    packageSize,
+                                    qtyForFullTesting: normalizeRequiredQty(dist?.qty_for_full_testing?.value),
+                                    qtyForIdTesting: normalizeOptionalQty(dist?.qty_for_id_testing?.value),
+                                    qtyForPackagingId: normalizeOptionalQty(dist?.qty_for_packaging_id?.value),
+                                    qtyForLabTesting: normalizeOptionalQty(dist?.qty_for_lab_testing?.value),
+                                    qtyForQc: 'NA',
+                                    qtyForRetainsFull: normalizeRequiredQty(dist?.qty_for_retains_full?.value),
+                                    qtyForRetainsId: normalizeOptionalQty(dist?.qty_for_retains_id?.value),
+                                    qtyForRetainsLab: normalizeOptionalQty(dist?.qty_for_retains_lab?.value),
+                                    qtyForOtherSamples: 'NA',
+                                    noteForIdTesting: null,
+                                    noteForTesting: null,
+                                    noteForQc: null,
+                                    noteForRetains: null,
+                                    noteForOtherSamples: null,
+                                    notes: null,
+                                };
+
+                                const existing = await manager.query(
+                                    `SELECT id
+                                     FROM product_sample_requirements
+                                     WHERE product_id = $1
+                                       AND deleted_at IS NULL
+                                     LIMIT 1`,
+                                    [productId],
+                                );
+
+                                if (existing && existing.length > 0) {
+                                    await manager.query(
+                                        `UPDATE product_sample_requirements
+                                         SET package_size = $1,
+                                             qty_for_full_testing = $2,
+                                             qty_for_id_testing = $3,
+                                             qty_for_packaging_id = $4,
+                                             qty_for_lab_testing = $5,
+                                             qty_for_retains_full = $6,
+                                             qty_for_retains_id = $7,
+                                             qty_for_retains_lab = $8,
+                                             updated_at = NOW()
+                                         WHERE id = $9`,
+                                        [
+                                            packageSize,
+                                            sampleRequirement.qtyForFullTesting,
+                                            sampleRequirement.qtyForIdTesting,
+                                            sampleRequirement.qtyForPackagingId,
+                                            sampleRequirement.qtyForLabTesting,
+                                            sampleRequirement.qtyForRetainsFull,
+                                            sampleRequirement.qtyForRetainsId,
+                                            sampleRequirement.qtyForRetainsLab,
+                                            existing[0].id,
+                                        ],
+                                    );
+                                } else {
+                                    await manager.getRepository('ProductSampleRequirementsEntity').save(sampleRequirement);
+                                }
+                            }
+                        }
+                    }
+
+                    for (const productId of affectedProductIds) {
+                        const oldProductData = oldByProductId.get(productId);
+                        if (!oldProductData) {
+                            continue;
+                        }
+
+                        const newProductData = await this.fetchCompleteProductData(productId, manager);
+
+                        await this.productVersioningService.trackChanges(
+                            productId,
+                            oldProductData,
+                            newProductData,
+                            versionConfig.targetVersionMajor,
+                            versionConfig.targetVersionMinor,
+                            userId,
+                            manager,
+                            versionComment,
+                        );
+                    }
+                });
+
+                await this.mpdDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parsedAt: new Date(),
+                        parseStatus: 'Parsed',
+                        confidence: payload.confidence ? payload.confidence / 100 : null,
+                        mlJobStatus: 'COMPLETED',
+                        mlProcessingCompletedAt: new Date(),
+                    } as any,
+                );
+
+                if (userId) {
+                    if (affectedProductIds.size > 0) {
+                        await this.createNotification(userId, {
+                            type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                            title: 'Sample request summary processed successfully',
+                            message: `${(doc as any).filename} • ${affectedProductIds.size} product${affectedProductIds.size > 1 ? 's' : ''} updated with sample requirements.`,
+                            actionUrl: `/mpd/products`,
+                            metadata: {
+                                entityType: 'SAMPLE_REQUEST_SUMMARY',
+                                documentId,
+                                mlJobId: (doc as any).mlJobId,
+                                status: 'COMPLETED',
+                                confidence: payload.confidence,
+                                clientRecordId,
+                                productCount: affectedProductIds.size,
+                            },
+                        });
+                    } else {
+                        await this.createNotification(userId, {
+                            type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                            title: 'No products found for sample request',
+                            message: `${(doc as any).filename} • No products matched the extracted product name or code. Please verify the document or create the product first.`,
+                            actionUrl: `/mpd/products`,
+                            metadata: {
+                                entityType: 'SAMPLE_REQUEST_SUMMARY',
+                                documentId,
+                                mlJobId: (doc as any).mlJobId,
+                                status: 'COMPLETED',
+                                confidence: payload.confidence,
+                                clientRecordId,
+                                productCount: 0,
+                            },
+                        });
+                    }
+                }
+
+                return {
+                    status: 'success',
+                    confidence: payload.confidence,
+                    productCount: affectedProductIds.size,
+                };
+            } catch (error) {
+                await this.mpdDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parseStatus: 'Failed',
+                        mlJobStatus: 'FAILED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                    } as any,
+                );
+
+                if (userId) {
+                    await this.createNotification(userId, {
+                        type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                        title: 'Document processing failed (Sample Request Summary)',
+                        message: `${(doc as any).filename} • We couldn't save extracted data. Please retry import or contact support.`,
+                        actionUrl: `/mpd/products`,
+                        metadata: { entityType: 'SAMPLE_REQUEST_SUMMARY', documentId, mlJobId: (doc as any).mlJobId, status: 'FAILED', errorMessage: error.message, clientRecordId },
                     });
                 }
                 throw error;
@@ -5045,8 +5470,8 @@ export class ProductService {
         );
 
         const sampleRequirements = await manager.query(
-            `SELECT id, package_size, qty_for_testing, qty_for_id_testing, qty_for_qc,
-                    qty_for_retains, qty_for_other_samples, note_for_testing, note_for_qc,
+            `SELECT id, package_size, qty_for_full_testing, qty_for_id_testing, qty_for_qc,
+                    qty_for_retains_full, qty_for_packaging_id, qty_for_lab_testing, qty_for_retains_id, qty_for_retains_lab, note_for_testing, note_for_qc,
                     note_for_retains, note_for_other_samples, notes
              FROM product_sample_requirements
              WHERE product_id = $1`,

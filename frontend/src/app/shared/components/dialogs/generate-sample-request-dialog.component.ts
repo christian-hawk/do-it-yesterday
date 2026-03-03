@@ -21,13 +21,17 @@ interface SampleRequirementRowVm {
     productName: string;
     packageSize: string;
     sampleRequirementId: string;
-    qtyForTesting: string;
+    qtyForFullTesting: string;
     noteForTesting: string;
     qtyForIdTesting: string;
     noteForIdTesting: string;
+    qtyForPackagingId: string;
+    qtyForLabTesting: string;
     qtyForQc: string;
     noteForQc: string;
-    qtyForRetains: string;
+    qtyForRetainsFull: string;
+    qtyForRetainsId: string;
+    qtyForRetainsLab: string;
     noteForRetains: string;
     qtyForOtherSamples: string;
     noteForOtherSamples: string;
@@ -221,8 +225,8 @@ interface ClientUserOption {
 
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div>
-                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Testing (units)</label>
-                                                <input pInputText class="w-full" formControlName="qtyForTesting" />
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Full Testing (units)</label>
+                                                <input pInputText class="w-full" formControlName="qtyForFullTesting" />
                                             </div>
                                             <div>
                                                 <label class="block text-sm font-medium text-gray-700 mb-1">Note for Testing</label>
@@ -239,6 +243,15 @@ interface ClientUserOption {
                                             </div>
 
                                             <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Packaging ID (units)</label>
+                                                <input pInputText class="w-full" formControlName="qtyForPackagingId" />
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Lab Testing (units)</label>
+                                                <input pInputText class="w-full" formControlName="qtyForLabTesting" />
+                                            </div>
+
+                                            <div>
                                                 <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Q&C (units)</label>
                                                 <input pInputText class="w-full" formControlName="qtyForQc" />
                                             </div>
@@ -248,12 +261,21 @@ interface ClientUserOption {
                                             </div>
 
                                             <div>
-                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Retains (units)</label>
-                                                <input pInputText class="w-full" formControlName="qtyForRetains" />
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Retains Full (units)</label>
+                                                <input pInputText class="w-full" formControlName="qtyForRetainsFull" />
                                             </div>
                                             <div>
                                                 <label class="block text-sm font-medium text-gray-700 mb-1">Note for Retains</label>
                                                 <textarea pInputTextarea rows="2" class="w-full" formControlName="noteForRetains"></textarea>
+                                            </div>
+
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Retains ID (units)</label>
+                                                <input pInputText class="w-full" formControlName="qtyForRetainsId" />
+                                            </div>
+                                            <div>
+                                                <label class="block text-sm font-medium text-gray-700 mb-1">QTY for Retains Lab (units)</label>
+                                                <input pInputText class="w-full" formControlName="qtyForRetainsLab" />
                                             </div>
 
                                             <div>
@@ -355,10 +377,14 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             rows: (raw.rows || []).map((r: any) => ({
                 productId: r.productId,
                 sampleRequirementId: r.sampleRequirementId,
-                qtyForTesting: r.qtyForTesting,
+                qtyForFullTesting: r.qtyForFullTesting,
                 qtyForIdTesting: r.qtyForIdTesting,
+                qtyForPackagingId: r.qtyForPackagingId,
+                qtyForLabTesting: r.qtyForLabTesting,
                 qtyForQc: r.qtyForQc,
-                qtyForRetains: r.qtyForRetains,
+                qtyForRetainsFull: r.qtyForRetainsFull,
+                qtyForRetainsId: r.qtyForRetainsId,
+                qtyForRetainsLab: r.qtyForRetainsLab,
                 qtyForOtherSamples: r.qtyForOtherSamples,
                 noteForTesting: r.noteForTesting,
                 noteForIdTesting: r.noteForIdTesting,
@@ -500,13 +526,17 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         productName: product?.productName || 'N/A',
                         packageSize: req?.packageSize || '',
                         sampleRequirementId: req?.id,
-                        qtyForTesting: req?.qtyForTesting || '',
+                        qtyForFullTesting: req?.qtyForFullTesting || '',
                         noteForTesting: req?.noteForTesting || '',
                         qtyForIdTesting: req?.qtyForIdTesting || '',
                         noteForIdTesting: req?.noteForIdTesting || '',
+                        qtyForPackagingId: req?.qtyForPackagingId || '',
+                        qtyForLabTesting: req?.qtyForLabTesting || '',
                         qtyForQc: req?.qtyForQc || '',
                         noteForQc: req?.noteForQc || '',
-                        qtyForRetains: req?.qtyForRetains || '',
+                        qtyForRetainsFull: req?.qtyForRetainsFull || '',
+                        qtyForRetainsId: req?.qtyForRetainsId || '',
+                        qtyForRetainsLab: req?.qtyForRetainsLab || '',
                         noteForRetains: req?.noteForRetains || '',
                         qtyForOtherSamples: req?.qtyForOtherSamples || '',
                         noteForOtherSamples: req?.noteForOtherSamples || '',
@@ -528,13 +558,17 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         productName: product.productName || '',
                         packageSize: '',
                         sampleRequirementId: '',
-                        qtyForTesting: '',
+                        qtyForFullTesting: '',
                         noteForTesting: '',
                         qtyForIdTesting: '',
                         noteForIdTesting: '',
+                        qtyForPackagingId: '',
+                        qtyForLabTesting: '',
                         qtyForQc: '',
                         noteForQc: '',
-                        qtyForRetains: '',
+                        qtyForRetainsFull: '',
+                        qtyForRetainsId: '',
+                        qtyForRetainsLab: '',
                         noteForRetains: '',
                         qtyForOtherSamples: '',
                         noteForOtherSamples: '',
@@ -567,13 +601,17 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                             productName: [row.productName],
                             packageSize: [row.packageSize],
                             sampleRequirementId: [row.sampleRequirementId],
-                            qtyForTesting: [row.qtyForTesting],
+                            qtyForFullTesting: [row.qtyForFullTesting],
                             noteForTesting: [row.noteForTesting],
                             qtyForIdTesting: [row.qtyForIdTesting],
                             noteForIdTesting: [row.noteForIdTesting],
+                            qtyForPackagingId: [row.qtyForPackagingId],
+                            qtyForLabTesting: [row.qtyForLabTesting],
                             qtyForQc: [row.qtyForQc],
                             noteForQc: [row.noteForQc],
-                            qtyForRetains: [row.qtyForRetains],
+                            qtyForRetainsFull: [row.qtyForRetainsFull],
+                            qtyForRetainsId: [row.qtyForRetainsId],
+                            qtyForRetainsLab: [row.qtyForRetainsLab],
                             noteForRetains: [row.noteForRetains],
                             qtyForOtherSamples: [row.qtyForOtherSamples],
                             noteForOtherSamples: [row.noteForOtherSamples],
@@ -793,10 +831,14 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                 rows: (raw.rows || []).map((r: any) => ({
                     productId: r.productId,
                     sampleRequirementId: r.sampleRequirementId,
-                    qtyForTesting: r.qtyForTesting,
+                    qtyForFullTesting: r.qtyForFullTesting,
                     qtyForIdTesting: r.qtyForIdTesting,
+                    qtyForPackagingId: r.qtyForPackagingId,
+                    qtyForLabTesting: r.qtyForLabTesting,
                     qtyForQc: r.qtyForQc,
-                    qtyForRetains: r.qtyForRetains,
+                    qtyForRetainsFull: r.qtyForRetainsFull,
+                    qtyForRetainsId: r.qtyForRetainsId,
+                    qtyForRetainsLab: r.qtyForRetainsLab,
                     qtyForOtherSamples: r.qtyForOtherSamples,
                     noteForTesting: r.noteForTesting,
                     noteForIdTesting: r.noteForIdTesting,

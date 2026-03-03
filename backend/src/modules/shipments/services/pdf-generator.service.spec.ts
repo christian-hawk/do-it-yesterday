@@ -126,10 +126,10 @@ describe('PdfGeneratorService', () => {
                 },
                 sampleRequirements: [
                     {
-                        qtyForTesting: 10,
+                        qtyForFullTesting: 10,
                         qtyForIdTesting: 5,
                         qtyForQc: 3,
-                        qtyForRetains: 2,
+                        qtyForRetainsFull: 2,
                         qtyForOtherSamples: 1,
                         noteForTesting: '',
                         noteForQc: '',
