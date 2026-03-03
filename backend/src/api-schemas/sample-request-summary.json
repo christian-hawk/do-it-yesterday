@@ -105,9 +105,11 @@
                 "properties": {
                   "value": {
                     "type": "string",
-                    "description": "The unit configuration (e.g., '10 vials', '1 vial').",
+                    "description": "The unit configuration (e.g., '2.5mL x 10 vials per carton', '1 vial per carton').",
                     "aliases": [
-                      "Pkg. Size (units per case)"
+                      "Pkg. Size (units per case)",
+                      "Pkg. Size (units per innercase)",
+                      "Pkg. Size"
                     ]
                   }
                 }
@@ -133,15 +135,10 @@
                         ]
                       }
                     ],
-                    "description": "Identity Testing (I) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "description": "STRICTLY extract from 'Identity Testing (I)' column. Do not use 'Retain' values.",
                     "aliases": [
-                      "Identity Testing (1)",
+                      "Identity Testing (I)",
                       "Identity Testing"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
                     ]
                   }
                 }
@@ -167,14 +164,10 @@
                         ]
                       }
                     ],
-                    "description": "Packaging ID (P) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "description": "STRICTLY extract from 'Packaging ID (P)' column. Usually contains '1 EA'.",
                     "aliases": [
-                      "Packaging ID (P)"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
+                      "Packaging ID (P)",
+                      "Packaging ID"
                     ]
                   }
                 }
@@ -200,15 +193,10 @@
                         ]
                       }
                     ],
-                    "description": "Full Testing (L) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "description": "Lab Testing quantity. The numeric quantity extracted or N/A if not specified.",
                     "aliases": [
                       "Lab Testing Quantity (L)",
                       "Lab Testing"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
                     ]
                   }
                 }
@@ -234,15 +222,10 @@
                         ]
                       }
                     ],
-                    "description": "Full Testing (C) quantity. The numeric quantity extracted or N/A if not specified.",
+                    "description": "Extract from Full Testing (C) or Full Testing columns ONLY. The numeric quantity extracted or N/A if not specified. DO NOT use 'Retain' values.",
                     "aliases": [
                       "Full Testing (C)",
                       "Full Testing"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
                     ]
                   }
                 }
@@ -268,14 +251,9 @@
                         ]
                       }
                     ],
-                    "description": "Retain Samples or Quantity (ID/PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
+                    "description": "Retain Quantity (ID/PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
                     "aliases": [
                       "Retain Quantity (ID/PKG Testing) (R)"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
                     ]
                   }
                 }
@@ -301,15 +279,10 @@
                         ]
                       }
                     ],
-                    "description": "Retention samples (R) requirement. The numeric quantity extracted or N/A if not specified.",
+                    "description": "Extract from Retain Samples (R) or Retain Quantity (R) columns ONLY. The numeric quantity extracted or N/A if not specified. DO NOT use 'Full Testing' values.",
                     "aliases": [
                       "Retain Samples (R)",
-                      "Retain Quantity (Full Testing) (R)"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
+                      "Retain Quantity"
                     ]
                   }
                 }
@@ -335,14 +308,9 @@
                         ]
                       }
                     ],
-                    "description": "Retain Samples or Quantity (Lab/ID/ PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
+                    "description": "Retain Quantity (Lab/ID/ PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
                     "aliases": [
                       "Retain Quantity (Lab/ID/ PKG Testing) (R)"
-                    ],
-                    "examples": [
-                      "10",
-                      "1",
-                      "N/A"
                     ]
                   }
                 }

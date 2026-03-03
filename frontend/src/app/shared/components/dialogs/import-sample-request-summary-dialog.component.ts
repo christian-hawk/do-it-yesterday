@@ -39,7 +39,7 @@ interface ImportSampleRequestSummaryDialogData {
     template: `
         <div class="bg-white rounded-lg shadow-lg relative" style="min-width: 720px; max-width: 900px; z-index: 1050;">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
-                <h2 class="text-xl font-semibold">Import Sample Request Summary</h2>
+                <h2 class="text-xl font-semibold">Import Sample Requirement Summary</h2>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="onCancel()">
                     <i class="pi pi-times text-gray-400"></i>
                 </button>
