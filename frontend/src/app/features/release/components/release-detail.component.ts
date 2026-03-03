@@ -69,8 +69,7 @@ interface Product {
     id: string;
     productName: string;
     clientProductNumber?: string;
-    size?: number;
-    sizeUnit?: string;
+    size?: string;
     dosageForm?: string;
     din?: string;
     npn?: string;
@@ -4294,8 +4293,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 // Format product name with size if available
                 if (fieldConfig.productField === 'productName' && product.productName) {
                     let formatted = product.productName;
-                    if (product.size && product.sizeUnit) {
-                        formatted += ` ${product.size}${product.sizeUnit}`;
+                    if (product.size) {
+                        formatted += ` ${product.size}`;
                     }
                     return formatted;
                 }
