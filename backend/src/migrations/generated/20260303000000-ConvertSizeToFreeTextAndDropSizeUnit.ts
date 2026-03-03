@@ -38,7 +38,28 @@ export class ConvertSizeToFreeTextAndDropSizeUnit20260303000000 implements Migra
                     WHEN size IS NOT NULL AND size_unit IS NULL THEN
                         CAST(size AS text)
                     WHEN size IS NULL AND size_unit IS NOT NULL THEN
-                        size_unit::text
+                        CASE size_unit::text
+                            WHEN 'ML' THEN 'mL'
+                            WHEN 'L' THEN 'L'
+                            WHEN 'GAL' THEN 'gal'
+                            WHEN 'G' THEN 'g'
+                            WHEN 'KG' THEN 'kg'
+                            WHEN 'MG' THEN 'mg'
+                            WHEN 'CT' THEN 'ct'
+                            WHEN 'UNITS' THEN 'units'
+                            WHEN 'PIECES' THEN 'pieces'
+                            WHEN 'TABLETS' THEN 'tablets'
+                            WHEN 'CAPSULES' THEN 'capsules'
+                            WHEN 'BOTTLES' THEN 'bottles'
+                            WHEN 'VIALS' THEN 'vials'
+                            WHEN 'AMPOULES' THEN 'ampoules'
+                            WHEN 'SACHETS' THEN 'sachets'
+                            WHEN 'TUBES' THEN 'tubes'
+                            WHEN 'BOXES' THEN 'boxes'
+                            WHEN 'PACKS' THEN 'packs'
+                            WHEN 'OTHER' THEN 'other'
+                            ELSE LOWER(size_unit::text)
+                        END
                     ELSE NULL
                 END
         `);
