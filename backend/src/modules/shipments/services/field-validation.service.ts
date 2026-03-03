@@ -376,6 +376,9 @@ export class FieldValidationService {
                 result = await this.validateTestingLaboratoryAddress(documentId, options);
                 break;
 
+            case ValidationType.FINISHED_PRODUCT_SPEC_MATCH:
+                result = await this.validateFinishedProductSpecMatch(documentId, options);
+                break;
 
             default:
                 this.logger.warn(`Validation type ${validationType} not yet implemented`);
@@ -3049,6 +3052,164 @@ export class FieldValidationService {
         } catch (err) {
             this.logger.error(`Error validating PIP label code: ${err.message}`, err.stack);
             return this.createErrorResult('pip_label_code', `Validation error: ${err.message}`);
+        }
+    }
+
+    /**
+     * Validate that finished product specification document matches specifications table
+     */
+    async validateFinishedProductSpecMatch(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('test_results', error || 'Shipment not found');
+        }
+
+        this.logger.log(`Validating finished product specification match for document: ${documentId}`);
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: ['No product linked to shipment. Cannot validate finished product specification.'],
+            };
+        }
+
+        try {
+            // Get finished product specification document from finished_product_specification_documents table
+            const fpsDocResult = await this.shipmentsRepo.manager.query(
+                `SELECT document_number, document_version
+                 FROM finished_product_specification_documents
+                 WHERE product_id = $1
+                   AND parse_status = 'Parsed'
+                   AND deleted_at IS NULL
+                 ORDER BY created_at DESC
+                 LIMIT 1`,
+                [shipment.productId],
+            );
+
+            // Get specification from specifications table
+            const specResult = await this.shipmentsRepo.manager.query(
+                `SELECT document_number, revision
+                 FROM specifications
+                 WHERE product_id = $1
+                   AND specification_type = 'Finished Product Specification'
+                   AND deleted_at IS NULL
+                 ORDER BY created_at DESC
+                 LIMIT 1`,
+                [shipment.productId],
+            );
+
+            // If neither exists, return info message
+            if ((!fpsDocResult || fpsDocResult.length === 0) && (!specResult || specResult.length === 0)) {
+                return {
+                    isValid: true,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'info',
+                            field: 'test_results',
+                            message: 'No finished product specification document or specification found in Master Product Database.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Add finished product specification to Master Product Database.'],
+                };
+            }
+
+            // If only one exists, return warning
+            if (!fpsDocResult || fpsDocResult.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'test_results',
+                            message: 'No finished product specification document found, but specification exists in Master Product Database.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Upload finished product specification document to verify consistency.'],
+                };
+            }
+
+            if (!specResult || specResult.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'test_results',
+                            message: 'Finished product specification document exists, but no specification found in Master Product Database.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Add specification entry to Master Product Database.'],
+                };
+            }
+
+            // Both exist - compare document numbers and versions
+            const fpsDoc = fpsDocResult[0];
+            const spec = specResult[0];
+
+            const fpsDocNumber = String(fpsDoc.document_number || '').trim();
+            const fpsVersion = String(fpsDoc.document_version || '').trim();
+            const specDocNumber = String(spec.document_number || '').trim();
+            const specRevision = String(spec.revision || '').trim();
+
+            const issues: ValidationIssue[] = [];
+
+            // Check document number match
+            if (fpsDocNumber !== specDocNumber) {
+                issues.push({
+                    severity: 'error',
+                    field: 'test_results',
+                    message: 'Finished product specification document number mismatch between FPS document and Master Product Database specification.',
+                    expected: specDocNumber,
+                    actual: fpsDocNumber,
+                    autoFixable: false,
+                });
+            }
+
+            // Check version/revision match
+            if (fpsVersion !== specRevision) {
+                issues.push({
+                    severity: 'error',
+                    field: 'test_results',
+                    message: 'Finished product specification version/revision mismatch between FPS document and Master Product Database specification.',
+                    expected: specRevision,
+                    actual: fpsVersion,
+                    autoFixable: false,
+                });
+            }
+
+            // If any issues found, return invalid
+            if (issues.length > 0) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues,
+                    suggestions: [
+                        'Update finished product specification document or Master Product Database specification to match.',
+                        `Expected document number: ${specDocNumber}`,
+                        `Expected version/revision: ${specRevision}`,
+                    ],
+                };
+            }
+
+            // All good
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating finished product spec match: ${err.message}`, err.stack);
+            return this.createErrorResult('test_results', `Validation error: ${err.message}`);
         }
     }
 }
