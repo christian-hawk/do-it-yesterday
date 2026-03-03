@@ -402,6 +402,42 @@ describe('ShipmentsService', () => {
         });
     });
 
+    describe('getShipment - product mapping', () => {
+        it('should map product size as string without sizeUnit', async () => {
+            const mockShipment = {
+                id: 'ship-1',
+                customer: 'cust-1',
+                productId: 'prod-1',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+
+            const mockProduct = {
+                id: 'prod-1',
+                productName: 'Test Drug',
+                clientProductNumber: 'CLT-001',
+                size: '500 mL',
+                dosageForm: 'LIQUID',
+                din: '02242893',
+                npn: null,
+                activeIngredients: 'Lactic acid 10%',
+                dosageStrength: '80mg/ml',
+            };
+
+            shipmentsRepo.findOne.mockResolvedValue(mockShipment);
+            shipmentsRepo.getAssignees.mockResolvedValue([{ userId: 'user-1' }]);
+
+            const productsService = service['productsService'] as any;
+            productsService.findOne = jest.fn().mockResolvedValue(mockProduct);
+
+            const result = await service.getShipment('ship-1', { id: 'user-1', role: 'System Administrator' });
+
+            expect(result.product).toBeDefined();
+            expect(result.product.size).toBe('500 mL');
+            expect(result.product.sizeUnit).toBeUndefined();
+        });
+    });
+
     describe('addWorkingDays (tested through createShipment)', () => {
         it('should set predicted release dates that do not fall on weekends', async () => {
             await service.createShipment({
