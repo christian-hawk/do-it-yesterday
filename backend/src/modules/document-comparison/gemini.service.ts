@@ -275,6 +275,11 @@ ${testCases
     .join('\n\n')}
 
 Rules:
+- **"Similar to" specifications** define exclusive allowed outcomes:
+  - If specification says "Similar to [X] or [Y]", ONLY X or Y are acceptable
+  - Results must match one of the explicitly listed allowed outcomes
+  - Example: "Similar to greenish-yellow or brown" → only "greenish-yellow" or "brown" pass, "red" FAILS
+  
 - **Numeric ranges**: Different formatting of the same range are equivalent:
   - "6.8 7.8" = "6.8 - 7.8" = "6.8-7.8" = "6.8 to 7.8" (all represent the same range)
   - A single value within a range meets the specification (e.g., "7.2" meets "6.8 - 7.8")
@@ -350,6 +355,11 @@ Specification: "${specification}"
 Result: "${result}"${units ? `\nUnits: "${units}"` : ''}
 
 Rules:
+- **"Similar to" specifications** define exclusive allowed outcomes:
+  - If specification says "Similar to [X] or [Y]", ONLY X or Y are acceptable
+  - Results must match one of the explicitly listed allowed outcomes
+  - Example: "Similar to greenish-yellow or brown" → only "greenish-yellow" or "brown" pass, "red" FAILS
+  
 - Colour ranges (e.g. "light yellow to brown") require the result to fall within that range — "dark red" does NOT meet "light yellow to brown".
 - Absence/negative terms are equivalent: "absent", "none detected", "not detected", "ND", "negative" all match each other.
 - "Complies", "conforms", "passes" mean the requirement is met.

@@ -1724,6 +1724,24 @@ export class FieldValidationService {
             if (match) {
                 return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
             }
+
+            // CRITICAL: If "Similar to" is specified and result doesn't match any allowed outcome,
+            // this is an EXPLICIT FAILURE - do NOT continue to other validation methods
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'test_result',
+                        message: 'Test result does not match allowed "Similar to" outcomes.',
+                        expected: similarAllowed.allowed.join(' or '),
+                        actual: result,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [`Allowed outcomes: ${similarAllowed.allowed.join(', ')}`],
+            };
         }
 
         // Try numeric validation
