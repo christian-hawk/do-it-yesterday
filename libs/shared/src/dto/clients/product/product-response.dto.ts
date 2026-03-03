@@ -1,5 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
+import { DosageForm, Schedule, DiscontinuationStatus } from '../../../enums';
 import { OrganizationResponseDto } from '../organization/organization-response.dto';
 
 export class ProductResponseDto {
@@ -47,18 +47,11 @@ export class ProductResponseDto {
     picsStatus: string;
 
     /**
-     * Product size value
-     * @example 10
+     * Product size (free text)
+     * @example '500 mL'
      */
     @Expose()
-    size: number;
-
-    /**
-     * Product size unit
-     * @example 'ML'
-     */
-    @Expose()
-    sizeUnit: SizeUnit;
+    size: string;
 
     /**
      * Product dosage form
