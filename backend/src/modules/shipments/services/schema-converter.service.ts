@@ -26,6 +26,7 @@ export class SchemaConverterService {
         MasterProductDatabase: 'mpd.json',
         ApprovedCarrier: 'approved-carrier.json',
         FinishedProductSpecification: 'finished-product-specification.json',
+        SampleRequestSummary: 'sample-request-summary.json'
     };
 
     // Map document types to schema names within OpenAPI
@@ -43,6 +44,7 @@ export class SchemaConverterService {
         PhysicalInspectionPhoto: 'PackageInspectionExtraction',
         ClientInformationRecord: 'ClientRecordExtraction',
         MasterProductDatabase: 'MpdExtraction',
+        SampleRequestSummary: 'SampleRequestSummaryExtraction',
     };
 
     /**

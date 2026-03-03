@@ -92,10 +92,10 @@ export class PdfGeneratorService {
                                 ${productCodeCell}
                                 <td class="border-r-2 border-black p-2 text-sm">${item.product?.productName || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-sm">${lotNumber || 'N/A'}</td>
-                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForTesting || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForFullTesting ?? req?.qtyForTesting ?? 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForIdTesting || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForQc || 'N/A'}</td>
-                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForRetains || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForRetainsFull ?? req?.qtyForRetains ?? 'N/A'}</td>
                                 <td class="p-2 text-center text-sm">${req?.qtyForOtherSamples || 'N/A'}</td>
                             </tr>
                         `;
@@ -457,10 +457,10 @@ export class PdfGeneratorService {
                                     <th>Product Code</th>
                                     <th>Product Name</th>
                                     <th>Lot #</th>
-                                    <th class="text-center">*QTY for Testing (units)</th>
+                                    <th class="text-center">*QTY for Full Testing (units)</th>
                                     <th class="text-center">QTY for ID Testing (units)</th>
                                     <th class="text-center">**QTY for Q&C (units)</th>
-                                    <th class="text-center">***QTY for Retains (units)</th>
+                                    <th class="text-center">***QTY for Retains Full (units)</th>
                                     <th class="text-center">****QTY for Other samples (units)</th>
                                 </tr>
                             </thead>

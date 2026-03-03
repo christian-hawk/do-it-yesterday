@@ -86,6 +86,18 @@ export class MLJobStatusService {
             );
     }
 
+    getSampleRequestSummaryInProcessDocuments(): Observable<InProcessDocument[]> {
+        const endpoint = `${this.apiUrl}/products/sample-request-summary/documents/in-process`;
+        return this.http
+            .get<ResponseSingleWrapper<InProcessDocument[]>>(endpoint, { withCredentials: true })
+            .pipe(
+                map((response) => response.data || []),
+                map((docs) =>
+                    docs.map((d) => ({ ...d, entityType: 'SAMPLE_REQUEST_SUMMARY' } as InProcessDocument)),
+                ),
+            );
+    }
+
     /**
      * Manually sync ML job status for a document
      */
