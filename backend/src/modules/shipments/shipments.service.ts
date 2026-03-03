@@ -2911,6 +2911,19 @@ export class ShipmentsService {
                     this.logger.error(`Validation error for testing_laboratory_address (document-level):`, error);
                 }
             }
+
+            // Validate finished product specification document matches specifications table
+            try {
+                await this.fieldValidationService.validateField(
+                    documentId,
+                    'test_results',
+                    '',
+                    ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                );
+                validationCount++;
+            } catch (error) {
+                this.logger.error(`Validation error for finished_product_spec_match (document-level):`, error);
+            }
         }
 
         // Run validations for each field
@@ -3166,6 +3179,12 @@ export class ShipmentsService {
 
                 testing_laboratory_address: ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
                 'metadata.testing_laboratory_address': ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+
+                // Specification document validations
+                specification_number: ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                'metadata.specification_number': ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                specification_revision: ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                'metadata.specification_revision': ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
 
             };
         }

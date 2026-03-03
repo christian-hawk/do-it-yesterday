@@ -93,6 +93,9 @@ export enum ValidationType {
     PIP_LOT_NUMBER = 'pip_lot_number', // Validate lot number consistency across documents
     PIP_EXPIRY_DATE = 'pip_expiry_date', // Validate expiry date against product expiry
     PIP_LABEL_CODE = 'pip_label_code', // Informational only - no validation
+
+    // Certificate of Analysis specific validations
+    FINISHED_PRODUCT_SPEC_MATCH = 'finished_product_spec_match', // Validate finished product specification document number and version match
 }
 
 /**

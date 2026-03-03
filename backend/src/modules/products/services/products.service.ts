@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
-import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository, } from '../repositories';
+import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository } from '../repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
@@ -2225,6 +2225,62 @@ export class ProductService {
         };
     }
 
+    /**
+     * Sync/create specification entry in Master Product Database within a transaction
+     */
+    private async syncSpecificationEntryInTransaction(
+        productId: string,
+        documentNumber: string,
+        documentVersion: string | null,
+        manager: any,
+    ): Promise<void> {
+        try {
+            // Check if specification already exists
+            const existingSpec = await manager.query(
+                `SELECT id, document_number, revision
+                 FROM specifications
+                 WHERE product_id = $1
+                   AND specification_type = 'Finished Product Specification'
+                   AND deleted_at IS NULL
+                 LIMIT 1`,
+                [productId],
+            );
+
+            if (existingSpec && existingSpec.length > 0) {
+                // Update existing specification with latest document info
+                await manager.query(
+                    `UPDATE specifications
+                     SET document_number = $1,
+                         revision = COALESCE($2, revision),
+                         is_current_version = true,
+                         updated_at = NOW()
+                     WHERE id = $3`,
+                    [documentNumber, documentVersion, existingSpec[0].id],
+                );
+                this.logger.log(
+                    `Updated existing specification entry for product ${productId}: ${documentNumber} (${documentVersion})`,
+                );
+            } else {
+                // Create new specification entry
+                await manager.query(
+                    `INSERT INTO specifications
+                        (id, product_id, specification_type, document_number, revision, is_current_version, created_at, updated_at)
+                     VALUES (gen_random_uuid(), $1, 'Finished Product Specification', $2, $3, true, NOW(), NOW())`,
+                    [productId, documentNumber, documentVersion],
+                );
+                this.logger.log(
+                    `Created new specification entry for product ${productId}: ${documentNumber} (${documentVersion})`,
+                );
+            }
+        } catch (error) {
+            // Log error but don't fail the entire review process
+            this.logger.error(
+                `Failed to sync specification entry for product ${productId}: ${error.message}`,
+                error.stack,
+            );
+        }
+    }
+
     async handleFinishedProductSpecificationMLCallback(documentId: string, payload: any): Promise<any> {
         this.logger.log(
             `Received ML callback for Finished Product Specification document ${documentId}: ${JSON.stringify(payload)}`,
@@ -3284,6 +3340,16 @@ export class ProductService {
                         this.logger.log(
                             `Updated FPS document ${fpsDocId} metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
                         );
+
+                        // Sync specification entry to Master Product Database
+                        if (documentNumber) {
+                            await this.syncSpecificationEntryInTransaction(
+                                productId,
+                                documentNumber,
+                                documentVersion || null,
+                                manager,
+                            );
+                        }
                     }
                 }
             }
