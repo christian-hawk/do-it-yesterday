@@ -697,10 +697,17 @@ interface ShipmentDetail {
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
-                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
-                                                       [ngModel]="entry.number"
-                                                       readonly
-                                                       placeholder="Auto-populated from document" />
+                                                <input type="text"
+                                                       class="border rounded px-3 py-2 text-sm w-full"
+                                                       [class.bg-neutral-100]="entry.isExtracted"
+                                                       [class.text-neutral-600]="entry.isExtracted"
+                                                       [class.bg-white]="!entry.isExtracted"
+                                                       [(ngModel)]="entry.number"
+                                                       [readonly]="entry.isExtracted"
+                                                       (change)="onDeviationEntryChange()"
+                                                       [placeholder]="entry.isExtracted ? 'Auto-populated from document' : 'Enter deviation number'"
+                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
+                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
                                             </div>
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
@@ -789,10 +796,17 @@ interface ShipmentDetail {
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Rework #</label>
-                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
-                                                       [ngModel]="entry.number"
-                                                       readonly
-                                                       placeholder="Auto-populated from document" />
+                                                <input type="text"
+                                                       class="border rounded px-3 py-2 text-sm w-full"
+                                                       [class.bg-neutral-100]="entry.isExtracted"
+                                                       [class.text-neutral-600]="entry.isExtracted"
+                                                       [class.bg-white]="!entry.isExtracted"
+                                                       [(ngModel)]="entry.number"
+                                                       [readonly]="entry.isExtracted"
+                                                       (change)="onDeviationEntryChange()"
+                                                       [placeholder]="entry.isExtracted ? 'Auto-populated from document' : 'Enter rework number'"
+                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
+                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
                                             </div>
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
@@ -1146,10 +1160,17 @@ interface ShipmentDetail {
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div>
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
-                                            <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
-                                                   [ngModel]="entry.number"
-                                                   readonly
-                                                   placeholder="Auto-populated from document" />
+                                            <input type="text"
+                                                   class="border rounded px-3 py-2 text-sm w-full"
+                                                   [class.bg-neutral-100]="entry.isExtracted"
+                                                   [class.text-neutral-600]="entry.isExtracted"
+                                                   [class.bg-white]="!entry.isExtracted"
+                                                   [(ngModel)]="entry.number"
+                                                   [readonly]="entry.isExtracted"
+                                                   (change)="onDeviationEntryChange()"
+                                                   [placeholder]="entry.isExtracted ? 'Auto-populated from document' : 'Enter deviation number'"
+                                                   *canAccess="'update'" canAccessSubject="'shipments'" />
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
                                         </div>
                                         <div>
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Available and Acceptable?</label>
@@ -2267,68 +2288,166 @@ interface ShipmentDetail {
 
                     <!-- Tab 5: Deviations -->
                     <p-tabPanel header="Deviations">
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <div class="flex items-center justify-between mb-4">
-                                <h3 class="text-lg font-semibold">Linked Deviation Records</h3>
-                                <button
-                                    class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
-                                    (click)="loadLinkedDeviations()"
-                                    [disabled]="loadingLinkedDeviations">
-                                    <i class="pi pi-refresh" [ngClass]="{'pi-spin': loadingLinkedDeviations}"></i>
-                                    Refresh
-                                </button>
-                            </div>
-                            <p class="text-xs text-neutral-500 mb-4">
-                                Quality deviations linked to this shipment, including those auto-created from parsed deviation documents.
-                            </p>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-                            <div *ngIf="loadingLinkedDeviations" class="text-sm text-neutral-500 flex items-center gap-2 py-4">
-                                <i class="pi pi-spin pi-spinner"></i> Loading deviations...
-                            </div>
+                            <!-- LEFT: Linked Deviation Records -->
+                            <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-semibold">Linked Deviation Records</h3>
+                                    <button
+                                        class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
+                                        (click)="loadLinkedDeviations()"
+                                        [disabled]="loadingLinkedDeviations">
+                                        <i class="pi pi-refresh" [ngClass]="{'pi-spin': loadingLinkedDeviations}"></i>
+                                        Refresh
+                                    </button>
+                                </div>
+                                <p class="text-xs text-neutral-500 mb-4">
+                                    Quality deviations linked to this shipment, including those auto-created from parsed deviation documents.
+                                </p>
 
-                            <div *ngIf="!loadingLinkedDeviations && linkedDeviations.length === 0" class="text-center py-6 text-neutral-500">
-                                <i class="pi pi-check-circle text-2xl mb-2 block text-emerald-300"></i>
-                                <p class="text-sm">No deviation records linked to this shipment</p>
-                            </div>
+                                <div *ngIf="loadingLinkedDeviations" class="text-sm text-neutral-500 flex items-center gap-2 py-4">
+                                    <i class="pi pi-spin pi-spinner"></i> Loading deviations...
+                                </div>
 
-                            <div *ngIf="!loadingLinkedDeviations && linkedDeviations.length > 0" class="space-y-3">
-                                <div *ngFor="let dev of linkedDeviations"
-                                     class="border rounded-lg p-4 hover:bg-neutral-50 cursor-pointer transition-colors"
-                                     (click)="navigateToDeviation(dev.id)">
-                                    <div class="flex items-start justify-between">
-                                        <div class="flex-1">
-                                            <div class="flex items-center gap-3 mb-1">
-                                                <span class="font-mono font-medium text-lime-600">{{ dev.deviationNumber }}</span>
-                                                <span class="text-xs px-2 py-0.5 rounded font-medium"
-                                                    [ngClass]="{
-                                                        'bg-red-100 text-red-700': dev.status === 'Open',
-                                                        'bg-amber-100 text-amber-700': dev.status === 'In Progress',
-                                                        'bg-blue-100 text-blue-700': dev.status === 'Under Review',
-                                                        'bg-green-100 text-green-700': dev.status === 'Closed',
-                                                        'bg-neutral-100 text-neutral-600': dev.status === 'Cancelled'
-                                                    }">
-                                                    {{ dev.status }}
-                                                </span>
-                                                <span class="text-xs px-2 py-0.5 rounded font-medium"
-                                                    [ngClass]="{
-                                                        'bg-amber-50 text-amber-700': dev.source === 'Fabricator',
-                                                        'bg-red-50 text-red-700': dev.source === 'TestLab',
-                                                        'bg-blue-50 text-blue-700': dev.source === 'Internal'
-                                                    }">
-                                                    {{ dev.source === 'TestLab' ? 'Test Lab' : dev.source }}
-                                                </span>
+                                <div *ngIf="!loadingLinkedDeviations && linkedDeviations.length === 0" class="text-center py-6 text-neutral-500">
+                                    <i class="pi pi-check-circle text-2xl mb-2 block text-emerald-300"></i>
+                                    <p class="text-sm">No deviation records linked to this shipment</p>
+                                </div>
+
+                                <div *ngIf="!loadingLinkedDeviations && linkedDeviations.length > 0" class="space-y-3">
+                                    <div *ngFor="let dev of linkedDeviations"
+                                         class="border rounded-lg p-4 hover:bg-neutral-50 cursor-pointer transition-colors"
+                                         (click)="navigateToDeviation(dev.id)">
+                                        <div class="flex items-start justify-between">
+                                            <div class="flex-1">
+                                                <div class="flex items-center gap-3 mb-1">
+                                                    <span class="font-mono font-medium text-lime-600">{{ dev.deviationNumber }}</span>
+                                                    <span class="text-xs px-2 py-0.5 rounded font-medium"
+                                                        [ngClass]="{
+                                                            'bg-red-100 text-red-700': dev.status === 'Open',
+                                                            'bg-amber-100 text-amber-700': dev.status === 'In Progress',
+                                                            'bg-blue-100 text-blue-700': dev.status === 'Under Review',
+                                                            'bg-green-100 text-green-700': dev.status === 'Closed',
+                                                            'bg-neutral-100 text-neutral-600': dev.status === 'Cancelled'
+                                                        }">
+                                                        {{ dev.status }}
+                                                    </span>
+                                                    <span class="text-xs px-2 py-0.5 rounded font-medium"
+                                                        [ngClass]="{
+                                                            'bg-amber-50 text-amber-700': dev.source === 'Fabricator',
+                                                            'bg-red-50 text-red-700': dev.source === 'TestLab',
+                                                            'bg-blue-50 text-blue-700': dev.source === 'Internal'
+                                                        }">
+                                                        {{ dev.source === 'TestLab' ? 'Test Lab' : dev.source }}
+                                                    </span>
+                                                </div>
+                                                <p *ngIf="dev.description" class="text-sm text-neutral-600 mt-1 line-clamp-2">{{ dev.description }}</p>
+                                                <div class="flex gap-4 mt-2 text-xs text-neutral-500">
+                                                    <span *ngIf="dev.dateOpened">Opened: {{ dev.dateOpened | date: 'mediumDate' }}</span>
+                                                    <span *ngIf="dev.lotNumber">Lot: {{ dev.lotNumber }}</span>
+                                                    <span *ngIf="dev.product?.productName">Product: {{ dev.product.productName }}</span>
+                                                </div>
                                             </div>
-                                            <p *ngIf="dev.description" class="text-sm text-neutral-600 mt-1 line-clamp-2">{{ dev.description }}</p>
-                                            <div class="flex gap-4 mt-2 text-xs text-neutral-500">
-                                                <span *ngIf="dev.dateOpened">Opened: {{ dev.dateOpened | date: 'mediumDate' }}</span>
-                                                <span *ngIf="dev.lotNumber">Lot: {{ dev.lotNumber }}</span>
-                                                <span *ngIf="dev.product?.productName">Product: {{ dev.product.productName }}</span>
-                                            </div>
+                                            <i class="pi pi-chevron-right text-neutral-400 mt-1"></i>
                                         </div>
-                                        <i class="pi pi-chevron-right text-neutral-400 mt-1"></i>
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- RIGHT: Possible Deviations or Reworks (AI Detection) -->
+                            <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-semibold">Possible Deviations or Reworks</h3>
+                                    <button
+                                        class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
+                                        (click)="regenerateDeviationDetection('mentions')"
+                                        [disabled]="regeneratingDeviationMentions || loadingDeviationMentions">
+                                        <i class="pi pi-refresh" [ngClass]="{'pi-spin': regeneratingDeviationMentions}"></i>
+                                        Re-analyze
+                                    </button>
+                                </div>
+                                <p class="text-xs text-neutral-500 mb-4">
+                                    AI-detected deviation or rework references found within ingested documents.
+                                </p>
+
+                                <!-- Loading state -->
+                                <div *ngIf="loadingDeviationMentions || regeneratingDeviationMentions" class="text-sm text-neutral-500 flex items-center gap-2 py-4">
+                                    <i class="pi pi-spin pi-spinner"></i>
+                                    {{ regeneratingDeviationMentions ? 'Analyzing documents...' : 'Loading results...' }}
+                                </div>
+
+                                <!-- No results / not yet analyzed -->
+                                <ng-container *ngIf="!loadingDeviationMentions && !regeneratingDeviationMentions">
+                                    <div *ngIf="!deviationDetectionMentions || deviationDetectionMentions.status === 'pending'"
+                                         class="text-center py-6 text-neutral-500">
+                                        <i class="pi pi-search text-2xl mb-2 block text-neutral-300"></i>
+                                        <p class="text-sm">No analysis run yet. Click Re-analyze to scan documents.</p>
+                                    </div>
+
+                                    <div *ngIf="deviationDetectionMentions?.status === 'failed'"
+                                         class="text-center py-6 text-neutral-500">
+                                        <i class="pi pi-exclamation-triangle text-2xl mb-2 block text-amber-400"></i>
+                                        <p class="text-sm">Analysis failed. Click Re-analyze to try again.</p>
+                                    </div>
+
+                                    <div *ngIf="deviationDetectionMentions?.status === 'completed'">
+                                        <!-- AI Summary -->
+                                        <div *ngIf="deviationDetectionMentions.aiSummary" class="bg-neutral-50 border rounded-lg p-3 mb-4">
+                                            <p class="text-xs text-neutral-600">{{ deviationDetectionMentions.aiSummary }}</p>
+                                        </div>
+
+                                        <!-- Empty results -->
+                                        <div *ngIf="!deviationDetectionMentions.deviationsFound?.length" class="text-center py-6 text-neutral-500">
+                                            <i class="pi pi-check-circle text-2xl mb-2 block text-emerald-300"></i>
+                                            <p class="text-sm">No deviation or rework references detected in documents.</p>
+                                        </div>
+
+                                        <!-- Results list -->
+                                        <div *ngIf="deviationDetectionMentions.deviationsFound?.length" class="space-y-3">
+                                            <div *ngFor="let item of deviationDetectionMentions.deviationsFound"
+                                                 class="border rounded-lg p-4 transition-colors">
+                                                <div class="flex items-start justify-between mb-2">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="text-xs px-2 py-0.5 rounded font-medium"
+                                                            [ngClass]="{
+                                                                'bg-red-100 text-red-700': item.severity === 'critical',
+                                                                'bg-orange-100 text-orange-700': item.severity === 'high',
+                                                                'bg-amber-100 text-amber-700': item.severity === 'medium',
+                                                                'bg-blue-100 text-blue-700': item.severity === 'low'
+                                                            }">
+                                                            {{ item.severity | titlecase }}
+                                                        </span>
+                                                        <span *ngIf="item.deviationNumber" class="font-mono text-xs text-lime-600 font-medium">
+                                                            {{ item.deviationNumber }}
+                                                        </span>
+                                                        <span *ngIf="item.deviationStatus" class="text-xs text-neutral-500">
+                                                            ({{ item.deviationStatus }})
+                                                        </span>
+                                                    </div>
+                                                    <span class="text-xs px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-500 whitespace-nowrap ml-2">
+                                                        {{ (item.confidence * 100) | number:'1.0-0' }}%
+                                                    </span>
+                                                </div>
+                                                <p class="text-sm font-medium text-neutral-800 mb-1">{{ item.title }}</p>
+                                                <p class="text-sm text-neutral-600 line-clamp-2">{{ item.description }}</p>
+                                                <div *ngIf="item.documentsInvolved?.length" class="mt-2 text-xs text-neutral-500">
+                                                    Documents: {{ item.documentsInvolved.join(', ') }}
+                                                </div>
+                                                <p *ngIf="item.recommendation" class="mt-2 text-xs text-neutral-500 italic">
+                                                    {{ item.recommendation }}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <!-- Analyzed timestamp -->
+                                        <p *ngIf="deviationDetectionMentions.analyzedAt" class="text-xs text-neutral-400 mt-4 text-right">
+                                            Last analyzed: {{ deviationDetectionMentions.analyzedAt | date: 'medium' }}
+                                        </p>
+                                    </div>
+                                </ng-container>
+                            </div>
+
                         </div>
                     </p-tabPanel>
 
@@ -2704,8 +2823,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         previouslyReviewedStatus: 'N/A',
         previouslyReviewedRef: 'N/A',
         // Multi-deviation arrays (replaces flat fabricator deviation/rework/lab deviation fields)
-        fabricatorDeviations: [] as Array<{ number: string; approved: string; details: string; documentId: string | null }>,
-        fabricatorReworks: [] as Array<{ number: string; approved: string; details: string; documentId: string | null }>,
+        fabricatorDeviations: [] as Array<{ number: string; approved: string; details: string; documentId: string | null; isExtracted?: boolean }>,
+        fabricatorReworks: [] as Array<{ number: string; approved: string; details: string; documentId: string | null; isExtracted?: boolean }>,
         warehouseReceivingApprovedStatus: 'N/A',
         warehouseReceivingDetails: 'N/A',
         temperatureDataApprovedStatus: 'N/A',
@@ -2730,7 +2849,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         physicalInspectionChecklistDocumentId: null,
 
         // Disposition fields
-        labDeviations: [] as Array<{ number: string; approved: string; details: string; documentId: string | null }>,
+        labDeviations: [] as Array<{ number: string; approved: string; details: string; documentId: string | null; isExtracted?: boolean }>,
         deviationsClosedStatus: 'N/A',
         dispositionComments: 'N/A'
     };
@@ -5866,7 +5985,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (!Array.isArray(this.documentProvision[type])) {
             this.documentProvision[type] = [];
         }
-        this.documentProvision[type].push({ number: '', approved: 'N/A', details: '', documentId: null });
+        this.documentProvision[type].push({ number: '', approved: 'N/A', details: '', documentId: null, isExtracted: false });
         this.onDeviationEntryChange();
     }
 

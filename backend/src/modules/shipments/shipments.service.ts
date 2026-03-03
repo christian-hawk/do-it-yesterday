@@ -5158,9 +5158,18 @@ export class ShipmentsService {
             return;
         }
 
+        let deviationNumber: string | undefined;
+        let isExtracted = false;
+        let arrayKey: string | undefined;
+
         if (documentType === 'FabricatorDeviation') {
+            const rawNumber = fm['reportIdentification.deviationNumber'];
+            deviationNumber = rawNumber || `FD-${shipmentId.slice(0, 8)}`;
+            isExtracted = !!rawNumber;
+            arrayKey = 'fabricator_deviations';
+
             await this.deviationsService.upsertFromDocument({
-                deviationNumber: fm['reportIdentification.deviationNumber'] || `FD-${shipmentId.slice(0, 8)}`,
+                deviationNumber,
                 productId: shipment.productId,
                 shipmentId,
                 source: 'Fabricator',
@@ -5176,13 +5185,18 @@ export class ShipmentsService {
             });
             this.logger.log(`Auto-created Fabricator deviation from document ${documentId}`);
         } else if (documentType === 'LabDeviation') {
+            const rawNumber = fm['reportIdentification.investigationNumber'];
+            deviationNumber = rawNumber || `LD-${shipmentId.slice(0, 8)}`;
+            isExtracted = !!rawNumber;
+            arrayKey = 'lab_deviations';
+
             const testName = fm['oosDetails.testName'] || '';
             const result = fm['oosDetails.result'] || '';
             const spec = fm['oosDetails.specification'] || '';
             const description = `OOS: ${testName} — Result: ${result} (Spec: ${spec})`.trim();
 
             await this.deviationsService.upsertFromDocument({
-                deviationNumber: fm['reportIdentification.investigationNumber'] || `LD-${shipmentId.slice(0, 8)}`,
+                deviationNumber,
                 productId: shipment.productId,
                 shipmentId,
                 source: 'TestLab',
@@ -5195,6 +5209,34 @@ export class ShipmentsService {
                     : new Date(),
             });
             this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
+        }
+
+        // Sync deviation number and isExtracted flag back to document_provisions JSONB
+        if (arrayKey && deviationNumber) {
+            try {
+                const provisionResult = await this.shipmentsRepository.manager.query(
+                    `SELECT document_provisions FROM shipments WHERE id = $1 AND deleted_at IS NULL`,
+                    [shipmentId],
+                );
+                const provisions = provisionResult[0]?.document_provisions;
+                if (provisions) {
+                    const arr = provisions[arrayKey];
+                    if (Array.isArray(arr)) {
+                        const entry = arr.find((e: any) => e.documentId === documentId);
+                        if (entry) {
+                            entry.number = deviationNumber;
+                            entry.isExtracted = isExtracted;
+                            await this.shipmentsRepository.manager.query(
+                                `UPDATE shipments SET document_provisions = $1, updated_at = now() WHERE id = $2`,
+                                [JSON.stringify(provisions), shipmentId],
+                            );
+                            this.logger.log(`Synced deviation number to document_provisions for document ${documentId}`);
+                        }
+                    }
+                }
+            } catch (err) {
+                this.logger.warn(`Failed to sync deviation number to document_provisions: ${err.message}`);
+            }
         }
     }
 
