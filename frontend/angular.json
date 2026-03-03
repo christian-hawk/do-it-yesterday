@@ -131,7 +131,8 @@
                     "options": {
                         "polyfills": [
                             "zone.js",
-                            "zone.js/testing"
+                            "zone.js/testing",
+                            "reflect-metadata"
                         ],
                         "tsConfig": "tsconfig.spec.json",
                         "inlineStyleLanguage": "css",
