@@ -697,16 +697,14 @@ interface ShipmentDetail {
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
-                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full"
-                                                       [(ngModel)]="entry.number"
-                                                       (change)="onDeviationEntryChange()"
-                                                       placeholder="e.g., DEV-2024-001"
-                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
-                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
+                                                       [ngModel]="entry.number"
+                                                       readonly
+                                                       placeholder="Auto-populated from document" />
                                             </div>
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
-                                                <select class="border rounded px-3 py-2 text-sm w-full"
+                                                <select class="border rounded px-3 py-2 text-sm w-full bg-white"
                                                         [(ngModel)]="entry.approved"
                                                         (change)="onDeviationEntryChange()"
                                                         *canAccess="'update'" canAccessSubject="'shipments'">
@@ -719,7 +717,7 @@ interface ShipmentDetail {
                                         </div>
                                         <div *ngIf="entry.approved === 'No'" class="mt-3">
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Details (Not Approved)</label>
-                                            <textarea class="border rounded px-3 py-2 text-sm w-full" rows="2"
+                                            <textarea class="border rounded px-3 py-2 text-sm w-full bg-white" rows="2"
                                                       [(ngModel)]="entry.details"
                                                       (change)="onDeviationEntryChange()"
                                                       placeholder="Provide details..."
@@ -791,16 +789,14 @@ interface ShipmentDetail {
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Rework #</label>
-                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full"
-                                                       [(ngModel)]="entry.number"
-                                                       (change)="onDeviationEntryChange()"
-                                                       placeholder="e.g., RW-2024-001"
-                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
-                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
+                                                       [ngModel]="entry.number"
+                                                       readonly
+                                                       placeholder="Auto-populated from document" />
                                             </div>
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
-                                                <select class="border rounded px-3 py-2 text-sm w-full"
+                                                <select class="border rounded px-3 py-2 text-sm w-full bg-white"
                                                         [(ngModel)]="entry.approved"
                                                         (change)="onDeviationEntryChange()"
                                                         *canAccess="'update'" canAccessSubject="'shipments'">
@@ -813,7 +809,7 @@ interface ShipmentDetail {
                                         </div>
                                         <div *ngIf="entry.approved === 'No'" class="mt-3">
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Details (Not Approved)</label>
-                                            <textarea class="border rounded px-3 py-2 text-sm w-full" rows="2"
+                                            <textarea class="border rounded px-3 py-2 text-sm w-full bg-white" rows="2"
                                                       [(ngModel)]="entry.details"
                                                       (change)="onDeviationEntryChange()"
                                                       placeholder="Provide details..."
@@ -1150,16 +1146,14 @@ interface ShipmentDetail {
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div>
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
-                                            <input type="text" class="border rounded px-3 py-2 text-sm w-full"
-                                                   [(ngModel)]="entry.number"
-                                                   (change)="onDeviationEntryChange()"
-                                                   placeholder="e.g., LAB-2024-001"
-                                                   *canAccess="'update'" canAccessSubject="'shipments'" />
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                            <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
+                                                   [ngModel]="entry.number"
+                                                   readonly
+                                                   placeholder="Auto-populated from document" />
                                         </div>
                                         <div>
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Available and Acceptable?</label>
-                                            <select class="border rounded px-3 py-2 text-sm w-full"
+                                            <select class="border rounded px-3 py-2 text-sm w-full bg-white"
                                                     [(ngModel)]="entry.approved"
                                                     (change)="onDeviationEntryChange()"
                                                     *canAccess="'update'" canAccessSubject="'shipments'">
@@ -1172,7 +1166,7 @@ interface ShipmentDetail {
                                     </div>
                                     <div *ngIf="entry.approved === 'No'" class="mt-3">
                                         <label class="text-xs font-medium text-neutral-600 mb-1 block">Details (Not Acceptable)</label>
-                                        <textarea class="border rounded px-3 py-2 text-sm w-full" rows="2"
+                                        <textarea class="border rounded px-3 py-2 text-sm w-full bg-white" rows="2"
                                                   [(ngModel)]="entry.details"
                                                   (change)="onDeviationEntryChange()"
                                                   placeholder="Provide details..."
