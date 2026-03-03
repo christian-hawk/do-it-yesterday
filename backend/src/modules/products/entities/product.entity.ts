@@ -22,7 +22,7 @@ import { PackagingComponentsEntity } from './packaging-components.entity';
 import { ChangeControlFormsEntity } from './change-control-forms.entity';
 import { DeviationsEntity } from './deviations.entity';
 import { BatchRecordsEntity } from './batch-records.entity';
-import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
+import { DosageForm, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 
 @Entity('products')
 export class ProductEntity {
@@ -54,13 +54,9 @@ export class ProductEntity {
     @Column({ type: 'varchar', length: 256, nullable: true, name: 'pics_status' })
     picsStatus: string;
 
-    @ApiProperty({ example: 10, description: 'Product size value' })
-    @Column({ type: 'int', nullable: true, name: 'size' })
-    size: number;
-
-    @ApiProperty({ example: 'ML', description: 'Product size unit' })
-    @Column({ type: 'enum', enum: SizeUnit, nullable: true, name: 'size_unit' })
-    sizeUnit: SizeUnit;
+    @ApiProperty({ example: '500 mL', description: 'Product size (free text)' })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'size' })
+    size: string;
 
     @ApiProperty({ example: 'LIQUID', description: 'Product dosage form' })
     @Column({ type: 'enum', enum: DosageForm, nullable: true, name: 'dosage_form' })
@@ -110,7 +106,11 @@ export class ProductEntity {
     @Column({ type: 'text', nullable: true, name: 'uic_description' })
     uicDescription: string;
 
-    @ApiProperty({ example: '2025-01-15', description: 'Expiry date for the Unique Identifier Certificate.', nullable: true })
+    @ApiProperty({
+        example: '2025-01-15',
+        description: 'Expiry date for the Unique Identifier Certificate.',
+        nullable: true,
+    })
     @Column({ type: 'date', nullable: true, name: 'uic_expiry' })
     uicExpiry: Date;
 
@@ -226,7 +226,13 @@ export class ProductEntity {
     versionMinor: number;
 
     @ApiProperty({ description: 'Version string (computed)' })
-    @Column({ type: 'varchar', length: 20, name: 'version_string', generatedType: 'STORED', asExpression: 'version_major || \'.\' || version_minor' })
+    @Column({
+        type: 'varchar',
+        length: 20,
+        name: 'version_string',
+        generatedType: 'STORED',
+        asExpression: "version_major || '.' || version_minor",
+    })
     versionString: string;
 
     @ApiProperty({ description: 'Previous version ID' })
