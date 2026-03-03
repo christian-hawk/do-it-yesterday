@@ -7,6 +7,10 @@ describe('PackagingInspectionPdfService - sizeWithUnit', () => {
     beforeEach(() => {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         service = Object.create(PackagingInspectionPdfService.prototype);
+        // Provide minimal mock for pdfGeneratorService used inside buildTemplateData
+        (service as any).pdfGeneratorService = {
+            formatSigningDateTime: jest.fn().mockReturnValue('03/03/2026'),
+        };
     });
 
     it('should use product.size directly for sizeWithUnit', () => {
