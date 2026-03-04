@@ -1570,7 +1570,17 @@ interface ShipmentDetail {
                             </div>
                         </ng-template>
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getDocumentsForReview().length">
-                            <h3 class="text-lg font-semibold mb-4">Review & Accept Parsed Fields</h3>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold">Review & Accept Parsed Fields</h3>
+                                <button
+                                    class="px-3 py-1.5 rounded border text-sm hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                    (click)="revalidateAllDocuments()"
+                                    [disabled]="isRevalidatingAll"
+                                >
+                                    <i class="pi pi-refresh text-xs" [class.animate-spin]="isRevalidatingAll"></i>
+                                    {{ isRevalidatingAll ? 'Re-validating...' : 'Re-Validate All' }}
+                                </button>
+                            </div>
                             <p class="text-sm text-neutral-600 mb-4">Review the AI-extracted data from each document. Edit values if needed, then click "Accept All" to confirm. Once accepted, you can still edit and click "Update" to save changes.</p>
 
                             <div class="space-y-6">
