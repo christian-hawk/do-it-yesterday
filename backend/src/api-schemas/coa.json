@@ -241,11 +241,92 @@
               }
             }
           ]
+        },
+        "testing_laboratory": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Name of the testing organization or laboratory that performed the testing. Usually found at the top of the certificate.",
+                  "example": "Gentium Srl"
+                }
+              }
+            }
+          ]
+        },
+        "testing_laboratory_address": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "address of the testing organization or laboratory that performed the testing. Usually found at the top of the certificate under testing laboratory.",
+                  "example": "Piazza XX Settembre, 2 22079 Villa Guardia (CO)Italy"
+                }
+              }
+            }
+          ]
+        },
+        "specification_number": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Document number or identifier of the product specification referenced by this certificate.",
+                  "aliases": [
+                    "Spec No.",
+                    "Specification No.",
+                    "Specification Number",
+                    "Product Specification No.",
+                    "Spec. No.",
+                    "Document No.",
+                    "Doc. No."
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "specification_revision": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Revision or version of the product specification referenced by this certificate.",
+                  "aliases": [
+                    "Spec Rev.",
+                    "Revision",
+                    "Rev.",
+                    "Specification Revision",
+                    "Version",
+                    "Ver.",
+                    "Document Version"
+                  ]
+                }
+              }
+            }
+          ]
         }
       },
       "required": [
         "product_name",
-        "batch_lot_number"
+        "batch_lot_number",
+        "testing_laboratory"
       ]
     },
     "test_results": {
@@ -291,6 +372,7 @@
                     "description": "Specific attribute or test performed.",
                     "aliases": [
                       "Test",
+                      "Name",
                       "Determinations",
                       "Identifications",
                       "Descriptions"
@@ -313,6 +395,7 @@
                     "aliases": [
                       "Specification",
                       "Specifications",
+                      "Acceptance Criteria",
                       "Limit"
                     ]
                   }
@@ -375,6 +458,7 @@
                     "description": "Analytical method or reference used.",
                     "aliases": [
                       "Method",
+                      "Analysis",
                       "Test method No.",
                       "Pharmacopoeial reference",
                       "SOP",
@@ -436,6 +520,8 @@
           }
         },
         "required": [
+          "method",
+          "specification",
           "parameter",
           "result"
         ]

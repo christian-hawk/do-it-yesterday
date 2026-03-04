@@ -9,7 +9,6 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
 import { Button } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
-import { CheckboxModule } from 'primeng/checkbox';
 
 export interface OrganizationRoleData {
     organizationId: string;
@@ -33,7 +32,6 @@ export interface OrganizationRoleData {
         Button,
         DropdownModule,
         TextareaModule,
-        CheckboxModule,
     ],
     template: `
         <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl">
@@ -73,13 +71,6 @@ export interface OrganizationRoleData {
                             placeholder="Select role type"
                             class="w-full"
                         />
-                    </div>
-
-                    <div *ngIf="!organizationSelectorInCreateMode">
-                        <label class="block mb-2">
-                            <input type="checkbox" formControlName="isPrimaryForRole" class="mr-2" />
-                            Primary for this role
-                        </label>
                     </div>
 
                     <div *ngIf="!organizationSelectorInCreateMode">

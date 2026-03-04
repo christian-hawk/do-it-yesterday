@@ -1,10 +1,10 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards, Res } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { Response } from 'express';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
-import { PaginationQueryDto } from '@qc/shared/dto/backend';
-import { DeviationsService } from '../services';
+import { DeviationsService, DeviationQueryDto, DeviationStatsDto } from '../services/deviations.service';
 import { DeviationsEntity } from '../entities';
 
 @ApiTags('Deviations')
@@ -13,6 +13,13 @@ import { DeviationsEntity } from '../entities';
 @ApiBearerAuth()
 export class DeviationsController {
     constructor(private readonly deviationsService: DeviationsService) {}
+
+    @Get('stats')
+    @ApiOperation({ summary: 'Get deviation statistics' })
+    @ApiResponse({ status: 200, description: 'Deviation statistics retrieved successfully' })
+    async getStats(): Promise<DeviationStatsDto> {
+        return await this.deviationsService.getStats();
+    }
 
     @Post()
     @ApiOperation({ summary: 'Create a new deviation' })
@@ -23,14 +30,31 @@ export class DeviationsController {
     }
 
     @Get()
-    @ApiOperation({ summary: 'Get all deviations with pagination' })
+    @ApiOperation({ summary: 'Get all deviations with pagination and filtering' })
+    @ApiQuery({ name: 'status', required: false })
+    @ApiQuery({ name: 'source', required: false })
+    @ApiQuery({ name: 'productId', required: false })
+    @ApiQuery({ name: 'dateFrom', required: false })
+    @ApiQuery({ name: 'dateTo', required: false })
     @ApiPaginatedResponse(DeviationsEntity, { description: 'Deviations retrieved successfully' })
-    async findAll(@Query() query: PaginationQueryDto) {
+    async findAll(@Query() query: DeviationQueryDto) {
         const results = await this.deviationsService.findAll(query);
         return {
             ...results,
             items: plainToInstance(DeviationsEntity, results.items),
         };
+    }
+
+    @Get('export/pdf/:id')
+    @ApiOperation({ summary: 'Export a deviation as PDF' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    async exportPdf(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response): Promise<void> {
+        const buffer = await this.deviationsService.generatePdf(id);
+        res.set({
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename=deviation-${id}.pdf`,
+        });
+        res.send(buffer);
     }
 
     @Get(':id')

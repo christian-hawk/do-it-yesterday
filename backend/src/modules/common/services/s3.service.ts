@@ -111,6 +111,7 @@ export class S3Service {
             | { type: 'mpd'; file: Express.Multer.File; documentId: string }
             | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
             | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
+            | { type: 'sample-request-summary'; file: Express.Multer.File; productId: string; documentId: string }
             | { type: 'signature'; file: Express.Multer.File; documentId: string },
     ): Promise<{ storageUri: string; sha256: string }>;
     async uploadDocument(
@@ -144,6 +145,7 @@ export class S3Service {
                 | { type: 'mpd'; file: Express.Multer.File; documentId: string }
                 | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
                 | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
+                | { type: 'sample-request-summary'; file: Express.Multer.File; productId: string; documentId: string }
                 | { type: 'signature'; file: Express.Multer.File; documentId: string };
 
             const { file } = options as any;
@@ -182,6 +184,13 @@ export class S3Service {
                 };
             } else if (options.type === 'finished-product-specification') {
                 key = `finished-product-specifications/${options.productId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    productId: options.productId,
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'sample-request-summary') {
+                key = `sample-request-summaries/${options.productId}/${options.documentId}/${file.originalname}`;
                 metadata = {
                     productId: options.productId,
                     documentId: options.documentId,
@@ -306,6 +315,27 @@ export class S3Service {
             this.logger.error(`Failed to delete document from S3: ${error.message}`, error.stack);
             throw error;
         }
+    }
+
+    /**
+     * Download a file from S3 as a Buffer
+     */
+    async downloadFileBuffer(storageUri: string): Promise<Buffer> {
+        const { bucket, key } = this.parseS3Uri(storageUri);
+
+        const response = await this.s3Client.send(
+            new GetObjectCommand({
+                Bucket: bucket,
+                Key: key,
+            }),
+        );
+
+        const byteArray = await response.Body?.transformToByteArray();
+        if (!byteArray) {
+            throw new Error('Empty response from S3');
+        }
+
+        return Buffer.from(byteArray);
     }
 
     /**

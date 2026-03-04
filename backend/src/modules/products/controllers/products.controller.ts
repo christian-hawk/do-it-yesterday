@@ -440,6 +440,114 @@ export class ProductController {
         };
     }
 
+    @Post('sample-request-summary/upload')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Upload Sample Request Summary document (PDF) for AI processing and extraction' })
+    @ApiBody({
+        description:
+            'Sample Request Summary document upload. Use multipart/form-data with fields: file (file), clientRecordId (string UUID), and version info.',
+        schema: {
+            type: 'object',
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                    description: 'The PDF file to upload',
+                },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Client Record ID to process products for.',
+                },
+                targetVersionMajor: {
+                    type: 'number',
+                    description: 'Target major version number',
+                },
+                targetVersionMinor: {
+                    type: 'number',
+                    description: 'Target minor version number',
+                },
+                upgradeMajor: {
+                    type: 'boolean',
+                    description: 'Whether to upgrade major version',
+                },
+                comment: {
+                    type: 'string',
+                    description: 'Optional comment for version change',
+                },
+            },
+            required: ['file', 'clientRecordId', 'targetVersionMajor', 'targetVersionMinor'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully and sent to ML pipeline for processing' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadSampleRequestSummary(
+        @UploadedFile() file: Express.Multer.File,
+        @Body()
+        body: {
+            clientRecordId: string;
+            targetVersionMajor?: string;
+            targetVersionMinor?: string;
+            upgradeMajor?: string | boolean;
+            comment?: string;
+        },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        if (!body?.clientRecordId) {
+            throw new BadRequestException('clientRecordId is required');
+        }
+
+        const allowedMimeTypes = ['application/pdf'];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF files are allowed');
+        }
+
+        validateFileContent(file);
+
+        const versionConfig = {
+            targetVersionMajor: body.targetVersionMajor ? parseInt(body.targetVersionMajor) : undefined,
+            targetVersionMinor: body.targetVersionMinor ? parseInt(body.targetVersionMinor) : undefined,
+            upgradeMajor: body.upgradeMajor === 'true' || body.upgradeMajor === true,
+            comment: body.comment,
+        };
+
+        return await this.productService.processSampleRequestSummaryDocument(file, userId, body.clientRecordId, versionConfig);
+    }
+
+    @Public()
+    @Post('sample-request-summary/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Sample Request Summary document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleSampleRequestSummaryMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleSampleRequestSummaryMLCallback(documentId, payload);
+    }
+
+    @Get('sample-request-summary/documents/in-process')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all Sample Request Summary documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getSampleRequestSummaryInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('SAMPLE_REQUEST_SUMMARY');
+    }
+
     @Post('approved-carriers/upload')
     @HttpCode(HttpStatus.OK)
     @UseInterceptors(FileInterceptor('file'))

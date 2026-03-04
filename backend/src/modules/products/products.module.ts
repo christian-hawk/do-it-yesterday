@@ -9,6 +9,7 @@ import { NotificationsModule } from '@qc/modules/notifications';
 import { AuditModule } from '@qc/modules/audit';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
+import { PdfGeneratorService } from '@qc/modules/shipments/services/pdf-generator.service';
 import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import {
@@ -134,6 +135,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
+        PdfGeneratorService,
     ],
     exports: [
         ProductService,

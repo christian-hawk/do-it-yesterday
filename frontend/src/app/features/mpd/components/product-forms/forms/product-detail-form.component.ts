@@ -240,23 +240,10 @@ import { ChangeControlFormsResponseDto } from '@/app/core/services/change-contro
 
                             <div>
                                 <label class="block mb-2">Size</label>
-                                <p-inputNumber
+                                <input
+                                    pInputText
                                     formControlName="size"
-                                    placeholder="Product size"
-                                    [showButtons]="false"
-                                    [min]="0"
-                                    class="w-full"
-                                />
-                            </div>
-
-                            <div>
-                                <label class="block mb-2">Size Unit</label>
-                                <p-dropdown
-                                    formControlName="sizeUnit"
-                                    [options]="formService.sizeUnitOptions"
-                                    optionLabel="label"
-                                    optionValue="value"
-                                    [showClear]="true"
+                                    placeholder="e.g., 500 mL, 30 tablets"
                                     class="w-full"
                                 />
                             </div>

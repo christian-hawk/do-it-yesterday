@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
-import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository, } from '../repositories';
+import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository } from '../repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
@@ -21,7 +21,7 @@ import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
-import { EntityType, OrganizationType,TESTER_ORGANIZATION_TYPES, SizeUnit, UserRole } from '@qc/shared/enums';
+import { EntityType, OrganizationType, TESTER_ORGANIZATION_TYPES, UserRole } from '@qc/shared/enums';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { ProductVersioningService } from './product-versioning.service';
@@ -47,7 +47,7 @@ export class ProductService {
             { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
             { field: 'labellers', type: OrganizationType.PRIMARY_LABELER },
             { field: 'finished_product_testers', type: OrganizationType.TESTER_RELEASE, isPrimaryDefault: true },
-            { field: 'identity_testers', type: OrganizationType.TESTER_ID},
+            { field: 'identity_testers', type: OrganizationType.TESTER_ID },
             { field: 'microbial_testers', type: OrganizationType.TESTER_RELEASE_MICRO },
             { field: 'canadian_labs', type: OrganizationType.TESTER_FULL_TEST },
             { field: 'confirmatory_testers', type: OrganizationType.TESTER_CONFIRMATORY },
@@ -1193,6 +1193,7 @@ export class ProductService {
                 isConfirmatory: r.isConfirmatory ?? false,
                 isIdentity: r.isIdentity ?? false,
                 isFull: r.isFull ?? false,
+                testingOrganizationId: r.testingOrganizationId || null,
             };
 
             if (this.isUuid(r.id)) {
@@ -1370,10 +1371,14 @@ export class ProductService {
             const payload: any = {
                 productId,
                 packageSize: r.packageSize,
-                qtyForTesting: r.qtyForTesting,
+                qtyForFullTesting: r.qtyForFullTesting ?? r.qtyForTesting,
                 qtyForIdTesting: r.qtyForIdTesting,
+                qtyForPackagingId: r.qtyForPackagingId,
+                qtyForLabTesting: r.qtyForLabTesting,
                 qtyForQc: r.qtyForQc,
-                qtyForRetains: r.qtyForRetains,
+                qtyForRetainsFull: r.qtyForRetainsFull ?? r.qtyForRetains,
+                qtyForRetainsId: r.qtyForRetainsId,
+                qtyForRetainsLab: r.qtyForRetainsLab,
                 qtyForOtherSamples: r.qtyForOtherSamples,
                 noteForIdTesting: r.noteForIdTesting,
                 noteForTesting: r.noteForTesting,
@@ -2220,6 +2225,62 @@ export class ProductService {
         };
     }
 
+    /**
+     * Sync/create specification entry in Master Product Database within a transaction
+     */
+    private async syncSpecificationEntryInTransaction(
+        productId: string,
+        documentNumber: string,
+        documentVersion: string | null,
+        manager: any,
+    ): Promise<void> {
+        try {
+            // Check if specification already exists
+            const existingSpec = await manager.query(
+                `SELECT id, document_number, revision
+                 FROM specifications
+                 WHERE product_id = $1
+                   AND specification_type = 'Finished Product Specification'
+                   AND deleted_at IS NULL
+                 LIMIT 1`,
+                [productId],
+            );
+
+            if (existingSpec && existingSpec.length > 0) {
+                // Update existing specification with latest document info
+                await manager.query(
+                    `UPDATE specifications
+                     SET document_number = $1,
+                         revision = COALESCE($2, revision),
+                         is_current_version = true,
+                         updated_at = NOW()
+                     WHERE id = $3`,
+                    [documentNumber, documentVersion, existingSpec[0].id],
+                );
+                this.logger.log(
+                    `Updated existing specification entry for product ${productId}: ${documentNumber} (${documentVersion})`,
+                );
+            } else {
+                // Create new specification entry
+                await manager.query(
+                    `INSERT INTO specifications
+                        (id, product_id, specification_type, document_number, revision, is_current_version, created_at, updated_at)
+                     VALUES (gen_random_uuid(), $1, 'Finished Product Specification', $2, $3, true, NOW(), NOW())`,
+                    [productId, documentNumber, documentVersion],
+                );
+                this.logger.log(
+                    `Created new specification entry for product ${productId}: ${documentNumber} (${documentVersion})`,
+                );
+            }
+        } catch (error) {
+            // Log error but don't fail the entire review process
+            this.logger.error(
+                `Failed to sync specification entry for product ${productId}: ${error.message}`,
+                error.stack,
+            );
+        }
+    }
+
     async handleFinishedProductSpecificationMLCallback(documentId: string, payload: any): Promise<any> {
         this.logger.log(
             `Received ML callback for Finished Product Specification document ${documentId}: ${JSON.stringify(payload)}`,
@@ -2489,6 +2550,427 @@ export class ProductService {
                         message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
                         actionUrl: `/mpd/products/${doc.productId}`,
                         metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message, productId: doc.productId },
+                    });
+                }
+                throw error;
+            }
+        }
+
+        return { status: 'unknown' };
+    }
+
+    async processSampleRequestSummaryDocument(
+        file: Express.Multer.File,
+        userId: string,
+        clientRecordId: string,
+        versionConfig: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+            comment?: string;
+        },
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        const doc = await this.mpdDocumentsRepository.save({
+            type: 'SampleRequestSummary',
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            storageUri: null,
+            uploadedAt: new Date(),
+            uploadedBy: userId,
+            parseStatus: 'Pending',
+            versionConfig: { ...versionConfig, clientRecordId, userId },
+        } as any);
+
+        try {
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'sample-request-summary',
+                file,
+                productId: clientRecordId,
+                documentId: doc.id,
+            });
+
+            await this.mpdDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    storageUri,
+                    sha256,
+                } as any,
+            );
+
+            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/sample-request-summary/documents/${doc.id}/ml-callback`;
+
+            const schema = await this.mlPipelineService.loadAndEnrichSchema('SampleRequestSummary', {});
+
+            const mlResponse = await this.mlPipelineService.processDocumentWithCustomSchema(
+                {
+                    documentId: doc.id,
+                    storageUri,
+                    documentType: 'SampleRequestSummary',
+                    callbackUrl,
+                },
+                schema,
+            );
+
+            await this.mpdDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    parseStatus: 'Parsing',
+                    mlJobId: mlResponse.jobId,
+                    mlJobStatus: 'PENDING',
+                    mlProcessingStartedAt: new Date(),
+                } as any,
+            );
+
+            return {
+                documentId: doc.id,
+                clientRecordId,
+                documentType: 'SampleRequestSummary',
+                status: 'processing',
+                mlJobId: mlResponse.jobId,
+                message: 'Sample request summary uploaded and sent to ML pipeline for processing',
+            };
+        } catch (error) {
+            await this.mpdDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+            this.logger.error(`Failed to process sample request summary document ${doc.id}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    async handleSampleRequestSummaryMLCallback(documentId: string, payload: any): Promise<any> {
+        this.logger.log(`Received ML callback for Sample Request Summary document ${documentId}: ${JSON.stringify(payload)}`);
+
+        const doc = await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        if (!this.mlPipelineService.validateCallbackPayload(payload)) {
+            throw new BadRequestException('Invalid callback payload');
+        }
+
+        const versionConfig = (doc as any).versionConfig || {};
+        const clientRecordId = versionConfig.clientRecordId;
+        const userId = versionConfig.userId || (doc as any).uploadedBy;
+
+        if (!clientRecordId) {
+            throw new BadRequestException('Missing clientRecordId in document versionConfig');
+        }
+
+        if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for Sample Request Summary document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
+            await this.mpdDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    parseStatus: 'Failed',
+                    mlJobStatus: payload.status,
+                    mlProcessingCompletedAt: new Date(),
+                    mlErrorMessage: extractedErrorMessage,
+                } as any,
+            );
+
+            if (userId) {
+                await this.createNotification(userId, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (Sample Request Summary)`,
+                    message: `${(doc as any).filename} • ${extractedErrorMessage}`,
+                    actionUrl: `/mpd/products`,
+                    metadata: { entityType: 'SAMPLE_REQUEST_SUMMARY', documentId, mlJobId: (doc as any).mlJobId, status: payload.status, clientRecordId },
+                });
+            }
+
+            return { status: 'failed', message: extractedErrorMessage };
+        }
+
+        if (payload.status === 'COMPLETED') {
+            try {
+                const jobStatus = (doc as any).mlJobStatus;
+                const alreadyCompletedOnce =
+                    jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                    (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
+                    !!(doc as any).parsedAt;
+
+                if (alreadyCompletedOnce) {
+                    this.logger.warn(`Duplicate completed callback ignored for sample request summary document ${documentId}`);
+                    return {
+                        status: 'success',
+                        confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                    };
+                }
+
+                if (!payload.resultUrl) {
+                    throw new Error('Missing resultUrl in callback payload');
+                }
+
+                const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+                const extractedRows: any[] = Array.isArray(extractedData)
+                    ? extractedData
+                    : extractedData && (extractedData.metadata || extractedData.sample_distributions)
+                        ? [extractedData]
+                        : [];
+
+                const normalizeQtyString = (value: any): string | null => {
+                    if (value === null || value === undefined) {
+                        return null;
+                    }
+
+                    if (typeof value === 'number' && Number.isFinite(value)) {
+                        return String(value);
+                    }
+
+                    if (typeof value === 'string') {
+                        const trimmed = value.trim();
+                        if (!trimmed) {
+                            return null;
+                        }
+                        const upper = trimmed.toUpperCase();
+                        if (upper === 'N/A' || upper === 'NA') {
+                            return 'NA';
+                        }
+                        return trimmed;
+                    }
+
+                    return String(value);
+                };
+
+                const normalizeRequiredQty = (value: any, fallback: string = 'NA'): string => {
+                    return normalizeQtyString(value) ?? fallback;
+                };
+
+                const normalizeOptionalQty = (value: any): string | null => {
+                    const normalized = normalizeQtyString(value);
+                    return normalized === 'NA' ? null : normalized;
+                };
+
+                const versionComment = versionConfig.comment;
+                const affectedProductIds = new Set<string>();
+
+                await this.productRepository.manager.transaction(async (manager) => {
+                    const oldByProductId = new Map<string, any>();
+
+                    for (const extractedRow of extractedRows) {
+                        const metadata = extractedRow?.metadata || {};
+                        const productName = metadata?.product_name?.value;
+                        const productCode = metadata?.product_code?.value;
+
+                        if (!productName && !productCode) {
+                            continue;
+                        }
+
+                        const distRaw = extractedRow?.sample_distributions;
+                        const sampleDistributions = Array.isArray(distRaw) ? distRaw : distRaw ? [distRaw] : [];
+
+                        this.logger.log(
+                            `Processing sample request for client ${clientRecordId}: productName="${productName}", productCode="${productCode}"`,
+                        );
+
+                        const productRows = await manager.query(
+                            `SELECT p.id
+                             FROM products p
+                             INNER JOIN client_information_record_products cirp ON cirp.product_id = p.id
+                             WHERE cirp.client_information_record_id = $1
+                               AND p.deleted_at IS NULL
+                               AND (
+                                   LOWER(p.product_name) = LOWER($2)
+                                   OR LOWER(p.product_item_code) = LOWER($3)
+                               )`,
+                            [clientRecordId, productName || '', productCode || ''],
+                        );
+
+                        if (productRows.length === 0) {
+                            this.logger.warn(
+                                `No products found for client ${clientRecordId} with name="${productName}" or code="${productCode}"`,
+                            );
+                            continue;
+                        }
+
+                        for (const row of productRows) {
+                            const productId = row.id;
+                            affectedProductIds.add(productId);
+
+                            if (!oldByProductId.has(productId)) {
+                                const oldProductData = await this.fetchCompleteProductData(productId, manager);
+                                oldByProductId.set(productId, oldProductData);
+                            }
+
+                            for (const dist of sampleDistributions) {
+                                const packageSize = dist?.package_size?.value || 'N/A';
+
+                                const sampleRequirement: any = {
+                                    productId,
+                                    packageSize,
+                                    qtyForFullTesting: normalizeRequiredQty(dist?.qty_for_full_testing?.value),
+                                    qtyForIdTesting: normalizeOptionalQty(dist?.qty_for_id_testing?.value),
+                                    qtyForPackagingId: normalizeOptionalQty(dist?.qty_for_packaging_id?.value),
+                                    qtyForLabTesting: normalizeOptionalQty(dist?.qty_for_lab_testing?.value),
+                                    qtyForQc: 'NA',
+                                    qtyForRetainsFull: normalizeRequiredQty(dist?.qty_for_retains_full?.value),
+                                    qtyForRetainsId: normalizeOptionalQty(dist?.qty_for_retains_id?.value),
+                                    qtyForRetainsLab: normalizeOptionalQty(dist?.qty_for_retains_lab?.value),
+                                    qtyForOtherSamples: 'NA',
+                                    noteForIdTesting: null,
+                                    noteForTesting: null,
+                                    noteForQc: null,
+                                    noteForRetains: null,
+                                    noteForOtherSamples: null,
+                                    notes: null,
+                                };
+
+                                const existing = await manager.query(
+                                    `SELECT id
+                                     FROM product_sample_requirements
+                                     WHERE product_id = $1
+                                       AND deleted_at IS NULL
+                                     LIMIT 1`,
+                                    [productId],
+                                );
+
+                                if (existing && existing.length > 0) {
+                                    await manager.query(
+                                        `UPDATE product_sample_requirements
+                                         SET package_size = $1,
+                                             qty_for_full_testing = $2,
+                                             qty_for_id_testing = $3,
+                                             qty_for_packaging_id = $4,
+                                             qty_for_lab_testing = $5,
+                                             qty_for_retains_full = $6,
+                                             qty_for_retains_id = $7,
+                                             qty_for_retains_lab = $8,
+                                             updated_at = NOW()
+                                         WHERE id = $9`,
+                                        [
+                                            packageSize,
+                                            sampleRequirement.qtyForFullTesting,
+                                            sampleRequirement.qtyForIdTesting,
+                                            sampleRequirement.qtyForPackagingId,
+                                            sampleRequirement.qtyForLabTesting,
+                                            sampleRequirement.qtyForRetainsFull,
+                                            sampleRequirement.qtyForRetainsId,
+                                            sampleRequirement.qtyForRetainsLab,
+                                            existing[0].id,
+                                        ],
+                                    );
+                                } else {
+                                    await manager.getRepository('ProductSampleRequirementsEntity').save(sampleRequirement);
+                                }
+                            }
+                        }
+                    }
+
+                    for (const productId of affectedProductIds) {
+                        const oldProductData = oldByProductId.get(productId);
+                        if (!oldProductData) {
+                            continue;
+                        }
+
+                        const newProductData = await this.fetchCompleteProductData(productId, manager);
+
+                        await this.productVersioningService.trackChanges(
+                            productId,
+                            oldProductData,
+                            newProductData,
+                            versionConfig.targetVersionMajor,
+                            versionConfig.targetVersionMinor,
+                            userId,
+                            manager,
+                            versionComment,
+                        );
+                    }
+                });
+
+                await this.mpdDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parsedAt: new Date(),
+                        parseStatus: 'Parsed',
+                        confidence: payload.confidence ? payload.confidence / 100 : null,
+                        mlJobStatus: 'COMPLETED',
+                        mlProcessingCompletedAt: new Date(),
+                    } as any,
+                );
+
+                if (userId) {
+                    if (affectedProductIds.size > 0) {
+                        await this.createNotification(userId, {
+                            type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                            title: 'Sample request summary processed successfully',
+                            message: `${(doc as any).filename} • ${affectedProductIds.size} product${affectedProductIds.size > 1 ? 's' : ''} updated with sample requirements.`,
+                            actionUrl: `/mpd/products`,
+                            metadata: {
+                                entityType: 'SAMPLE_REQUEST_SUMMARY',
+                                documentId,
+                                mlJobId: (doc as any).mlJobId,
+                                status: 'COMPLETED',
+                                confidence: payload.confidence,
+                                clientRecordId,
+                                productCount: affectedProductIds.size,
+                            },
+                        });
+                    } else {
+                        await this.createNotification(userId, {
+                            type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                            title: 'No products found for sample request',
+                            message: `${(doc as any).filename} • No products matched the extracted product name or code. Please verify the document or create the product first.`,
+                            actionUrl: `/mpd/products`,
+                            metadata: {
+                                entityType: 'SAMPLE_REQUEST_SUMMARY',
+                                documentId,
+                                mlJobId: (doc as any).mlJobId,
+                                status: 'COMPLETED',
+                                confidence: payload.confidence,
+                                clientRecordId,
+                                productCount: 0,
+                            },
+                        });
+                    }
+                }
+
+                return {
+                    status: 'success',
+                    confidence: payload.confidence,
+                    productCount: affectedProductIds.size,
+                };
+            } catch (error) {
+                await this.mpdDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parseStatus: 'Failed',
+                        mlJobStatus: 'FAILED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                    } as any,
+                );
+
+                if (userId) {
+                    await this.createNotification(userId, {
+                        type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                        title: 'Document processing failed (Sample Request Summary)',
+                        message: `${(doc as any).filename} • We couldn't save extracted data. Please retry import or contact support.`,
+                        actionUrl: `/mpd/products`,
+                        metadata: { entityType: 'SAMPLE_REQUEST_SUMMARY', documentId, mlJobId: (doc as any).mlJobId, status: 'FAILED', errorMessage: error.message, clientRecordId },
                     });
                 }
                 throw error;
@@ -2858,6 +3340,16 @@ export class ProductService {
                         this.logger.log(
                             `Updated FPS document ${fpsDocId} metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
                         );
+
+                        // Sync specification entry to Master Product Database
+                        if (documentNumber) {
+                            await this.syncSpecificationEntryInTransaction(
+                                productId,
+                                documentNumber,
+                                documentVersion || null,
+                                manager,
+                            );
+                        }
                     }
                 }
             }
@@ -3813,13 +4305,15 @@ export class ProductService {
         const mahOrgName = mahOrg?.organization_name || 'NA';
         const mahOrganizationId = mahOrgName ? organizationMap.get(mahOrgName) || null : null;
 
-        // Extract size from package_quantity if available, otherwise fall back to variant.size
-        let sizeValue: number | null = null;
-        let sizeUnit: SizeUnit | null = null;
+        // Extract size from package_quantity as free text string
+        let sizeValue: string | null = null;
 
         if (variant.package_quantity?.value && variant.package_quantity?.unit) {
-            sizeValue = variant.package_quantity.value;
-            sizeUnit = this.mapSizeUnitFromString(variant.package_quantity.unit);
+            sizeValue = `${variant.package_quantity.value} ${variant.package_quantity.unit}`;
+        } else if (variant.package_quantity?.value) {
+            sizeValue = String(variant.package_quantity.value);
+        } else if (variant.package_quantity?.unit) {
+            sizeValue = variant.package_quantity.unit;
         }
 
 
@@ -3954,28 +4448,27 @@ export class ProductService {
                     mra_status = $5,
                     pics_status = $6,
                     size = $7,
-                    size_unit = $8,
-                    dosage_form = $9,
-                    din = $10,
-                    npn = $11,
-                    active_ingredients = $12,
-                    dosage_strength = $13,
-                    shelf_life_months = $14,
-                    schedule = $15,
-                    labelled_storage_conditions = $16,
-                    upc_gtin = $17,
-                    mah_organization_id = $18,
-                    batch_sizes = $19,
-                    general_comments = $20,
-                    uic_description = $21,
-                    uic_expiry = $22,
-                    qc_gvp_responsible_for_pv = $23,
-                    qc_regulatory_responsible_for_product_lifecycle = $24,
-                    version_major = $25,
-                    version_minor = $26,
+                    dosage_form = $8,
+                    din = $9,
+                    npn = $10,
+                    active_ingredients = $11,
+                    dosage_strength = $12,
+                    shelf_life_months = $13,
+                    schedule = $14,
+                    labelled_storage_conditions = $15,
+                    upc_gtin = $16,
+                    mah_organization_id = $17,
+                    batch_sizes = $18,
+                    general_comments = $19,
+                    uic_description = $20,
+                    uic_expiry = $21,
+                    qc_gvp_responsible_for_pv = $22,
+                    qc_regulatory_responsible_for_product_lifecycle = $23,
+                    version_major = $24,
+                    version_minor = $25,
                     version_created_at = NOW(),
                     updated_at = NOW()
-                 WHERE id = $27`,
+                 WHERE id = $26`,
                 [
                     productBrandName,
                     alternateName || null,
@@ -3984,7 +4477,6 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    sizeUnit,
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
@@ -4054,11 +4546,11 @@ export class ProductService {
             const result = await manager.query(
                 `INSERT INTO products (
                     product_name, alternate_name, client_product_number, product_item_code, mra_status, pics_status,
-                    size, size_unit, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
+                    size, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
                     labelled_storage_conditions, upc_gtin, mah_organization_id, batch_sizes, general_comments,
-                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle,version_major, version_minor, version_created_at
+                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle, version_major, version_minor, version_created_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
                 RETURNING id`,
                 [
                     productBrandName,
@@ -4068,7 +4560,6 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    sizeUnit,
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
@@ -4652,77 +5143,6 @@ export class ProductService {
         return 'OTHER';
     }
 
-    private mapSizeUnitFromString(rawUnit: string | null | undefined): SizeUnit | null {
-        if (!rawUnit || typeof rawUnit !== 'string') {
-            return null;
-        }
-
-        const unitLower = rawUnit.toLowerCase().trim();
-
-        if (unitLower.includes('ml') || unitLower.includes('milliliter')) {
-            return SizeUnit.ML;
-        }
-        if (unitLower === 'gal' || unitLower === 'gl' || unitLower.includes('gallon')) {
-            return SizeUnit.GAL;
-        }
-        if ((unitLower.includes('l') || unitLower.includes('liter')) && !unitLower.includes('ml')) {
-            return SizeUnit.L;
-        }
-        if (unitLower.includes('kg') || unitLower.includes('kilogram')) {
-            return SizeUnit.KG;
-        }
-        if (unitLower.includes('mg') || unitLower.includes('milligram')) {
-            return SizeUnit.MG;
-        }
-        if (
-            (unitLower.includes('g') || unitLower.includes('gram')) &&
-            !unitLower.includes('kg') &&
-            !unitLower.includes('mg')
-        ) {
-            return SizeUnit.G;
-        }
-
-        if (unitLower === 'ct' || unitLower.includes('count')) {
-            return SizeUnit.CT;
-        }
-        if (unitLower.includes('unit')) {
-            return SizeUnit.UNITS;
-        }
-        if (unitLower.includes('piece')) {
-            return SizeUnit.PIECES;
-        }
-
-        if (unitLower.includes('tablet')) {
-            return SizeUnit.TABLETS;
-        }
-        if (unitLower.includes('capsule')) {
-            return SizeUnit.CAPSULES;
-        }
-        if (unitLower.includes('bottle')) {
-            return SizeUnit.BOTTLES;
-        }
-        if (unitLower.includes('vial')) {
-            return SizeUnit.VIALS;
-        }
-        if (unitLower.includes('ampoule')) {
-            return SizeUnit.AMPOULES;
-        }
-        if (unitLower.includes('sachet')) {
-            return SizeUnit.SACHETS;
-        }
-        if (unitLower.includes('tube')) {
-            return SizeUnit.TUBES;
-        }
-        if (unitLower.includes('carton') || unitLower.includes('box')) {
-            return SizeUnit.BOXES;
-        }
-        if (unitLower.includes('pack')) {
-            return SizeUnit.PACKS;
-        }
-
-        return SizeUnit.OTHER;
-    }
-
     /**
      * Helper: Parse date string to Date object
      */
@@ -5019,12 +5439,15 @@ export class ProductService {
                     ptr.is_confirmatory,
                     ptr.is_release,
                     ptr.is_full,
+                    ptr.testing_organization_id,
+                    o.organization_name as testing_organization_name,
                     ptr.test_validation,
                     ptr.test_validation_approval_date,
                     ptr.extraction_confidence,
                     ptr.extraction_notes,
                     ptr.last_extracted_at
              FROM product_testing_requirements ptr
+             LEFT JOIN organizations o ON ptr.testing_organization_id = o.id
              WHERE ptr.product_id = $1
              AND ptr.status = 'Complete'
                AND ptr.deleted_at IS NULL`,
@@ -5041,8 +5464,8 @@ export class ProductService {
         );
 
         const sampleRequirements = await manager.query(
-            `SELECT id, package_size, qty_for_testing, qty_for_id_testing, qty_for_qc,
-                    qty_for_retains, qty_for_other_samples, note_for_testing, note_for_qc,
+            `SELECT id, package_size, qty_for_full_testing, qty_for_id_testing, qty_for_qc,
+                    qty_for_retains_full, qty_for_packaging_id, qty_for_lab_testing, qty_for_retains_id, qty_for_retains_lab, note_for_testing, note_for_qc,
                     note_for_retains, note_for_other_samples, notes
              FROM product_sample_requirements
              WHERE product_id = $1`,

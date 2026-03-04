@@ -23,3 +23,4 @@ export * from './admin-user.service';
 export * from './product.service';
 export * from './organization.service';
 export * from './reports.service';
+export * from './deviations.service';

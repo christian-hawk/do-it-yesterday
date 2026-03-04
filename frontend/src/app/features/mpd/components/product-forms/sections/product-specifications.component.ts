@@ -6,7 +6,6 @@ import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
-import { CheckboxModule } from 'primeng/checkbox';
 import { CalendarModule } from 'primeng/calendar';
 import { TextareaModule } from 'primeng/textarea';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -30,7 +29,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
         TableModule,
         InputTextModule,
         DropdownModule,
-        CheckboxModule,
         CalendarModule,
         TextareaModule,
         ConfirmDialogModule,
@@ -61,7 +59,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                         <th>Revision</th>
                         <th>Date</th>
                         <th>Description</th>
-                        <th>Current</th>
                         <th *ngIf="!readonly" class="w-30">Actions</th>
                     </tr>
                 </ng-template>
@@ -72,15 +69,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                         <td>{{ spec.revision || '-' }}</td>
                         <td>{{ spec.revisionDate ? (spec.revisionDate | date: 'short') : '-' }}</td>
                         <td>{{ spec.description || '-' }}</td>
-                        <td>
-                            <i
-                                class="pi"
-                                [class.pi-check]="spec.isCurrentVersion"
-                                [class.pi-times]="!spec.isCurrentVersion"
-                                [class.text-green-600]="spec.isCurrentVersion"
-                                [class.text-red-600]="!spec.isCurrentVersion"
-                            ></i>
-                        </td>
                         <td *ngIf="!readonly">
                             <div class="flex">
                                 <p-button
@@ -101,7 +89,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td [attr.colspan]="readonly ? 6 : 7" class="text-center text-gray-500 py-4">
+                        <td [attr.colspan]="readonly ? 5 : 6" class="text-center text-gray-500 py-4">
                             No specifications found
                         </td>
                     </tr>
@@ -191,22 +179,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     />
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="flex items-center gap-2">
-                        <p-checkbox formControlName="isMaster" [binary]="true" />
-                        <label>Master Specification</label>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <p-checkbox formControlName="isCurrentVersion" [binary]="true" />
-                        <label>Current Version</label>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <p-checkbox formControlName="regulatoryReviewRequired" [binary]="true" />
-                        <label>Regulatory Review Required</label>
-                    </div>
-                </div>
             </form>
 
             <div class="flex justify-end gap-2 mt-6">
@@ -265,6 +237,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
         { label: 'Incoming Material Inspection Form', value: 'IncomingMaterialInspectionForm' },
         { label: 'Production Data Form', value: 'ProductionDataForm' },
         { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' },
+        { label: 'Master Manufacturing Document', value: 'MasterManufacturingDocument' },
     ];
 
     ngOnInit() {

@@ -44,7 +44,7 @@ export class TestRequestPdfService {
             throw new NotFoundException(`Product with ID "${productId}" not found`);
         }
 
-        const perUnitSize = product?.size ? `${product.size} ${product?.sizeUnit || ''}` : '';
+        const perUnitSize = product?.size || '';
 
         // Fetch all TESTER organizations for this product
         const testerRolesArrays = await Promise.all(
@@ -102,7 +102,7 @@ export class TestRequestPdfService {
         let total = 0;
         let idTestingTotal = 0
         for (const req of sampleRequirements) {
-            const qty = parseInt(req.qtyForTesting, 10);
+            const qty = parseInt(req.qtyForFullTesting, 10);
             const qtyIdTesting = parseInt(req.qtyForIdTesting, 10);
             if (!isNaN(qty)) {
                 total += qty;

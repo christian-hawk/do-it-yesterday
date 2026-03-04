@@ -44,6 +44,9 @@ export enum ValidationType {
     WAREHOUSE_APPROVAL = 'warehouse_approval',
     TESTING_REQUIREMENTS = 'testing_requirements',
     TEST_RESULTS_SPECIFICATION_MATCH = 'test_results_specification_match',
+    TEST_RESULTS_REQUIREMENTS_COUNT = 'test_results_requirements_count',
+    TESTING_LABORATORY_MATCH = 'testing_laboratory_match',
+    TESTING_LABORATORY_ADDRESS_MATCH = 'testing_laboratory_address_match',
     LOT_NUMBER_CONSISTENCY = 'lot_number_consistency',
     STORAGE_CONDITIONS = 'storage_conditions',
     DOSAGE_FORM_MATCH = 'dosage_form_match',
@@ -90,6 +93,9 @@ export enum ValidationType {
     PIP_LOT_NUMBER = 'pip_lot_number', // Validate lot number consistency across documents
     PIP_EXPIRY_DATE = 'pip_expiry_date', // Validate expiry date against product expiry
     PIP_LABEL_CODE = 'pip_label_code', // Informational only - no validation
+
+    // Certificate of Analysis specific validations
+    FINISHED_PRODUCT_SPEC_MATCH = 'finished_product_spec_match', // Validate finished product specification document number and version match
 }
 
 /**

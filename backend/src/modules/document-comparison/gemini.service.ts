@@ -86,11 +86,7 @@ export class GeminiService {
             // Check if values are different
             if (this.areValuesDifferent(baseDoc[field], documents[1][field])) {
                 comparison.status = 'different';
-                comparison.difference = this.describeDifference(
-                    field,
-                    baseDoc[field],
-                    documents[1][field],
-                );
+                comparison.difference = this.describeDifference(field, baseDoc[field], documents[1][field]);
             }
 
             comparisons.push(comparison);
@@ -132,8 +128,9 @@ export class GeminiService {
      * Build a detailed prompt for Gemini
      */
     private buildComparisonPrompt(documents: any[], fieldComparisons: FieldComparison[]): string {
-        const docSummaries = documents.map((doc, idx) => {
-            return `
+        const docSummaries = documents
+            .map((doc, idx) => {
+                return `
 Document ${idx + 1}:
 - Document Number: ${doc.documentNumber || 'N/A'}
 - Type: ${doc.specificationType || 'N/A'}
@@ -146,7 +143,8 @@ Document ${idx + 1}:
 - Is Current Version: ${doc.isCurrentVersion ? 'Yes' : 'No'}
 - Regulatory Review Required: ${doc.regulatoryReviewRequired ? 'Yes' : 'No'}
 `;
-        }).join('\n');
+            })
+            .join('\n');
 
         const differences = fieldComparisons
             .filter((c) => c.status === 'different')
@@ -240,6 +238,202 @@ Respond ONLY with valid JSON, no additional text.`;
         };
 
         return `Changed from "${formatValue(val1)}" to "${formatValue(val2)}"`;
+    }
+
+    /**
+     * Sanitize a value before embedding it in an LLM prompt to prevent prompt injection.
+     * Escapes double quotes, strips newlines/carriage returns, and truncates to a safe length.
+     */
+    private sanitizePromptInput(value: string, maxLength = 500): string {
+        return value
+            .replace(/\r?\n|\r/g, ' ') // collapse newlines → space (no new instruction lines)
+            .replace(/"/g, '\\"') // escape double quotes
+            .slice(0, maxLength); // cap length to limit injection surface
+    }
+
+    /**
+     * Batch validate multiple test results against specifications using a single LLM call.
+     * Much more efficient than individual calls - processes all tests in one request.
+     */
+    async batchSemanticCompareTestResults(
+        testCases: Array<{
+            specification: string;
+            coaSpecification?: string;
+            result: string;
+            units?: string;
+            testId?: string; // Optional identifier to match request to response
+        }>,
+    ): Promise<
+        Array<{
+            testId?: string;
+            matches: boolean;
+            confidence: 'high' | 'medium' | 'low';
+            reasoning: string;
+            specificationMatches?: boolean;
+            specificationReasoning?: string;
+        }>
+    > {
+        if (testCases.length === 0) {
+            return [];
+        }
+
+        const hasCoaSpecs = testCases.some((tc) => tc.coaSpecification);
+
+        const prompt = `You are a pharmaceutical quality control expert. Validate multiple test results against their specifications in a single batch.
+
+Test Cases:
+${testCases
+    .map(
+        (tc, idx) =>
+            `${idx + 1}. MPD Specification: "${this.sanitizePromptInput(tc.specification)}"${tc.coaSpecification ? `\n   COA Specification: "${this.sanitizePromptInput(tc.coaSpecification)}"` : ''}
+   Result: "${this.sanitizePromptInput(tc.result)}"${tc.units ? `\n   Units: "${this.sanitizePromptInput(tc.units)}"` : ''}`,
+    )
+    .join('\n\n')}
+
+Rules:
+- **"Similar to" specifications** define exclusive allowed outcomes:
+  - If specification says "Similar to [X] or [Y]", ONLY X or Y are acceptable
+  - Results must match one of the explicitly listed allowed outcomes
+  - Example: "Similar to greenish-yellow or brown" → only "greenish-yellow" or "brown" pass, "red" FAILS
+
+- **Numeric ranges**: Different formatting of the same range are equivalent:
+  - "6.8 7.8" = "6.8 - 7.8" = "6.8-7.8" = "6.8 to 7.8" (all represent the same range)
+  - A single value within a range meets the specification (e.g., "7.2" meets "6.8 - 7.8")
+  - "NMT 100" means "not more than 100", "NLT 50" means "not less than 50"
+
+- **Color ranges**: (e.g., "light yellow to brown") require the result to fall within that range:
+  - "dark red" does NOT meet "light yellow to brown"
+  - "yellow" DOES meet "light yellow to brown"
+
+- **Absence/negative terms** are equivalent:
+  - "absent", "none detected", "not detected", "ND", "negative", "nil" all match each other
+
+- **Compliance terms** indicate the requirement is met:
+  - "complies", "conforms", "passes", "meets specification" all mean the requirement is met
+
+- **Formatting variations** of the same value are equivalent:
+  - "Clear colorless" = "Clear, colorless" = "clear/colorless"
+  - Spacing, punctuation, and capitalization differences don't matter if the meaning is the same
+
+- **Be strict** about actual values:
+  - Pharmaceutical compliance requires the result to be within the stated specification
+  - Out-of-range values should not pass even if close
+
+Respond with a JSON array (no markdown) with one object per test case, in the same order:
+[
+  {
+    "matches": true or false,
+    "confidence": "high" or "medium" or "low",
+    "reasoning": "one-sentence explanation"${
+        hasCoaSpecs
+            ? `,
+    "specificationMatches": true or false (whether COA specification is semantically equivalent to MPD specification; omit if no COA specification provided),
+    "specificationReasoning": "one-sentence explanation of why the specifications match or differ"`
+            : ''
+    }
+  },
+  ...
+]`;
+
+        const llmResult = await this.model.generateContent(prompt);
+        const responseText = llmResult.response.text().trim();
+
+        let cleaned = responseText;
+        if (cleaned.startsWith('```')) {
+            cleaned = cleaned
+                .replace(/```(?:json)?\n?/g, '')
+                .replace(/```\n?/g, '')
+                .trim();
+        }
+
+        const parsed = JSON.parse(cleaned);
+        if (!Array.isArray(parsed)) {
+            throw new Error('LLM response is not an array');
+        }
+
+        // Map responses back with testId if provided
+        return testCases.map((tc, idx) => {
+            const result = parsed[idx] || { matches: false, confidence: 'low', reasoning: 'No response' };
+            return {
+                testId: tc.testId,
+                matches: Boolean(result.matches),
+                confidence: (['high', 'medium', 'low'] as const).includes(result.confidence)
+                    ? result.confidence
+                    : 'medium',
+                reasoning: String(result.reasoning || ''),
+                specificationMatches:
+                    tc.coaSpecification !== undefined ? Boolean(result.specificationMatches) : undefined,
+                specificationReasoning:
+                    tc.coaSpecification !== undefined ? String(result.specificationReasoning || '') : undefined,
+            };
+        });
+    }
+
+    /**
+     * Semantically compare a test result against a specification using LLM.
+     * Used for textual specs (colours, appearances, etc.) that rule-based logic cannot reliably judge.
+     */
+    async semanticCompareTestResult(
+        specification: string,
+        result: string,
+        units?: string,
+        coaSpecification?: string,
+    ): Promise<{
+        matches: boolean;
+        confidence: 'high' | 'medium' | 'low';
+        reasoning: string;
+        specificationMatches?: boolean;
+        specificationReasoning?: string;
+    }> {
+        const prompt = `You are a pharmaceutical quality control expert. Determine whether the test result meets the specification.
+
+MPD Specification: "${this.sanitizePromptInput(specification)}"${coaSpecification ? `\nCOA Specification: "${this.sanitizePromptInput(coaSpecification)}"` : ''}
+Result: "${this.sanitizePromptInput(result)}"${units ? `\nUnits: "${this.sanitizePromptInput(units)}"` : ''}
+
+Rules:
+- **"Similar to" specifications** define exclusive allowed outcomes:
+  - If specification says "Similar to [X] or [Y]", ONLY X or Y are acceptable
+  - Results must match one of the explicitly listed allowed outcomes
+  - Example: "Similar to greenish-yellow or brown" → only "greenish-yellow" or "brown" pass, "red" FAILS
+
+- Colour ranges (e.g. "light yellow to brown") require the result to fall within that range — "dark red" does NOT meet "light yellow to brown".
+- Absence/negative terms are equivalent: "absent", "none detected", "not detected", "ND", "negative" all match each other.
+- "Complies", "conforms", "passes" mean the requirement is met.
+- Be strict: pharmaceutical compliance requires the result to be within the stated specification.
+
+Respond ONLY with valid JSON (no markdown):
+{
+  "matches": true or false,
+  "confidence": "high" or "medium" or "low",
+  "reasoning": "one-sentence explanation"${
+      coaSpecification
+          ? `,
+  "specificationMatches": true or false (whether COA specification is semantically equivalent to MPD specification),
+  "specificationReasoning": "one-sentence explanation"`
+          : ''
+  }
+}`;
+
+        const llmResult = await this.model.generateContent(prompt);
+        const responseText = llmResult.response.text().trim();
+
+        let cleaned = responseText;
+        if (cleaned.startsWith('```')) {
+            cleaned = cleaned
+                .replace(/```(?:json)?\n?/g, '')
+                .replace(/```\n?/g, '')
+                .trim();
+        }
+
+        const parsed = JSON.parse(cleaned);
+        return {
+            matches: Boolean(parsed.matches),
+            confidence: (['high', 'medium', 'low'] as const).includes(parsed.confidence) ? parsed.confidence : 'medium',
+            reasoning: String(parsed.reasoning || ''),
+            specificationMatches: coaSpecification !== undefined ? Boolean(parsed.specificationMatches) : undefined,
+            specificationReasoning:
+                coaSpecification !== undefined ? String(parsed.specificationReasoning || '') : undefined,
+        };
     }
 
     /**

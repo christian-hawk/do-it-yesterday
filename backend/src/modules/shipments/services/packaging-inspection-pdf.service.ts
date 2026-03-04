@@ -502,8 +502,7 @@ export class PackagingInspectionPdfService {
         },
     ): Record<string, any> {
         const productName = product.productName || 'N/A';
-        const sizeWithUnit =
-            product.size && product.sizeUnit ? `${product.size}${product.sizeUnit}` : product.size || 'N/A';
+        const sizeWithUnit = product.size || 'N/A';
         const strength = product.dosageStrength || 'N/A';
         const brandProductNameStrength = formData.brandProductNameStrength || `${productName}, ${sizeWithUnit}, ${strength}`;
 

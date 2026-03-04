@@ -1,6 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Store } from '@ngrx/store';
+import { firstValueFrom } from 'rxjs';
 import { HeaderComponent } from '@/app/shared/components';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -14,6 +16,7 @@ import { ClientRecordsService } from '@/app/core/services/client-records.service
 import { UsersService, User } from '../../../../core/services/users.service';
 import { CanAccessDirective } from '@/app/shared/directives';
 import { UserRole, UserStatus } from '@qc/shared/enums';
+import { selectUser } from '@/app/+state/auth/auth.selectors';
 
 interface ClientRecord {
     id: string;
@@ -249,6 +252,13 @@ interface UserClientAccess {
     `,
 })
 export class AccessControlComponent implements OnInit {
+    private store = inject(Store);
+
+    // Current user info
+    private currentUserId: string | null = null;
+    private currentUserRole: string | null = null;
+    private currentUserAccessibleClientIds: Set<string> = new Set();
+
     // Signals
     accessList = signal<UserClientAccess[]>([]);
     users = signal<User[]>([]);
@@ -305,8 +315,24 @@ export class AccessControlComponent implements OnInit {
     private async loadData(): Promise<void> {
         this.loading.set(true);
         try {
+            // Get current user first
+            const user = await firstValueFrom(this.store.select(selectUser));
+            this.currentUserId = user?.id || null;
+            this.currentUserRole = user?.role || null;
+
+            // Load access list first to determine current user's accessible clients
+            await this.loadAccessList();
+
+            // For non-admins, determine which clients they have access to
+            if (this.currentUserRole !== UserRole.SYSTEM_ADMIN && this.currentUserId) {
+                this.currentUserAccessibleClientIds = new Set(
+                    this.accessList()
+                        .filter((a) => a.userId === this.currentUserId)
+                        .map((a) => a.clientId)
+                );
+            }
+
             await Promise.all([
-                this.loadAccessList(),
                 this.loadUsers(),
                 this.loadClients(),
             ]);
@@ -338,10 +364,12 @@ export class AccessControlComponent implements OnInit {
         this.loadingUsers.set(true);
         try {
             const users = await this.usersService.getAllUsers().toPromise();
-            // Filter out System Admins (they already have full access) and Blocked users
+            // Filter out System Admins (they already have full access), Blocked users,
+            // and the currently logged-in user (cannot grant access to yourself)
             const filteredUsers = (users || []).filter((user: User) =>
                 user.role !== UserRole.SYSTEM_ADMIN &&
-                user.status !== UserStatus.BLOCKED
+                user.status !== UserStatus.BLOCKED &&
+                user.id !== this.currentUserId
             );
             this.users.set(filteredUsers.map((user: User) => ({
                 ...user,
@@ -358,12 +386,18 @@ export class AccessControlComponent implements OnInit {
         this.loadingClients.set(true);
         try {
             const response = await this.clientRecordsService.getClientRecords().toPromise();
-            const clients = response?.data || [];
+            let clients = response?.data || [];
+
+            // Non-admin users can only manage access for clients they themselves have access to
+            if (this.currentUserRole !== UserRole.SYSTEM_ADMIN && this.currentUserAccessibleClientIds.size > 0) {
+                clients = clients.filter((client: any) => this.currentUserAccessibleClientIds.has(client.id));
+            }
+
             this.clients.set(clients.map((client: any) => ({
                 ...client,
                 displayName: `${client.clientName} (${client.documentNumber})`
             })));
-            
+
             // Update client filter options
             this.clientOptions = [
                 { label: 'All Clients', value: '' },
@@ -383,19 +417,25 @@ export class AccessControlComponent implements OnInit {
         const searchTerm = this.searchForm.get('searchTerm')?.value?.toLowerCase() || '';
         const roleFilter = this.searchForm.get('roleFilter')?.value || '';
         const clientFilter = this.searchForm.get('clientFilter')?.value || '';
+        const isAdmin = this.currentUserRole === UserRole.SYSTEM_ADMIN;
 
         return this.accessList().filter(access => {
-            // Filter out System Admins and QC Officers as they have inherent access
-            const isAdminRole = access.userRole === UserRole.SYSTEM_ADMIN;
-            if (isAdminRole) {
+            // Filter out System Admins as they have inherent access
+            if (access.userRole === UserRole.SYSTEM_ADMIN) {
                 return false;
             }
 
-            const matchesSearch = !searchTerm || 
+            // Non-admin users can only see access records for their own accessible clients
+            if (!isAdmin && this.currentUserAccessibleClientIds.size > 0 &&
+                !this.currentUserAccessibleClientIds.has(access.clientId)) {
+                return false;
+            }
+
+            const matchesSearch = !searchTerm ||
                 access.userName.toLowerCase().includes(searchTerm) ||
                 access.userEmail.toLowerCase().includes(searchTerm) ||
                 access.clientName.toLowerCase().includes(searchTerm);
-            
+
             const matchesRole = !roleFilter || access.userRole === roleFilter;
             const matchesClient = !clientFilter || access.clientId === clientFilter;
 

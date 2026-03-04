@@ -22,38 +22,30 @@ import {
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Pkg. Size</th>
-                        <th>QTY for Testing</th>
-                        <th>QTY for ID Testing</th>
-                        <th>QTY for Q&C</th>
-                        <th>QTY for Retains</th>
-                        <th>QTY for Other Samples</th>
-                        <th>Notes</th>
+                        <th>Identity Testing (I)</th>
+                        <th>Packaging ID (P)</th>
+                        <th>Lab Testing (L)</th>
+                        <th>Full Testing (C)</th>
+                        <th>Retain (ID/PKG) (R)</th>
+                        <th>Retain (Full) (R)</th>
+                        <th>Retain (Lab) (R)</th>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-item>
                     <tr>
                         <td>{{ item.packageSize || '-' }}</td>
-                        <td>{{ item.qtyForTesting || '-' }}</td>
                         <td>{{ item.qtyForIdTesting || '-' }}</td>
-                        <td>{{ item.qtyForQc || '-' }}</td>
-                        <td>{{ item.qtyForRetains || '-' }}</td>
-                        <td>{{ item.qtyForOtherSamples || '-' }}</td>
-                         <td>
-                            <div class="text-sm">
-                                <div *ngIf="item.noteForTesting" class="mb-1"><strong>Testing:</strong> {{ item.noteForTesting }}</div>
-                                <div *ngIf="item.noteForIdTesting" class="mb-1"><strong>ID Testing:</strong> {{ item.noteForIdTesting }}</div>
-                                <div *ngIf="item.noteForQc" class="mb-1"><strong>Q&C:</strong> {{ item.noteForQc }}</div>
-                                <div *ngIf="item.noteForRetains" class="mb-1"><strong>Retains:</strong> {{ item.noteForRetains }}</div>
-                                <div *ngIf="item.noteForOtherSamples" class="mb-1"><strong>Other:</strong> {{ item.noteForOtherSamples }}</div>
-                                <div *ngIf="item.notes">{{ item.notes }}</div>
-                                <span *ngIf="!item.noteForTesting && !item.noteForIdTesting && !item.noteForQc && !item.noteForRetains && !item.noteForOtherSamples && !item.notes">-</span>
-                            </div>
-                        </td>
+                        <td>{{ item.qtyForPackagingId || '-' }}</td>
+                        <td>{{ item.qtyForLabTesting || '-' }}</td>
+                        <td>{{ item.qtyForFullTesting || '-' }}</td>
+                        <td>{{ item.qtyForRetainsId || '-' }}</td>
+                        <td>{{ item.qtyForRetainsFull || '-' }}</td>
+                        <td>{{ item.qtyForRetainsLab || '-' }}</td>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="7" class="text-center p-4 text-gray-500">No sample requirements found for this product</td>
+                        <td colspan="8" class="text-center p-4 text-gray-500">No sample requirements found for this product</td>
                     </tr>
                 </ng-template>
             </p-table>

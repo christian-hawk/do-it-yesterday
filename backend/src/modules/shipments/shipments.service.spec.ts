@@ -25,6 +25,7 @@ import { SchemaConverterService } from './services/schema-converter.service';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
 import { DeviationDetectionService } from './services/deviation-detection.service';
+import { DeviationsService } from '@qc/modules/products/services/deviations.service';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { LoopsService } from '@qc/modules/notifications';
 import { NotificationService } from '@qc/modules/notifications/services/notification.service';
@@ -73,6 +74,8 @@ describe('ShipmentsService', () => {
                     useValue: createMockRepo({
                         addAssignees: jest.fn().mockResolvedValue(undefined),
                         findAccessibleByUser: jest.fn().mockResolvedValue([]),
+                        getAssignees: jest.fn().mockResolvedValue([]),
+                        getAccessibleShipmentIds: jest.fn().mockResolvedValue([]),
                     }),
                 },
                 {
@@ -160,6 +163,13 @@ describe('ShipmentsService', () => {
                 {
                     provide: DeviationDetectionService,
                     useValue: { analyzeShipmentIfNeeded: jest.fn() },
+                },
+                {
+                    provide: DeviationsService,
+                    useValue: {
+                        findByProductId: jest.fn().mockResolvedValue([]),
+                        create: jest.fn().mockResolvedValue({}),
+                    },
                 },
                 {
                     provide: getRepositoryToken(ContactEntity),
@@ -271,7 +281,8 @@ describe('ShipmentsService', () => {
         it('should create audit log', async () => {
             await service.createShipment(validPayload);
 
-            expect(auditLogService.createAuditLog).toHaveBeenCalledTimes(1);
+            // Expect 2 calls: one from createShipment, one from addAssignees
+            expect(auditLogService.createAuditLog).toHaveBeenCalledTimes(2);
         });
 
         it('should return shipment response with id and customer', async () => {
@@ -319,13 +330,13 @@ describe('ShipmentsService', () => {
         });
 
         it('should throw ForbiddenException when user lacks access', async () => {
-            shipmentsRepo.findOne.mockResolvedValue({
+            const mockShipment = {
                 id: 'ship-1',
                 customer: 'cust-1',
-            });
+            };
 
-            // canUserAccessShipment calls getAssignees which returns empty = not assigned
-            shipmentsRepo.getAssignees = jest.fn().mockResolvedValue([]);
+            shipmentsRepo.findOne.mockResolvedValue(mockShipment);
+            shipmentsRepo.getAssignees.mockResolvedValue([]);
 
             let threw = false;
             try {
@@ -388,6 +399,42 @@ describe('ShipmentsService', () => {
             expect(result[0].documents!.length).toBe(1);
             expect(result[0].documents![0].processingTimeSeconds).toBe(30);
             expect(result[0].documents![0].confidence).toBe(0.95);
+        });
+    });
+
+    describe('getShipment - product mapping', () => {
+        it('should map product size as string without sizeUnit', async () => {
+            const mockShipment = {
+                id: 'ship-1',
+                customer: 'cust-1',
+                productId: 'prod-1',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+
+            const mockProduct = {
+                id: 'prod-1',
+                productName: 'Test Drug',
+                clientProductNumber: 'CLT-001',
+                size: '500 mL',
+                dosageForm: 'LIQUID',
+                din: '02242893',
+                npn: null,
+                activeIngredients: 'Lactic acid 10%',
+                dosageStrength: '80mg/ml',
+            };
+
+            shipmentsRepo.findOne.mockResolvedValue(mockShipment);
+            shipmentsRepo.getAssignees.mockResolvedValue([{ userId: 'user-1' }]);
+
+            const productsService = service['productsService'] as any;
+            productsService.findOne = jest.fn().mockResolvedValue(mockProduct);
+
+            const result = await service.getShipment('ship-1', { id: 'user-1', role: 'System Administrator' });
+
+            expect(result.product).toBeDefined();
+            expect(result.product.size).toBe('500 mL');
+            expect(result.product.sizeUnit).toBeUndefined();
         });
     });
 

@@ -19,10 +19,14 @@ export class ShipmentService extends ApiService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
-                qtyForTesting?: string;
+                qtyForFullTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
-                qtyForRetains?: string;
+                qtyForRetainsFull?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -59,10 +63,14 @@ export class ShipmentService extends ApiService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
-                qtyForTesting?: string;
+                qtyForFullTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
-                qtyForRetains?: string;
+                qtyForRetainsFull?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -96,10 +104,14 @@ export class ShipmentService extends ApiService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
-                qtyForTesting?: string;
+                qtyForFullTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
-                qtyForRetains?: string;
+                qtyForRetainsFull?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;

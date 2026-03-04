@@ -11,6 +11,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { CalendarModule } from 'primeng/calendar';
 import { CheckboxModule } from 'primeng/checkbox';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
+import { OrganizationService } from '@/app/core/services/organization.service';
 
 export interface TestingRequirementData {
     id?: string;
@@ -141,6 +142,21 @@ export interface TestingRequirementData {
                     </div>
 
                     <div>
+                        <label class="block mb-2">Testing Organization</label>
+                        <qc-organization-selector
+                            label=""
+                            [required]="false"
+                            [useTaggedDisplay]="true"
+                            [showCreateButton]="false"
+                            [deferSave]="deferSave"
+                            [initialValue]="selectedTestingOrganization || null"
+                            (organizationSelected)="onTestingOrganizationSelected($event)"
+                            (organizationCleared)="onTestingOrganizationCleared()"
+                            (organizationCreatedWithContacts)="onTestingOrganizationCreatedWithContacts($event)"
+                        />
+                    </div>
+
+                    <div>
                         <label class="block mb-2">Comments</label>
                         <textarea
                             pTextarea
@@ -193,6 +209,7 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
     @Output() testingRequirementAdded = new EventEmitter<TestingRequirementData>();
 
     private fb = inject(FormBuilder);
+    private organizationService = inject(OrganizationService);
 
     testingRequirementForm!: FormGroup;
     selectedTestingOrganization: OrganizationResponseDto | null = null;
@@ -278,6 +295,16 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 testingOrganizationId: this.initialData.testingOrganizationId,
                 comments: this.initialData.comments,
             });
+
+            if (this.initialData.testingOrganizationId) {
+                this.organizationService.getOrganization(this.initialData.testingOrganizationId).subscribe({
+                    next: (org) => {
+                        this.selectedTestingOrganization = org as any;
+                    },
+                    error: () => {
+                    },
+                });
+            }
         }
     }
 

@@ -241,7 +241,7 @@ import { ProductResponseDto } from '@qc/shared';
                                 </td>
                                 <td>
                                     @if (product.size) {
-                                        <span>{{ product.size }} {{ product.sizeUnit || '' }}</span>
+                                        <span>{{ product.size }}</span>
                                     } @else {
                                         <span class="text-gray-300">—</span>
                                     }
@@ -523,7 +523,6 @@ export class ProductMasterDatabaseComponent implements OnInit {
             'NPN',
             'UPC/GTIN',
             'Size',
-            'Size Unit',
             'Dosage Form',
             'Dosage Strength',
             'Active Ingredients',
@@ -543,8 +542,7 @@ export class ProductMasterDatabaseComponent implements OnInit {
             p.din || '',
             p.npn || '',
             p.upcGtin || '',
-            p.size?.toString() || '',
-            p.sizeUnit || '',
+            p.size || '',
             p.dosageForm || '',
             '', // dosageStrength not in DTO
             p.activeIngredients || '',

@@ -36,6 +36,7 @@ import { LoopsService } from '@qc/modules/notifications';
 import { NotificationService } from '@qc/modules/notifications/services/notification.service';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { DeviationDetectionService } from './services/deviation-detection.service';
+import { DeviationsService } from '@qc/modules/products/services/deviations.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -133,6 +134,7 @@ export class ShipmentsService {
         private readonly loopsService: LoopsService,
         private readonly notificationService: NotificationService,
         private readonly deviationDetectionService: DeviationDetectionService,
+        private readonly deviationsService: DeviationsService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -384,17 +386,29 @@ export class ShipmentsService {
 
         // Deduplicate: when multiple documents of the same type exist without replaced_by_id links,
         // identify older ones as implicitly replaced by the latest one of that type
+        // For CertificateOfAnalysis with testingCategory, group by BOTH type and category
         const nonFailedDocs = allDocuments.filter((doc: any) => doc.parseStatus !== 'Failed');
-        const docsByType = new Map<string, typeof nonFailedDocs>();
+        const docsByTypeAndCategory = new Map<string, typeof nonFailedDocs>();
         for (const doc of nonFailedDocs) {
-            if (!docsByType.has(doc.type)) {
-                docsByType.set(doc.type, []);
+            // Create a composite key: for COA with testingCategory, include it in the key
+            const key = doc.type === 'CertificateOfAnalysis' && doc.testingCategory
+                ? `${doc.type}:${doc.testingCategory}`
+                : doc.type;
+
+            if (!docsByTypeAndCategory.has(key)) {
+                docsByTypeAndCategory.set(key, []);
             }
-            docsByType.get(doc.type)!.push(doc);
+            docsByTypeAndCategory.get(key)!.push(doc);
         }
 
         const implicitReplacedByMap = new Map<string, string>(); // old doc ID -> latest doc ID
-        for (const [, typeDocs] of docsByType) {
+        for (const [key, typeDocs] of docsByTypeAndCategory) {
+            // Skip automatic deduplication for CertificateOfAnalysis documents
+            // Allow multiple COA documents per testingCategory to coexist
+            if (key.startsWith('CertificateOfAnalysis')) {
+                continue;
+            }
+
             const sorted = typeDocs.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
             const unlinked = sorted.filter((d) => !d.replacedById);
             if (unlinked.length > 1) {
@@ -484,8 +498,7 @@ export class ShipmentsService {
             id: string;
             productName: string;
             clientProductNumber: string;
-            size: number;
-            sizeUnit: string;
+            size: string;
             dosageForm: string;
             din: string;
             npn: string;
@@ -503,7 +516,6 @@ export class ShipmentsService {
                         productName: productEntity.productName,
                         clientProductNumber: productEntity.clientProductNumber,
                         size: productEntity.size,
-                        sizeUnit: productEntity.sizeUnit,
                         dosageForm: productEntity.dosageForm,
                         din: productEntity.din,
                         npn: productEntity.npn,
@@ -912,18 +924,25 @@ export class ShipmentsService {
         const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
         const isAssigned = assignees.some((a) => a.userId === user.id);
 
-        if (!isAssigned) {
-            return false;
+        if (isAssigned) {
+            // QC_OFFICER/QCO: Can Read and Update if assigned
+            if (role === UserRole.QC_OFFICER) {
+                return [CaslAction.Read, CaslAction.Update].includes(action);
+            }
+
+            // Auditor: Can only Read if assigned
+            if (role === UserRole.AUDITOR) {
+                return action === CaslAction.Read;
+            }
         }
 
-        // QC_OFFICER/QCO: Can Read and Update if assigned
-        if (role === UserRole.QC_OFFICER) {
-            return [CaslAction.Read, CaslAction.Update].includes(action);
-        }
-
-        // Auditor: Can only Read if assigned
-        if (role === UserRole.AUDITOR) {
-            return action === CaslAction.Read;
+        // For Read actions, also allow if user has client access to the shipment's customer
+        // (consistent with the list endpoint which shows shipments by client access)
+        if (action === CaslAction.Read) {
+            const accessibleIds = await this.shipmentsRepository.getAccessibleShipmentIds(user.id, role);
+            if (accessibleIds.includes(shipmentId)) {
+                return true;
+            }
         }
 
         return false;
@@ -971,6 +990,7 @@ export class ShipmentsService {
         file: Express.Multer.File | undefined,
         user?: any,
         oldDocumentId?: string,
+        testingCategory?: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -994,6 +1014,7 @@ export class ShipmentsService {
             uploadedBy: user?.id || null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
+            testingCategory: testingCategory || null,
         } as any);
 
         try {
@@ -1274,6 +1295,13 @@ export class ShipmentsService {
                 this.deviationDetectionService.analyzeShipmentIfNeeded(shipmentId).catch((err) => {
                     this.logger.error(`Deviation detection failed for shipment ${shipmentId}: ${err.message}`);
                 });
+
+                // Auto-create deviation record from parsed deviation documents (non-blocking)
+                if (['FabricatorDeviation', 'LabDeviation'].includes(doc.type)) {
+                    this.createDeviationFromParsedDocument(shipmentId, doc.id, doc.type).catch((err) => {
+                        this.logger.error(`Auto-create deviation failed for document ${doc.id}: ${err.message}`);
+                    });
+                }
 
                 return {
                     status: 'success',
@@ -2438,9 +2466,9 @@ export class ShipmentsService {
 
         // Filter out failed documents and documents that have been replaced by newer versions
         // Replaced documents (replaced_by_id IS NOT NULL) are kept for audit trail but excluded from Review Parsed Data
-        const allCurrentDocuments: Array<{ id: string; type: string; filename: string; created_at: Date }> =
+        const allCurrentDocuments: Array<{ id: string; type: string; filename: string; created_at: Date; testing_category?: string }> =
             await this.shipmentDocumentsRepository.manager.query(
-                `SELECT id, type, filename, created_at FROM shipment_documents
+                `SELECT id, type, filename, created_at, testing_category FROM shipment_documents
                  WHERE shipment_id=$1
                    AND (parse_status IS NULL OR parse_status != 'Failed')
                    AND replaced_by_id IS NULL
@@ -2450,18 +2478,24 @@ export class ShipmentsService {
 
         // Deduplicate: when multiple documents of the same type exist without replaced_by_id links,
         // keep only the latest one and treat older ones as previous versions
-        const docsByType = new Map<string, Array<typeof allCurrentDocuments[0]>>();
+        // For CertificateOfAnalysis with testingCategory, group by BOTH type and category
+        const docsByTypeAndCategory = new Map<string, Array<typeof allCurrentDocuments[0]>>();
         for (const doc of allCurrentDocuments) {
-            if (!docsByType.has(doc.type)) {
-                docsByType.set(doc.type, []);
+            // Create a composite key: for COA with testingCategory, include it in the key
+            const key = doc.type === 'CertificateOfAnalysis' && doc.testing_category
+                ? `${doc.type}:${doc.testing_category}`
+                : doc.type;
+
+            if (!docsByTypeAndCategory.has(key)) {
+                docsByTypeAndCategory.set(key, []);
             }
-            docsByType.get(doc.type)!.push(doc);
+            docsByTypeAndCategory.get(key)!.push(doc);
         }
 
         const documents: Array<{ id: string; type: string; filename: string }> = [];
         const implicitReplacedDocs = new Map<string, Array<{ id: string; type: string; filename: string; createdAt: Date }>>();
 
-        for (const [, typeDocs] of docsByType) {
+        for (const [, typeDocs] of docsByTypeAndCategory) {
             // Latest document (by created_at) is the current one
             const latest = typeDocs[typeDocs.length - 1];
             documents.push({ id: latest.id, type: latest.type, filename: latest.filename });
@@ -2815,6 +2849,81 @@ export class ShipmentsService {
 
         let validationCount = 0;
 
+        // Document-level validations (run once)
+        if (document.type === 'CertificateOfAnalysis' || document.type === 'COA') {
+            const hasTestResultsTable = (tables || []).some((t: any) => t?.name === 'test_results' && Array.isArray(t.rows) && t.rows.length > 0);
+            if (hasTestResultsTable) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'test_results',
+                        '',
+                        ValidationType.TEST_RESULTS_REQUIREMENTS_COUNT,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for test_results (document-level):`, error);
+                }
+            }
+
+
+            const hasTestingLaboratoryValue = (fields || []).some((f: any) => {
+                const key = String(f?.field_key || '');
+                if (key.includes('testing_laboratory_address')) return false;
+                if (!key.includes('testing_laboratory')) return false;
+                const value = f?.value_text || f?.value_number || f?.value_date;
+                return value !== null && value !== undefined && String(value).trim().length > 0;
+            });
+
+            if (!hasTestingLaboratoryValue) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'testing_laboratory',
+                        '',
+                        ValidationType.TESTING_LABORATORY_MATCH,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for testing_laboratory (document-level):`, error);
+                }
+            }
+
+            const hasTestingLaboratoryAddressValue = (fields || []).some((f: any) => {
+                const key = String(f?.field_key || '');
+                if (!key.includes('testing_laboratory_address')) return false;
+                const value = f?.value_text || f?.value_number || f?.value_date;
+                return value !== null && value !== undefined && String(value).trim().length > 0;
+            });
+
+            if (!hasTestingLaboratoryAddressValue) {
+                try {
+                    await this.fieldValidationService.validateField(
+                        documentId,
+                        'testing_laboratory_address',
+                        '',
+                        ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+                    );
+                    validationCount++;
+                } catch (error) {
+                    this.logger.error(`Validation error for testing_laboratory_address (document-level):`, error);
+                }
+            }
+
+            // Validate finished product specification document matches specifications table
+            try {
+                await this.fieldValidationService.validateField(
+                    documentId,
+                    'test_results',
+                    '',
+                    ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                );
+                validationCount++;
+            } catch (error) {
+                this.logger.error(`Validation error for finished_product_spec_match (document-level):`, error);
+            }
+        }
+
         // Run validations for each field
         this.logger.log(`\n🔍 Checking which fields have validations...`);
         for (const field of fields) {
@@ -2823,13 +2932,16 @@ export class ShipmentsService {
             if (validationType) {
                 this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
                 const value = field.value_text || field.value_number || field.value_date;
+                const isSpecField =
+                    field.field_key.includes('specification_number') ||
+                    field.field_key.includes('specification_revision');
 
-                if (value) {
+                if (value || isSpecField) {
                     try {
                         await this.fieldValidationService.validateField(
                             documentId,
                             field.field_key,
-                            value,
+                            value ?? '',
                             validationType,
                         );
                         validationCount++;
@@ -2875,22 +2987,73 @@ export class ShipmentsService {
                             }
                         }
                     } else {
-                        // Array of objects - validate each row individually
-                        this.logger.log(`      📊 Validating ${table.rows.length} object rows individually...`);
-                        for (let i = 0; i < table.rows.length; i++) {
-                            const row = table.rows[i];
-                            const fieldKey = `${table.name}[${i}]`;
+                        // Array of objects - check if this is test_results for batch processing
+                        if (table.name === 'test_results' && validationType === ValidationType.TEST_RESULTS_SPECIFICATION_MATCH) {
+                            // Batch validate all test results in one LLM call
+                            this.logger.log(`      📊 Batch validating ${table.rows.length} test results...`);
                             try {
-                                await this.fieldValidationService.validateField(
-                                    documentId,
-                                    fieldKey,
-                                    JSON.stringify(row),
-                                    validationType,
-                                );
-                                validationCount++;
-                                this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                                const testRows = table.rows.map((row: any, i: number) => ({
+                                    fieldKey: `${table.name}[${i}]`,
+                                    rowJson: JSON.stringify(row),
+                                }));
+
+                                const batchResults =
+                                    await this.fieldValidationService.validateTestResultsSpecificationMatchBatch(
+                                        documentId,
+                                        testRows,
+                                        validationType,
+                                    );
+
+                                for (const [fieldKey, validationResult] of batchResults.entries()) {
+                                    const match = fieldKey.match(/\[(\d+)\]$/);
+                                    const rowIndex = match ? parseInt(match[1], 10) : 0;
+                                    validationCount++;
+                                    const status = validationResult.isValid ? '✓' : '✗';
+                                    this.logger.log(
+                                        `         ${status} Row ${rowIndex + 1}: ${validationResult.isValid ? 'PASS' : 'FAIL'}`,
+                                    );
+                                }
+
+                                this.logger.log(`      ✅ Batch validation complete: ${Array.from(batchResults.values()).filter(r => r.isValid).length}/${batchResults.size} passed`);
                             } catch (error) {
-                                this.logger.error(`Validation error for ${fieldKey}:`, error);
+                                this.logger.error(`Batch validation error for test_results:`, error);
+                                // Fallback to individual validation
+                                this.logger.log(`      ⚠️  Falling back to individual validation...`);
+                                for (let i = 0; i < table.rows.length; i++) {
+                                    const row = table.rows[i];
+                                    const fieldKey = `${table.name}[${i}]`;
+                                    try {
+                                        await this.fieldValidationService.validateField(
+                                            documentId,
+                                            fieldKey,
+                                            JSON.stringify(row),
+                                            validationType,
+                                        );
+                                        validationCount++;
+                                        this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                                    } catch (individualError) {
+                                        this.logger.error(`Validation error for ${fieldKey}:`, individualError);
+                                    }
+                                }
+                            }
+                        } else {
+                            // Array of objects - validate each row individually (non-test-results or other types)
+                            this.logger.log(`      📊 Validating ${table.rows.length} object rows individually...`);
+                            for (let i = 0; i < table.rows.length; i++) {
+                                const row = table.rows[i];
+                                const fieldKey = `${table.name}[${i}]`;
+                                try {
+                                    await this.fieldValidationService.validateField(
+                                        documentId,
+                                        fieldKey,
+                                        JSON.stringify(row),
+                                        validationType,
+                                    );
+                                    validationCount++;
+                                    this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                                } catch (error) {
+                                    this.logger.error(`Validation error for ${fieldKey}:`, error);
+                                }
                             }
                         }
                     }
@@ -3062,6 +3225,19 @@ export class ShipmentsService {
                 // Test Results validation (when implemented)
                 test_results: ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
                 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+
+                testing_laboratory: ValidationType.TESTING_LABORATORY_MATCH,
+                'metadata.testing_laboratory': ValidationType.TESTING_LABORATORY_MATCH,
+
+                testing_laboratory_address: ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+                'metadata.testing_laboratory_address': ValidationType.TESTING_LABORATORY_ADDRESS_MATCH,
+
+                // Specification document validations
+                specification_number: ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                'metadata.specification_number': ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                specification_revision: ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+                'metadata.specification_revision': ValidationType.FINISHED_PRODUCT_SPEC_MATCH,
+
             };
         }
 
@@ -3418,10 +3594,14 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
-                qtyForTesting?: string;
+                qtyForFullTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
-                qtyForRetains?: string;
+                qtyForRetainsFull?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -3455,7 +3635,11 @@ export class ShipmentsService {
             if (!row?.sampleRequirementId) {
                 continue;
             }
-            editsByRequirementId.set(row.sampleRequirementId, row);
+            editsByRequirementId.set(row.sampleRequirementId, {
+                ...row,
+                qtyForFullTesting: (row as any).qtyForFullTesting ?? (row as any).qtyForTesting,
+                qtyForRetainsFull: (row as any).qtyForRetainsFull ?? (row as any).qtyForRetains,
+            });
         }
 
         const editedProducts = (products || []).map((item: any) => {
@@ -3467,10 +3651,17 @@ export class ShipmentsService {
 
                 return {
                     ...req,
-                    qtyForTesting: edit.qtyForTesting !== undefined ? edit.qtyForTesting : req.qtyForTesting,
+                    qtyForFullTesting:
+                        edit.qtyForFullTesting !== undefined ? edit.qtyForFullTesting : req.qtyForFullTesting,
                     qtyForIdTesting: edit.qtyForIdTesting !== undefined ? edit.qtyForIdTesting : req.qtyForIdTesting,
+                    qtyForPackagingId:
+                        edit.qtyForPackagingId !== undefined ? edit.qtyForPackagingId : req.qtyForPackagingId,
+                    qtyForLabTesting: edit.qtyForLabTesting !== undefined ? edit.qtyForLabTesting : req.qtyForLabTesting,
                     qtyForQc: edit.qtyForQc !== undefined ? edit.qtyForQc : req.qtyForQc,
-                    qtyForRetains: edit.qtyForRetains !== undefined ? edit.qtyForRetains : req.qtyForRetains,
+                    qtyForRetainsFull:
+                        edit.qtyForRetainsFull !== undefined ? edit.qtyForRetainsFull : req.qtyForRetainsFull,
+                    qtyForRetainsId: edit.qtyForRetainsId !== undefined ? edit.qtyForRetainsId : req.qtyForRetainsId,
+                    qtyForRetainsLab: edit.qtyForRetainsLab !== undefined ? edit.qtyForRetainsLab : req.qtyForRetainsLab,
                     qtyForOtherSamples:
                         edit.qtyForOtherSamples !== undefined ? edit.qtyForOtherSamples : req.qtyForOtherSamples,
                     noteForTesting: edit.noteForTesting !== undefined ? edit.noteForTesting : req.noteForTesting,
@@ -3495,10 +3686,14 @@ export class ShipmentsService {
             if (productEntry) {
                 productEntry.sampleRequirements.push({
                     id: null,
-                    qtyForTesting: row.qtyForTesting || '',
+                    qtyForFullTesting: ((row as any).qtyForFullTesting ?? (row as any).qtyForTesting) || '',
                     qtyForIdTesting: row.qtyForIdTesting || '',
+                    qtyForPackagingId: row.qtyForPackagingId || '',
+                    qtyForLabTesting: row.qtyForLabTesting || '',
                     qtyForQc: row.qtyForQc || '',
-                    qtyForRetains: row.qtyForRetains || '',
+                    qtyForRetainsFull: ((row as any).qtyForRetainsFull ?? (row as any).qtyForRetains) || '',
+                    qtyForRetainsId: row.qtyForRetainsId || '',
+                    qtyForRetainsLab: row.qtyForRetainsLab || '',
                     qtyForOtherSamples: row.qtyForOtherSamples || '',
                     noteForTesting: row.noteForTesting || '',
                     noteForIdTesting: row.noteForIdTesting || '',
@@ -3731,10 +3926,16 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
+                qtyForFullTesting?: string;
                 qtyForTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
+                qtyForRetainsFull?: string;
                 qtyForRetains?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -3775,10 +3976,16 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
+                qtyForFullTesting?: string;
                 qtyForTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
+                qtyForRetainsFull?: string;
                 qtyForRetains?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -3875,10 +4082,16 @@ export class ShipmentsService {
             rows: Array<{
                 productId: string;
                 sampleRequirementId: string;
+                qtyForFullTesting?: string;
                 qtyForTesting?: string;
                 qtyForIdTesting?: string;
+                qtyForPackagingId?: string;
+                qtyForLabTesting?: string;
                 qtyForQc?: string;
+                qtyForRetainsFull?: string;
                 qtyForRetains?: string;
+                qtyForRetainsId?: string;
+                qtyForRetainsLab?: string;
                 qtyForOtherSamples?: string;
                 noteForTesting?: string;
                 noteForIdTesting?: string;
@@ -4465,6 +4678,68 @@ export class ShipmentsService {
     }
 
     /**
+     * Download all shipment documents as a ZIP archive
+     */
+    async downloadAllDocumentsAsZip(shipmentId: string, res: any, user?: any): Promise<void> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Get all current (non-replaced) documents with a storage URI
+        const documents = await this.shipmentDocumentsRepository.find({
+            where: {
+                shipmentId,
+                replacedById: IsNull(),
+            },
+            order: { type: 'ASC', createdAt: 'ASC' },
+        });
+
+        const docsWithStorage = documents.filter((d: any) => d.storageUri);
+        if (docsWithStorage.length === 0) {
+            throw new BadRequestException('No documents available for download');
+        }
+
+        const archiver = await import('archiver');
+        const archive = archiver.default('zip', { zlib: { level: 5 } });
+
+        const dateSuffix = new Date().toISOString().split('T')[0];
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename=disposition-documents-${shipmentId}-${dateSuffix}.zip`);
+
+        archive.pipe(res);
+
+        // Track filenames to avoid collisions
+        const usedNames = new Map<string, number>();
+
+        for (const doc of docsWithStorage as any[]) {
+            try {
+                const buffer = await this.s3Service.downloadFileBuffer(doc.storageUri);
+
+                // Build filename: Type/filename, deduplicating if needed
+                const folder = doc.type || 'Other';
+                let name = doc.filename || `document-${doc.id}`;
+                const key = `${folder}/${name}`;
+                const count = usedNames.get(key) || 0;
+                if (count > 0) {
+                    const ext = name.includes('.') ? '.' + name.split('.').pop() : '';
+                    const base = ext ? name.slice(0, -ext.length) : name;
+                    name = `${base} (${count})${ext}`;
+                }
+                usedNames.set(key, count + 1);
+
+                archive.append(buffer, { name: `${folder}/${name}` });
+            } catch (error) {
+                this.logger.warn(`Failed to download document ${doc.id} from S3: ${error.message}`);
+            }
+        }
+
+        await archive.finalize();
+    }
+
+    /**
      * Generate packaging inspection PDF
      */
     async generatePackagingInspectionPdf(
@@ -4576,21 +4851,21 @@ export class ShipmentsService {
         const [inspectedBySignature, packagingInspectedBySignature, approvedBySignature] = await Promise.all([
             inspectedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                      inspectedByUserId,
-                      'I inspected this packaging inspection form',
-                  )
+                    inspectedByUserId,
+                    'I inspected this packaging inspection form',
+                )
                 : Promise.resolve(null),
             packagingInspectedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                      packagingInspectedByUserId,
-                      'I inspected the packaging components for this form',
-                  )
+                    packagingInspectedByUserId,
+                    'I inspected the packaging components for this form',
+                )
                 : Promise.resolve(null),
             approvedByUserId
                 ? this.userSignatureService.getSignatureDataForPdf(
-                      approvedByUserId,
-                      (formData as any)?.signatureReason || 'I approve this packaging inspection form',
-                  )
+                    approvedByUserId,
+                    (formData as any)?.signatureReason || 'I approve this packaging inspection form',
+                )
                 : Promise.resolve(null),
         ]);
 
@@ -4936,6 +5211,104 @@ export class ShipmentsService {
         const result = await this.deviationDetectionService.forceAnalyzeShipment(shipmentId, analysisType);
 
         return { data: result };
+    }
+
+    private async createDeviationFromParsedDocument(
+        shipmentId: string,
+        documentId: string,
+        documentType: string,
+    ): Promise<void> {
+        const fields = await this.shipmentsRepository.manager.find(DocumentParsedFieldEntity, {
+            where: { documentId },
+        });
+        const fm = Object.fromEntries(fields.map((f) => [f.fieldKey, f.valueText]));
+
+        const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+        if (!shipment?.productId) {
+            this.logger.warn(`Shipment ${shipmentId} has no product linked — skipping deviation auto-create`);
+            return;
+        }
+
+        let deviationNumber: string | undefined;
+        let isExtracted = false;
+        let arrayKey: string | undefined;
+
+        if (documentType === 'FabricatorDeviation') {
+            const rawNumber = fm['reportIdentification.deviationNumber'];
+            deviationNumber = rawNumber || `FD-${shipmentId.slice(0, 8)}`;
+            isExtracted = !!rawNumber;
+            arrayKey = 'fabricator_deviations';
+
+            await this.deviationsService.upsertFromDocument({
+                deviationNumber,
+                productId: shipment.productId,
+                shipmentId,
+                source: 'Fabricator',
+                sourceDocumentId: documentId,
+                description: fm['deviationSummary.eventDescription'] || undefined,
+                impact: fm['deviationSummary.impactAssessment'] || undefined,
+                correctiveAction: fm['actionsTaken.correctiveActionSummary'] || undefined,
+                preventiveAction: fm['actionsTaken.preventiveActionSummary'] || undefined,
+                lotNumber: fm['productDetails.customerLotNumber'] || undefined,
+                dateOpened: fm['reportIdentification.dateInitiated']
+                    ? new Date(fm['reportIdentification.dateInitiated'])
+                    : new Date(),
+            });
+            this.logger.log(`Auto-created Fabricator deviation from document ${documentId}`);
+        } else if (documentType === 'LabDeviation') {
+            const rawNumber = fm['reportIdentification.investigationNumber'];
+            deviationNumber = rawNumber || `LD-${shipmentId.slice(0, 8)}`;
+            isExtracted = !!rawNumber;
+            arrayKey = 'lab_deviations';
+
+            const testName = fm['oosDetails.testName'] || '';
+            const result = fm['oosDetails.result'] || '';
+            const spec = fm['oosDetails.specification'] || '';
+            const description = `OOS: ${testName} — Result: ${result} (Spec: ${spec})`.trim();
+
+            await this.deviationsService.upsertFromDocument({
+                deviationNumber,
+                productId: shipment.productId,
+                shipmentId,
+                source: 'TestLab',
+                sourceDocumentId: documentId,
+                description: description !== 'OOS:  — Result:  (Spec: )' ? description : undefined,
+                impact: fm['investigationConclusion.conclusionSummary'] || undefined,
+                lotNumber: fm['productDetails.lotNumbers'] || undefined,
+                dateOpened: fm['reportIdentification.reportDate']
+                    ? new Date(fm['reportIdentification.reportDate'])
+                    : new Date(),
+            });
+            this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
+        }
+
+        // Sync deviation number and isExtracted flag back to document_provisions JSONB
+        if (arrayKey && deviationNumber) {
+            try {
+                const provisionResult = await this.shipmentsRepository.manager.query(
+                    `SELECT document_provisions FROM shipments WHERE id = $1 AND deleted_at IS NULL`,
+                    [shipmentId],
+                );
+                const provisions = provisionResult[0]?.document_provisions;
+                if (provisions) {
+                    const arr = provisions[arrayKey];
+                    if (Array.isArray(arr)) {
+                        const entry = arr.find((e: any) => e.documentId === documentId);
+                        if (entry) {
+                            entry.number = deviationNumber;
+                            entry.isExtracted = isExtracted;
+                            await this.shipmentsRepository.manager.query(
+                                `UPDATE shipments SET document_provisions = $1, updated_at = now() WHERE id = $2`,
+                                [JSON.stringify(provisions), shipmentId],
+                            );
+                            this.logger.log(`Synced deviation number to document_provisions for document ${documentId}`);
+                        }
+                    }
+                }
+            } catch (err) {
+                this.logger.warn(`Failed to sync deviation number to document_provisions: ${err.message}`);
+            }
+        }
     }
 
 }

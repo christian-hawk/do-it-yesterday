@@ -1,0 +1,76 @@
+import { TestBed } from '@angular/core/testing';
+import { ReactiveFormsModule } from '@angular/forms';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { ProductFormService } from './product-form.service';
+import { ProductService } from '@/app/core/services/product.service';
+import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
+import { ProductSampleRequirementsService } from '@/app/core/services/product-sample-requirements.service';
+import { ProductPreservativesService } from '@/app/core/services/product-preservatives.service';
+import { ProductProcessValidationsService } from '@/app/core/services/product-process-validations.service';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
+import { ProductSpecificationsService } from '@/app/core/services/product-specifications.service';
+import { ProductPackagingComponentsService } from '@/app/core/services/product-packaging-components.service';
+import { BatchRecordsService } from '@/app/core/services/batch-records.service';
+import { DeviationsService } from '@/app/core/services/deviations.service';
+import { ChangeControlFormsService } from '@/app/core/services/change-control-forms.service';
+
+describe('ProductFormService - Size field', () => {
+    let service: ProductFormService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, HttpClientTestingModule],
+            providers: [
+                ProductFormService,
+                { provide: ProductService, useValue: {} },
+                { provide: ProductTestingRequirementsService, useValue: {} },
+                { provide: ProductSampleRequirementsService, useValue: {} },
+                { provide: ProductPreservativesService, useValue: {} },
+                { provide: ProductProcessValidationsService, useValue: {} },
+                { provide: ClientRecordsService, useValue: {} },
+                { provide: ProductSpecificationsService, useValue: {} },
+                { provide: ProductPackagingComponentsService, useValue: {} },
+                { provide: BatchRecordsService, useValue: {} },
+                { provide: DeviationsService, useValue: {} },
+                { provide: ChangeControlFormsService, useValue: {} },
+            ],
+        });
+
+        service = TestBed.inject(ProductFormService);
+    });
+
+    it('should create form with size as text control', () => {
+        const form = service.createFullProductForm();
+
+        expect(form.get('size')).toBeTruthy();
+        form.get('size')!.setValue('500 mL');
+        expect(form.get('size')!.value).toBe('500 mL');
+    });
+
+    it('should not have sizeUnit form control', () => {
+        const form = service.createFullProductForm();
+
+        expect(form.get('sizeUnit')).toBeNull();
+    });
+
+    it('should not have sizeUnitOptions property', () => {
+        expect((service as any).sizeUnitOptions).toBeUndefined();
+    });
+
+    it('should validate size maxLength of 255', () => {
+        const form = service.createFullProductForm();
+
+        form.get('size')!.setValue('a'.repeat(256));
+        expect(form.get('size')!.valid).toBeFalse();
+
+        form.get('size')!.setValue('a'.repeat(255));
+        expect(form.get('size')!.valid).toBeTrue();
+    });
+
+    it('should accept empty size', () => {
+        const form = service.createFullProductForm();
+
+        form.get('size')!.setValue('');
+        expect(form.get('size')!.valid).toBeTrue();
+    });
+});

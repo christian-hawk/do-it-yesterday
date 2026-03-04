@@ -8,34 +8,26 @@ export interface ProductSampleRequirementsResponseDto {
     id: string;
     productId: string;
     packageSize: string;
-    qtyForTesting: string;
+    qtyForFullTesting: string;
     qtyForIdTesting?: string;
-    qtyForQc: string;
-    qtyForRetains: string;
-    qtyForOtherSamples: string;
-    noteForTesting?: string;
-    noteForIdTesting?: string;
-    noteForQc?: string;
-    noteForRetains?: string;
-    noteForOtherSamples?: string;
-    notes?: string;
+    qtyForPackagingId?: string;
+    qtyForLabTesting?: string;
+    qtyForRetainsFull: string;
+    qtyForRetainsId?: string;
+    qtyForRetainsLab?: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
 export interface CreateProductSampleRequirementDto {
     packageSize: string;
-    qtyForTesting: string;
+    qtyForFullTesting: string;
     qtyForIdTesting?: string;
-    qtyForQc: string;
-    qtyForRetains: string;
-    qtyForOtherSamples: string;
-    noteForTesting?: string;
-    noteForIdTesting?: string;
-    noteForQc?: string;
-    noteForRetains?: string;
-    noteForOtherSamples?: string;
-    notes?: string;
+    qtyForPackagingId?: string;
+    qtyForLabTesting?: string;
+    qtyForRetainsFull: string;
+    qtyForRetainsId?: string;
+    qtyForRetainsLab?: string;
 }
 
 @Injectable({

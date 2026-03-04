@@ -33,10 +33,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
                     </div>
                     <div>
                         <label class="block opacity-50 mb-1">Size</label>
-                        <div class="">
-                            <span *ngIf="product.size">{{ product.size }} {{ product.sizeUnit }}</span>
-                            <span *ngIf="!product.size">Not specified</span>
-                        </div>
+                        <div>{{ product.size || 'Not specified' }}</div>
                     </div>
                     <div>
                         <label class="block opacity-50 mb-1">Dosage Form</label>

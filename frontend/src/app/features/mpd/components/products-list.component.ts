@@ -22,6 +22,7 @@ import { InProcessDocument } from '@/app/shared/types';
 import { Subscription, forkJoin } from 'rxjs';
 import { Dialog } from '@angular/cdk/dialog';
 import { ImportApprovedCarriersDialogComponent } from '@/app/shared/components/dialogs/import-approved-carriers-dialog.component';
+import { ImportSampleRequestSummaryDialogComponent } from '@/app/shared/components/dialogs/import-sample-request-summary-dialog.component';
 import { STUCK_JOB_WARNING_MS } from '@/app/core/constants/app.constants';
 
 
@@ -67,6 +68,15 @@ interface ProductWithOrganization extends ProductResponseDto {
                         label="Import Carriers"
                         icon="pi pi-upload"
                         (click)="importCarriers()"
+                        severity="secondary"
+                        variant="outlined"
+                    />
+                </div>
+                <div *canAccess="'update'" canAccessSubject="'clients'">
+                    <p-button
+                        label="Import Sample Request"
+                        icon="pi pi-upload"
+                        (click)="importSampleRequest()"
                         severity="secondary"
                         variant="outlined"
                     />
@@ -319,6 +329,7 @@ export class ProductsListComponent implements OnInit, OnDestroy {
             .startPollingMany([
                 () => this.mlJobStatusService.getInProcessDocuments('MPD'),
                 () => this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+                () => this.mlJobStatusService.getSampleRequestSummaryInProcessDocuments(),
             ])
             .subscribe({
                 next: (documents) => {
@@ -527,10 +538,52 @@ export class ProductsListComponent implements OnInit, OnDestroy {
                     forkJoin([
                         this.mlJobStatusService.getInProcessDocuments('MPD'),
                         this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+                        this.mlJobStatusService.getSampleRequestSummaryInProcessDocuments(),
                     ]).subscribe({
-                        next: ([mpdDocs, carrierDocs]) => {
+                        next: ([mpdDocs, carrierDocs, sampleDocs]) => {
                             const byId = new Map<string, InProcessDocument>();
-                            for (const d of [...mpdDocs, ...carrierDocs]) {
+                            for (const d of [...mpdDocs, ...carrierDocs, ...sampleDocs]) {
+                                byId.set(d.documentId, d);
+                            }
+                            this.inProcessDocuments.set(Array.from(byId.values()));
+                        },
+                        error: (error) => {
+                            console.error('Error refreshing in-process documents:', error);
+                        },
+                    });
+                }
+            },
+        });
+    }
+
+    importSampleRequest(): void {
+        const ref = this.dialog.open(ImportSampleRequestSummaryDialogComponent, {
+            panelClass: ['custom-dialog-panel'],
+            backdropClass: ['custom-dialog-backdrop', 'cdk-overlay-dark-backdrop'],
+            disableClose: false,
+            width: 'auto',
+            maxWidth: '90vw',
+        });
+
+        ref.closed.subscribe({
+            next: (result) => {
+                if (result) {
+                    this.messageService.add({
+                        severity: 'info',
+                        summary: 'Processing Started',
+                        detail: 'Sample request summary is being processed. You can track progress in the banner above.',
+                        life: 5000,
+                    });
+
+                    // Force an immediate refresh so the banner appears without waiting for the next poll tick.
+                    forkJoin([
+                        this.mlJobStatusService.getInProcessDocuments('MPD'),
+                        this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+                        this.mlJobStatusService.getSampleRequestSummaryInProcessDocuments(),
+                    ]).subscribe({
+                        next: ([mpdDocs, carrierDocs, sampleDocs]) => {
+                            const byId = new Map<string, InProcessDocument>();
+                            for (const d of [...mpdDocs, ...carrierDocs, ...sampleDocs]) {
                                 byId.set(d.documentId, d);
                             }
                             this.inProcessDocuments.set(Array.from(byId.values()));

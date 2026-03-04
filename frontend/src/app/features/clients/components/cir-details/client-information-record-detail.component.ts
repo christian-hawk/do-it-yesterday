@@ -22,7 +22,6 @@ import { FabricatorManufacturerTabComponent } from './fabricator-manufacturer-ta
 import { MahClientTabComponent } from './mah-client-tab.component';
 import { WholesalerRetailerTabComponent } from './wholesaler-retailer-tab.component';
 import { TesterTabComponent } from './tester-tab.component';
-import { Warehouse3plTabComponent } from './warehouse-3pl-tab.component';
 import { ServicesOverviewTabComponent } from './services-overview-tab.component';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
@@ -53,7 +52,6 @@ import { CanAccessDirective } from '@/app/shared/directives';
         MahClientTabComponent,
         WholesalerRetailerTabComponent,
         TesterTabComponent,
-        Warehouse3plTabComponent,
         ServicesOverviewTabComponent,
         CanAccessDirective,
     ],
@@ -109,9 +107,6 @@ import { CanAccessDirective } from '@/app/shared/directives';
 
                     <qc-tester-tab *ngIf="activeTab() === 'tester'" [clientRecordId]="clientRecordId()">
                     </qc-tester-tab>
-
-                    <qc-warehouse-3pl-tab *ngIf="activeTab() === 'warehouse-3pl'" [clientRecordId]="clientRecordId()">
-                    </qc-warehouse-3pl-tab>
 
                     <qc-contacts-tab *ngIf="activeTab() === 'contacts'" [clientRecordId]="clientRecordId()">
                     </qc-contacts-tab>
@@ -202,9 +197,8 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         { id: 'mah-client', label: 'MAH/Client', shortLabel: 'MAH' },
         { id: 'wholesaler-retailer', label: 'Wholesaler/Retailer', shortLabel: 'Wholesaler' },
         { id: 'tester', label: 'Tester', shortLabel: 'Tester' },
-        { id: 'warehouse-3pl', label: 'Warehouse/3PL', shortLabel: '3PL' },
         { id: 'contacts', label: 'Contacts', shortLabel: 'Contacts' },
-        { id: 'warehouse-details', label: 'Warehouse Details', shortLabel: 'Warehouse' },
+        { id: 'warehouse-details', label: 'Warehouse', shortLabel: 'Warehouse' },
         { id: 'processes', label: 'Process Configs', shortLabel: 'Processes' },
         { id: 'history', label: 'Version History', shortLabel: 'History' },
     ];

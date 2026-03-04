@@ -12,7 +12,6 @@ import {
     QualityReviewEntity,
     ExpiryVerificationEntity,
     FinalDispositionEntity,
-    DeviationEntity,
     ShipmentAssigneeEntity,
     ShipmentChecklistItemEntity,
     DeviationDetectionEntity,
@@ -37,6 +36,7 @@ import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
 import { AuditModule } from '@qc/modules/audit/audit.module';
+import { DocumentComparisonModule } from '@qc/modules/document-comparison/document-comparison.module';
 import { ProductsModule } from '@qc/modules/products/products.module';
 import { OrganizationsModule } from '@qc/modules/organizations';
 import { UsersModule } from '@qc/modules/users/users.module';
@@ -63,7 +63,6 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
             QualityReviewEntity,
             ExpiryVerificationEntity,
             FinalDispositionEntity,
-            DeviationEntity,
             ShipmentAssigneeEntity,
             ShipmentChecklistItemEntity,
             ProductEntity,
@@ -78,6 +77,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         ]),
         HttpModule,
         AuditModule,
+        DocumentComparisonModule,
         ProductsModule,
         OrganizationsModule,
         UsersModule,

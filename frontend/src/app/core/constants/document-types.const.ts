@@ -14,5 +14,6 @@ export const DOCUMENT_TYPES = [
     { label: 'Incoming Material Inspection Form', value: 'Incoming Material Inspection Form' },
     { label: 'Production Data Form', value: 'Production Data Form' },
     { label: 'Quality Control In-Process Check Sheet', value: 'Quality Control In-Process Check Sheet' },
+    { label: 'Master Manufacturing Document', value: 'Master Manufacturing Document' },
 ];
 
