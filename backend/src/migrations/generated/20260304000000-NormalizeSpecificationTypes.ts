@@ -34,15 +34,32 @@ export class NormalizeSpecificationTypes20260304000000 implements MigrationInter
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        // Revert to original AI-import full names
+        // Best-effort revert — original records were a mix of camelCase (UI) and
+        // full-name (AI import); we revert to the AI-import full names where they
+        // existed, and camelCase for the rest.
+        await queryRunner.query(`
+            UPDATE specifications SET specification_type = 'FinishedProductSpec'
+            WHERE specification_type = 'Finished Product Specification' AND deleted_at IS NULL
+        `);
+
         await queryRunner.query(`
             UPDATE specifications SET specification_type = 'Master Manufacturing Formula'
             WHERE specification_type = 'Master Formula' AND deleted_at IS NULL
         `);
 
         await queryRunner.query(`
+            UPDATE specifications SET specification_type = 'MasterPackagingDocument'
+            WHERE specification_type = 'Master Packaging Document' AND deleted_at IS NULL
+        `);
+
+        await queryRunner.query(`
             UPDATE specifications SET specification_type = 'Confirmatory Finished Product Specification'
             WHERE specification_type = 'Confirmatory Specification' AND deleted_at IS NULL
+        `);
+
+        await queryRunner.query(`
+            UPDATE specifications SET specification_type = 'MasterManufacturingDocument'
+            WHERE specification_type = 'Master Manufacturing Document' AND deleted_at IS NULL
         `);
     }
 }
