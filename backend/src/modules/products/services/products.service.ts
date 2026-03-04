@@ -4877,61 +4877,8 @@ export class ProductService {
             }
         }
 
-        if (specData.document_number) {
-            const specType = 'Test Method Specification';
-            const docNumber = specData.document_number || 'NA';
-
-            const existing = await manager.query(
-                `SELECT id FROM specifications
-                 WHERE product_id = $1
-                 AND specification_type = $2
-                 AND (document_number = $3 OR (document_number IS NULL AND $3 IS NULL))
-                 AND deleted_at IS NULL
-                 LIMIT 1`,
-                [productId, specType, docNumber],
-            );
-
-            if (existing && existing.length > 0) {
-                await manager.query(
-                    `UPDATE specifications SET
-                        effective_date = COALESCE($1, effective_date),
-                        description = COALESCE($2, description),
-                        is_master = $3,
-                        is_current_version = $4,
-                        updated_at = NOW()
-                     WHERE id = $5`,
-                    [
-                        variant.effective_date ? this.parseDate(variant.effective_date) : null,
-                        specData.cpid_control_number ? `CPID: ${specData.cpid_control_number}` : null,
-                        true,
-                        true,
-                        existing[0].id,
-                    ],
-                );
-                this.logger.log(`Updated specification for product ${productId}: ${specType}`);
-            } else {
-                await manager.query(
-                    `INSERT INTO specifications (
-                        product_id, specification_type, document_number, effective_date,
-                        description, is_master, is_current_version
-                    )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-                    [
-                        productId,
-                        specType,
-                        docNumber,
-                        variant.effective_date ? this.parseDate(variant.effective_date) : null,
-                        specData.cpid_control_number ? `CPID: ${specData.cpid_control_number}` : null,
-                        true,
-                        true,
-                    ],
-                );
-                this.logger.log(`Created specification for product ${productId}: ${specType}`);
-            }
-        }
-
         if (variant.confirmatory_testing_revision) {
-            const specType = 'Confirmatory Finished Product Specification';
+            const specType = 'Confirmatory Specification';
             const normalized = this.normalizeDocNumberAndRevision(
                 variant.finished_product_specification_number,
                 variant.confirmatory_testing_revision,
