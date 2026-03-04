@@ -39,6 +39,29 @@ export class ProductService extends ApiService {
         return '/products';
     }
 
+    private formatDateOnlyLocal(date: Date): string {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    private normalizeProductRequestPayload<T extends Record<string, any>>(payload: T): T {
+        if (!payload) {
+            return payload;
+        }
+
+        const normalized: any = { ...payload };
+
+        if (normalized.uicExpiry instanceof Date) {
+            normalized.uicExpiry = isNaN(normalized.uicExpiry.getTime())
+                ? null
+                : this.formatDateOnlyLocal(normalized.uicExpiry);
+        }
+
+        return normalized as T;
+    }
+
     getApprovedCarriers(productId: string): Observable<ApprovedCarrierConfig[]> {
         const url = `${this.apiUrl}/products/${productId}/approved-carriers`;
         return this.http
@@ -183,7 +206,8 @@ export class ProductService extends ApiService {
     }
 
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
-        return this.post<Product>('', productData).pipe(
+        const normalizedPayload = this.normalizeProductRequestPayload(productData as any);
+        return this.post<Product>('', normalizedPayload).pipe(
             map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
             tap((product) => {
                 if (product?.id) {
@@ -194,7 +218,8 @@ export class ProductService extends ApiService {
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
-        return this.patch<Product>(`${id}`, productData).pipe(
+        const normalizedPayload = this.normalizeProductRequestPayload(productData as any);
+        return this.patch<Product>(`${id}`, normalizedPayload).pipe(
             map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
             tap((updatedProduct) => {
                 this.clearProductCache(id);
@@ -206,7 +231,8 @@ export class ProductService extends ApiService {
     }
 
     bulkUpdateProduct(id: string, payload: any): Observable<Product> {
-        return this.patch<Product>(`${id}/bulk-update`, payload).pipe(
+        const normalizedPayload = this.normalizeProductRequestPayload(payload as any);
+        return this.patch<Product>(`${id}/bulk-update`, normalizedPayload).pipe(
             map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
             tap((updatedProduct) => {
                 this.clearProductCache(id);

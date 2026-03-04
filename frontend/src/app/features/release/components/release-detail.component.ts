@@ -1779,7 +1779,7 @@ interface ShipmentDetail {
                                                     <table class="min-w-full divide-y divide-neutral-200">
                                                         <thead class="bg-neutral-50">
                                                             <tr>
-                                                                <th *ngFor="let col of getTableColumns(table._editRows)"
+                                                                <th *ngFor="let col of getTableColumns(d?.type, table._editRows)"
                                                                     class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
                                                                     {{ formatColumnName(col) }}
                                                                 </th>
@@ -1789,7 +1789,7 @@ interface ShipmentDetail {
                                                         <tbody class="bg-white divide-y divide-neutral-200">
                                                             <ng-container *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex">
                                                                 <tr class="hover:bg-neutral-25 transition-colors" [ngClass]="getTableRowClass(d.id, table.tableName, rowIdx)">
-                                                                    <td *ngFor="let col of getTableColumns(table._editRows)" class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
+                                                                    <td *ngFor="let col of getTableColumns(d?.type, table._editRows)" class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
                                                                         <div class="relative">
                                                                             <input
                                                                                 class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
@@ -1815,7 +1815,7 @@ interface ShipmentDetail {
                                                                 </tr>
 
                                                                 <tr *ngIf="getTableRowMessages(d.id, table.tableName, rowIdx).length">
-                                                                    <td class="px-4 pb-3" [attr.colspan]="getTableColumns(table._editRows).length + 1">
+                                                                    <td class="px-4 pb-3" [attr.colspan]="getTableColumns(d?.type, table._editRows).length + 1">
                                                                         <div class="text-xs space-y-1 mt-1">
                                                                             <div *ngFor="let msg of getTableRowMessages(d.id, table.tableName, rowIdx)" [ngClass]="getFieldMessageClass(msg.severity)">
                                                                                 {{ msg.message }}
@@ -2051,7 +2051,7 @@ interface ShipmentDetail {
                                                     <table class="min-w-full divide-y divide-neutral-200">
                                                         <thead class="bg-neutral-50">
                                                             <tr>
-                                                                <th *ngFor="let col of getTableColumns(table._editRows)"
+                                                                <th *ngFor="let col of getTableColumns(d?.type, table._editRows)"
                                                                     class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
                                                                     {{ formatColumnName(col) }}
                                                                 </th>
@@ -2061,7 +2061,7 @@ interface ShipmentDetail {
                                                         <tbody class="bg-white divide-y divide-neutral-200">
                                                             <ng-container *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex">
                                                                 <tr class="hover:bg-neutral-25 transition-colors" [ngClass]="getTableRowClass(d.id, table.tableName, rowIdx)">
-                                                                    <td *ngFor="let col of getTableColumns(table._editRows)" class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
+                                                                    <td *ngFor="let col of getTableColumns(d?.type, table._editRows)" class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
                                                                         <div class="relative">
                                                                             <input
                                                                                 class="w-full border border-neutral-250 rounded px-2 py-1 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
@@ -2084,7 +2084,7 @@ interface ShipmentDetail {
                                                                 </tr>
 
                                                                 <tr *ngIf="getTableRowMessages(d.id, table.tableName, rowIdx).length">
-                                                                    <td class="px-4 pb-3" [attr.colspan]="getTableColumns(table._editRows).length + 1">
+                                                                    <td class="px-4 pb-3" [attr.colspan]="getTableColumns(d?.type, table._editRows).length + 1">
                                                                         <div class="text-xs space-y-1 mt-1">
                                                                             <div *ngFor="let msg of getTableRowMessages(d.id, table.tableName, rowIdx)" [ngClass]="getFieldMessageClass(msg.severity)">
                                                                                 {{ msg.message }}
@@ -3699,12 +3699,24 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return index;
     }
 
-    getTableColumns(rows: any[]): string[] {
+    getTableColumns(documentType: string | undefined, rows: any[]): string[] {
         if (!rows || rows.length === 0) return [];
-        const keys = Object.keys(rows[0]);
-        const preferredOrder = ['method', 'parameter', 'specification', 'result'];
-        const preferred = preferredOrder.filter((k) => keys.includes(k));
-        return [...preferred];
+
+        const keySet = new Set<string>();
+        for (const row of rows) {
+            if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+            Object.keys(row).forEach((k) => keySet.add(k));
+        }
+        const keys = Array.from(keySet);
+
+        if (documentType === 'CertificateOfAnalysis') {
+            const preferredOrder = ['method', 'parameter', 'specification', 'result'];
+            const preferred = preferredOrder.filter((k) => keySet.has(k));
+            const remaining = keys.filter((k) => !preferred.includes(k));
+            return [...preferred, ...remaining];
+        }
+
+        return keys;
     }
 
     formatColumnName(columnName: string): string {
@@ -4242,7 +4254,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      * Search for a field value across all documents using multiple possible field keys.
      * Returns the first non-empty value found.
      */
-    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
+    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.acceptedValueText || f.valueText || f.acceptedValueDate || f.valueDate || f.valueNumber): string | null {
         if (!this.shipment?.documents) return null;
 
         // Iterate through all documents
@@ -4536,10 +4548,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return 'N/A (QR-014 not uploaded)';
         }
 
+        const expectedFormats = 'YYYY-MM-DD, YYYY-MM, MM-YY, MM/YYYY';
+
         // Try to parse the date
         let date = new Date(value);
 
-        // If invalid, try parsing as YYYY-MM or MM/YYYY formats
+        // If invalid, try parsing common month-year formats
         if (isNaN(date.getTime())) {
             // Try YYYY-MM format (take last day of month)
             const yearMonthMatch = value.match(/^(\d{4})-(\d{2})$/);
@@ -4549,8 +4563,45 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 // Set to last day of the month
                 date = new Date(year, month, 0); // Day 0 of next month = last day of current month
             } else {
+                // Try MM/YYYY
+                const monthYearSlashMatch = value.match(/^(\d{1,2})\/(\d{4})$/);
+                // Try MM-YYYY
+                const monthYearDash4Match = value.match(/^(\d{1,2})-(\d{4})$/);
+                // Try MM-YY
+                const monthYearDash2Match = value.match(/^(\d{1,2})-(\d{2})$/);
+                // Try MM/YY
+                const monthYearSlash2Match = value.match(/^(\d{1,2})\/(\d{2})$/);
+
+                const parseMonthYear = (monthStr: string, yearStr: string, yearIsTwoDigits: boolean) => {
+                    const month = parseInt(monthStr);
+                    let year = parseInt(yearStr);
+                    if (yearIsTwoDigits) {
+                        year = year < 50 ? 2000 + year : 1900 + year;
+                    }
+                    if (!Number.isFinite(month) || month < 1 || month > 12 || !Number.isFinite(year)) {
+                        return null;
+                    }
+                    return new Date(year, month, 0);
+                };
+
+                if (monthYearSlashMatch) {
+                    const parsed = parseMonthYear(monthYearSlashMatch[1], monthYearSlashMatch[2], false);
+                    if (parsed) date = parsed;
+                } else if (monthYearDash4Match) {
+                    const parsed = parseMonthYear(monthYearDash4Match[1], monthYearDash4Match[2], false);
+                    if (parsed) date = parsed;
+                } else if (monthYearDash2Match) {
+                    const parsed = parseMonthYear(monthYearDash2Match[1], monthYearDash2Match[2], true);
+                    if (parsed) date = parsed;
+                } else if (monthYearSlash2Match) {
+                    const parsed = parseMonthYear(monthYearSlash2Match[1], monthYearSlash2Match[2], true);
+                    if (parsed) date = parsed;
+                }
+
                 this.expiryDateShown = null;
-                return 'ERROR: Invalid date format';
+                if (isNaN(date.getTime())) {
+                    return `Invalid date format in QR-014: "${value}". Expected ${expectedFormats}`;
+                }
             }
         }
 
@@ -4560,7 +4611,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }
 
         this.expiryDateShown = null;
-        return 'ERROR: Invalid date';
+        return `Invalid date format in QR-014: "${value}". Expected ${expectedFormats}`;
     }
 
     /**

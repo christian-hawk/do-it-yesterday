@@ -221,7 +221,7 @@
               "properties": {
                 "value": {
                   "type": "string",
-                  "description": "Unique Identifier Description.",
+                  "description": "Unique Identifier Description or Unique Identifier Specifications.",
                   "aliases": [
                     "UIC Description",
                     "Unique Identifier Description",

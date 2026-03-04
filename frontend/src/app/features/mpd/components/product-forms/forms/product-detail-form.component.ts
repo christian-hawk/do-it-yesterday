@@ -600,7 +600,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         this.loadClientOptions()
 
         if (this.initialProduct) {
-            this.form.patchValue(this.initialProduct);
+            this.form.patchValue(this.normalizeProductForForm(this.initialProduct));
             this.form.updateValueAndValidity({ emitEvent: false });
             this.validationChange.emit(this.form.valid);
 
@@ -647,7 +647,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     ngOnChanges(changes: SimpleChanges) {
         if (changes['initialProduct'] && this.initialProduct) {
-            this.form.patchValue(this.initialProduct);
+            this.form.patchValue(this.normalizeProductForForm(this.initialProduct));
 
             this.form.updateValueAndValidity({ emitEvent: false });
             this.validationChange.emit(this.form.valid);
@@ -665,6 +665,18 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     private initializeForm() {
         this.form = this.formService.createFullProductForm();
+    }
+
+    private normalizeProductForForm(product: any): any {
+        if (!product) return product;
+
+        const normalized = { ...product };
+
+        if (normalized.uicExpiry && typeof normalized.uicExpiry === 'string') {
+            normalized.uicExpiry = new Date(normalized.uicExpiry);
+        }
+
+        return normalized;
     }
 
     private loadProductData() {

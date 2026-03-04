@@ -39,7 +39,7 @@ export class ManufacturerValidator extends BaseValidator {
                  FROM product_organization_roles por
                  JOIN organizations o ON por.organization_id = o.id
                  WHERE por.product_id = $1
-                   AND (por.role_type IN ('FABRICATOR', 'MANUFACTURER', 'SUPPLIER'))
+                   AND (por.role_type IN ('FABRICATOR_MANUFACTURER', 'DISTRIBUTOR'))
                    AND por.deleted_at IS NULL
                    AND o.deleted_at IS NULL`,
                 [productId],
@@ -102,7 +102,7 @@ export class ManufacturerValidator extends BaseValidator {
                  FROM product_organization_roles por
                  JOIN organizations o ON por.organization_id = o.id
                  WHERE por.product_id = $1
-                   AND (por.role_type = 'FABRICATOR' OR por.role_type = 'MANUFACTURER')
+                   AND (por.role_type = 'FABRICATOR_MANUFACTURER')
                    AND o.address IS NOT NULL
                    AND por.deleted_at IS NULL
                    AND o.deleted_at IS NULL`,
