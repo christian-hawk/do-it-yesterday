@@ -241,6 +241,17 @@ Respond ONLY with valid JSON, no additional text.`;
     }
 
     /**
+     * Sanitize a value before embedding it in an LLM prompt to prevent prompt injection.
+     * Escapes double quotes, strips newlines/carriage returns, and truncates to a safe length.
+     */
+    private sanitizePromptInput(value: string, maxLength = 500): string {
+        return value
+            .replace(/\r?\n|\r/g, ' ') // collapse newlines → space (no new instruction lines)
+            .replace(/"/g, '\\"') // escape double quotes
+            .slice(0, maxLength); // cap length to limit injection surface
+    }
+
+    /**
      * Batch validate multiple test results against specifications using a single LLM call.
      * Much more efficient than individual calls - processes all tests in one request.
      */
@@ -274,8 +285,8 @@ Test Cases:
 ${testCases
     .map(
         (tc, idx) =>
-            `${idx + 1}. MPD Specification: "${tc.specification}"${tc.coaSpecification ? `\n   COA Specification: "${tc.coaSpecification}"` : ''}
-   Result: "${tc.result}"${tc.units ? `\n   Units: "${tc.units}"` : ''}`,
+            `${idx + 1}. MPD Specification: "${this.sanitizePromptInput(tc.specification)}"${tc.coaSpecification ? `\n   COA Specification: "${this.sanitizePromptInput(tc.coaSpecification)}"` : ''}
+   Result: "${this.sanitizePromptInput(tc.result)}"${tc.units ? `\n   Units: "${this.sanitizePromptInput(tc.units)}"` : ''}`,
     )
     .join('\n\n')}
 
@@ -313,9 +324,13 @@ Respond with a JSON array (no markdown) with one object per test case, in the sa
   {
     "matches": true or false,
     "confidence": "high" or "medium" or "low",
-    "reasoning": "one-sentence explanation"${hasCoaSpecs ? `,
+    "reasoning": "one-sentence explanation"${
+        hasCoaSpecs
+            ? `,
     "specificationMatches": true or false (whether COA specification is semantically equivalent to MPD specification; omit if no COA specification provided),
-    "specificationReasoning": "one-sentence explanation of why the specifications match or differ"` : ''}
+    "specificationReasoning": "one-sentence explanation of why the specifications match or differ"`
+            : ''
+    }
   },
   ...
 ]`;
@@ -325,7 +340,10 @@ Respond with a JSON array (no markdown) with one object per test case, in the sa
 
         let cleaned = responseText;
         if (cleaned.startsWith('```')) {
-            cleaned = cleaned.replace(/```(?:json)?\n?/g, '').replace(/```\n?/g, '').trim();
+            cleaned = cleaned
+                .replace(/```(?:json)?\n?/g, '')
+                .replace(/```\n?/g, '')
+                .trim();
         }
 
         const parsed = JSON.parse(cleaned);
@@ -343,8 +361,10 @@ Respond with a JSON array (no markdown) with one object per test case, in the sa
                     ? result.confidence
                     : 'medium',
                 reasoning: String(result.reasoning || ''),
-                specificationMatches: tc.coaSpecification !== undefined ? Boolean(result.specificationMatches) : undefined,
-                specificationReasoning: tc.coaSpecification !== undefined ? String(result.specificationReasoning || '') : undefined,
+                specificationMatches:
+                    tc.coaSpecification !== undefined ? Boolean(result.specificationMatches) : undefined,
+                specificationReasoning:
+                    tc.coaSpecification !== undefined ? String(result.specificationReasoning || '') : undefined,
             };
         });
     }
@@ -367,8 +387,8 @@ Respond with a JSON array (no markdown) with one object per test case, in the sa
     }> {
         const prompt = `You are a pharmaceutical quality control expert. Determine whether the test result meets the specification.
 
-MPD Specification: "${specification}"${coaSpecification ? `\nCOA Specification: "${coaSpecification}"` : ''}
-Result: "${result}"${units ? `\nUnits: "${units}"` : ''}
+MPD Specification: "${this.sanitizePromptInput(specification)}"${coaSpecification ? `\nCOA Specification: "${this.sanitizePromptInput(coaSpecification)}"` : ''}
+Result: "${this.sanitizePromptInput(result)}"${units ? `\nUnits: "${this.sanitizePromptInput(units)}"` : ''}
 
 Rules:
 - **"Similar to" specifications** define exclusive allowed outcomes:
@@ -385,9 +405,13 @@ Respond ONLY with valid JSON (no markdown):
 {
   "matches": true or false,
   "confidence": "high" or "medium" or "low",
-  "reasoning": "one-sentence explanation"${coaSpecification ? `,
+  "reasoning": "one-sentence explanation"${
+      coaSpecification
+          ? `,
   "specificationMatches": true or false (whether COA specification is semantically equivalent to MPD specification),
-  "specificationReasoning": "one-sentence explanation"` : ''}
+  "specificationReasoning": "one-sentence explanation"`
+          : ''
+  }
 }`;
 
         const llmResult = await this.model.generateContent(prompt);
@@ -407,7 +431,8 @@ Respond ONLY with valid JSON (no markdown):
             confidence: (['high', 'medium', 'low'] as const).includes(parsed.confidence) ? parsed.confidence : 'medium',
             reasoning: String(parsed.reasoning || ''),
             specificationMatches: coaSpecification !== undefined ? Boolean(parsed.specificationMatches) : undefined,
-            specificationReasoning: coaSpecification !== undefined ? String(parsed.specificationReasoning || '') : undefined,
+            specificationReasoning:
+                coaSpecification !== undefined ? String(parsed.specificationReasoning || '') : undefined,
         };
     }
 
