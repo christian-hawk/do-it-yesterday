@@ -3877,27 +3877,20 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     async confirmAndAcceptDocument(docId: string): Promise<void> {
         if (!this.shipment) return;
 
-        // First, revalidate the document
+        // Use already-loaded validation summary; fetch it if not yet cached (read-only, no re-run)
         try {
-            // Show loading indication (optional - you can add a loading state if needed)
-            await firstValueFrom(this.validationService.validateDocument(this.shipment.id, docId));
+            let summary = this.documentValidationSummaries[docId];
+            if (!summary) {
+                summary = await firstValueFrom(this.validationService.getDocumentValidationSummary(this.shipment.id, docId));
+            }
 
-            // Clear cache to get fresh validation results
-            this.validationService.clearDocumentCache(this.shipment.id, docId);
-
-            // Get validation summary
-            const summary = await firstValueFrom(this.validationService.getDocumentValidationSummary(this.shipment.id, docId));
-
-            // Check if there are any errors (only errors, not warnings)
             const hasErrors = summary && summary.errorCount > 0;
 
             if (!hasErrors) {
-                // No errors found, proceed directly without showing modal
                 this.bulkAcceptDocument(docId);
                 return;
             }
 
-            // Errors found, show the warning modal
             const confirmed = await this.dialogService.confirm({
                 title: 'Accept Parsed Data',
                 message: `Validation found ${summary.errorCount} error(s). Are you sure you want to accept all parsed fields from this document? This action cannot be undone.`,
@@ -3911,7 +3904,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             }
         } catch (error) {
             console.error('Error during validation:', error);
-            // If validation fails, show the modal anyway to be safe
             const confirmed = await this.dialogService.confirm({
                 title: 'Accept Parsed Data',
                 message: 'Unable to validate document. Are you sure you want to accept all parsed fields from this document? This action cannot be undone.',
@@ -3977,18 +3969,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     // Reset table change tracking
                     this.tablesChanged[docId] = false;
 
-                    // Reload to show updated status (checklist, progress, etc.)
+                    // Single re-validation after update, then refresh UI
                     if (this.shipment) {
                         try {
                             await firstValueFrom(this.validationService.validateDocument(this.shipment.id, docId));
-                            this.reloadValidationForDocument(docId);
                         } catch (validationError) {
                             console.error('Error during automatic re-validation:', validationError);
                         }
                     }
 
+                    this.reloadValidationForDocument(docId);
                     this.load();
-                    this.revalidateAllDocuments();
                 },
                 error: async (error) => {
                     console.error('Error accepting fields:', error);

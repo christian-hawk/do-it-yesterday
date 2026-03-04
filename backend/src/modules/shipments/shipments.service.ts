@@ -2984,22 +2984,73 @@ export class ShipmentsService {
                             }
                         }
                     } else {
-                        // Array of objects - validate each row individually
-                        this.logger.log(`      📊 Validating ${table.rows.length} object rows individually...`);
-                        for (let i = 0; i < table.rows.length; i++) {
-                            const row = table.rows[i];
-                            const fieldKey = `${table.name}[${i}]`;
+                        // Array of objects - check if this is test_results for batch processing
+                        if (table.name === 'test_results' && validationType === ValidationType.TEST_RESULTS_SPECIFICATION_MATCH) {
+                            // Batch validate all test results in one LLM call
+                            this.logger.log(`      📊 Batch validating ${table.rows.length} test results...`);
                             try {
-                                await this.fieldValidationService.validateField(
-                                    documentId,
-                                    fieldKey,
-                                    JSON.stringify(row),
-                                    validationType,
-                                );
-                                validationCount++;
-                                this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                                const testRows = table.rows.map((row: any, i: number) => ({
+                                    fieldKey: `${table.name}[${i}]`,
+                                    rowJson: JSON.stringify(row),
+                                }));
+
+                                const batchResults =
+                                    await this.fieldValidationService.validateTestResultsSpecificationMatchBatch(
+                                        documentId,
+                                        testRows,
+                                        validationType,
+                                    );
+
+                                for (const [fieldKey, validationResult] of batchResults.entries()) {
+                                    const match = fieldKey.match(/\[(\d+)\]$/);
+                                    const rowIndex = match ? parseInt(match[1], 10) : 0;
+                                    validationCount++;
+                                    const status = validationResult.isValid ? '✓' : '✗';
+                                    this.logger.log(
+                                        `         ${status} Row ${rowIndex + 1}: ${validationResult.isValid ? 'PASS' : 'FAIL'}`,
+                                    );
+                                }
+
+                                this.logger.log(`      ✅ Batch validation complete: ${Array.from(batchResults.values()).filter(r => r.isValid).length}/${batchResults.size} passed`);
                             } catch (error) {
-                                this.logger.error(`Validation error for ${fieldKey}:`, error);
+                                this.logger.error(`Batch validation error for test_results:`, error);
+                                // Fallback to individual validation
+                                this.logger.log(`      ⚠️  Falling back to individual validation...`);
+                                for (let i = 0; i < table.rows.length; i++) {
+                                    const row = table.rows[i];
+                                    const fieldKey = `${table.name}[${i}]`;
+                                    try {
+                                        await this.fieldValidationService.validateField(
+                                            documentId,
+                                            fieldKey,
+                                            JSON.stringify(row),
+                                            validationType,
+                                        );
+                                        validationCount++;
+                                        this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                                    } catch (individualError) {
+                                        this.logger.error(`Validation error for ${fieldKey}:`, individualError);
+                                    }
+                                }
+                            }
+                        } else {
+                            // Array of objects - validate each row individually (non-test-results or other types)
+                            this.logger.log(`      📊 Validating ${table.rows.length} object rows individually...`);
+                            for (let i = 0; i < table.rows.length; i++) {
+                                const row = table.rows[i];
+                                const fieldKey = `${table.name}[${i}]`;
+                                try {
+                                    await this.fieldValidationService.validateField(
+                                        documentId,
+                                        fieldKey,
+                                        JSON.stringify(row),
+                                        validationType,
+                                    );
+                                    validationCount++;
+                                    this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                                } catch (error) {
+                                    this.logger.error(`Validation error for ${fieldKey}:`, error);
+                                }
                             }
                         }
                     }
