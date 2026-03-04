@@ -598,30 +598,15 @@ export class FieldValidationService {
             };
         }
 
-        // Normalize and remove all spaces for comparison
-        const normalizedParsedSpec = normalizeString(parsedRowSpecification).replace(/\s/g, '');
-        const normalizedMpdSpec = normalizeString(mpdSpec).replace(/\s/g, '');
-
-        if (parsedRowSpecification && normalizedParsedSpec !== normalizedMpdSpec) {
-            this.logger.warn(
-                `COA row specification does not match MPD requirement specification for method "${matchedRequirement.test_method}". fieldKey=${fieldKey}`,
-            );
-        }
-
         this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`);
-        const comparison = await this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
+        const comparison = await this.compareTestResultToSpecification(
+            mpdSpec,
+            parsedResult,
+            parsedUnits,
+            false,
+            parsedRowSpecification || undefined,
+        );
         const issues = [...comparison.issues];
-
-        if (parsedRowSpecification && normalizedParsedSpec !== normalizedMpdSpec) {
-            issues.push({
-                severity: 'warning',
-                field: 'specification',
-                message: `COA specification "${parsedRowSpecification}" does not match MPD specification "${mpdSpec}" for method "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}.`,
-                expected: mpdSpec,
-                actual: parsedRowSpecification,
-                autoFixable: false,
-            });
-        }
 
         if (parsedParameter && !matchedRequirement.test_description) {
             issues.push({
@@ -748,6 +733,7 @@ export class FieldValidationService {
         const batchTestCases: Array<{
             fieldKey: string;
             specification: string;
+            parsedRowSpecification: string;
             result: string;
             units?: string;
             matchedRequirement: any;
@@ -789,6 +775,7 @@ export class FieldValidationService {
             const parsedResult = helper.extractValue(row.result);
             const parsedParameter = helper.extractValue(row.parameter || row.test || row.name);
             const parsedUnits = helper.extractValue(row.units);
+            const parsedRowSpecification = helper.extractValue(row.specification || row.test_specification);
 
             if (!parsedMethod || !parsedResult) {
                 results.set(testRow.fieldKey, {
@@ -851,6 +838,7 @@ export class FieldValidationService {
             batchTestCases.push({
                 fieldKey: testRow.fieldKey,
                 specification: matchedRequirement.test_specifications,
+                parsedRowSpecification,
                 result: parsedResult,
                 units: parsedUnits,
                 matchedRequirement,
@@ -869,6 +857,7 @@ export class FieldValidationService {
                     batchTestCases.map((tc, idx) => ({
                         testId: String(idx),
                         specification: tc.specification,
+                        coaSpecification: tc.parsedRowSpecification || undefined,
                         result: tc.result,
                         units: tc.units,
                     })),
@@ -877,25 +866,36 @@ export class FieldValidationService {
                 // Map LLM results back to validation results
                 llmResults.forEach((llmResult, idx) => {
                     const testCase = batchTestCases[idx];
-                    const validationResult: ValidationResult = {
-                        isValid: llmResult.matches,
-                        confidence: llmResult.confidence,
-                        issues: llmResult.matches
-                            ? []
-                            : [
-                                  {
-                                      severity: llmResult.confidence === 'high' ? 'error' : 'warning',
-                                      field: 'test_result',
-                                      message: `Test result does not meet specification: ${llmResult.reasoning}`,
-                                      expected: testCase.specification,
-                                      actual: testCase.result,
-                                      autoFixable: false,
-                                  },
-                              ],
-                        suggestions: [llmResult.reasoning],
-                    };
+                    const issues: ValidationIssue[] = llmResult.matches
+                        ? []
+                        : [
+                              {
+                                  severity: llmResult.confidence === 'high' ? 'error' : 'warning',
+                                  field: 'test_result',
+                                  message: `Test result does not meet specification: ${llmResult.reasoning}`,
+                                  expected: testCase.specification,
+                                  actual: testCase.result,
+                                  autoFixable: false,
+                              },
+                          ];
 
-                    results.set(testCase.fieldKey, validationResult);
+                    if (testCase.parsedRowSpecification && llmResult.specificationMatches === false) {
+                        issues.push({
+                            severity: 'error',
+                            field: 'specification',
+                            message: `COA specification "${testCase.parsedRowSpecification}" does not match MPD specification "${testCase.specification}" for method "${testCase.matchedRequirement.test_method}". Fix the specification under MPD to ensure traceability. ${llmResult.specificationReasoning ?? ''}`.trim(),
+                            expected: testCase.specification,
+                            actual: testCase.parsedRowSpecification,
+                            autoFixable: false,
+                        });
+                    }
+
+                    results.set(testCase.fieldKey, {
+                        isValid: llmResult.matches && issues.length === 0,
+                        confidence: llmResult.confidence,
+                        issues,
+                        suggestions: [llmResult.reasoning],
+                    });
                 });
 
                 this.logger.log(`Batch validation complete: ${llmResults.filter((r) => r.matches).length}/${llmResults.length} tests passed`);
@@ -1557,11 +1557,13 @@ export class FieldValidationService {
         result: string,
         units?: string,
         skipLlm = false,
+        coaSpecification?: string,
     ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
         const clauses = this.splitSpecificationClauses(specification);
         if (clauses.length > 1) {
             const clauseComparisons = await Promise.all(
                 clauses.map((clause) =>
+                    // coaSpecification only meaningful for single-clause specs; skip for multi-clause
                     this.compareTestResultToSingleSpecificationClause(clause, result, units, skipLlm),
                 ),
             );
@@ -1619,7 +1621,7 @@ export class FieldValidationService {
             };
         }
 
-        return await this.compareTestResultToSingleSpecificationClause(specification, result, units, skipLlm);
+        return await this.compareTestResultToSingleSpecificationClause(specification, result, units, skipLlm, coaSpecification);
     }
 
     private async compareTestResultToSingleSpecificationClause(
@@ -1627,6 +1629,7 @@ export class FieldValidationService {
         result: string,
         units?: string,
         skipLlm = false,
+        coaSpecification?: string,
     ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
         const spec = this.normalizeSpecText(specification);
         const res = this.normalizeSpecText(result);
@@ -1683,39 +1686,43 @@ export class FieldValidationService {
                 specification,
                 result,
                 units,
+                coaSpecification,
             );
 
             this.logger.log(
                 `LLM validation result: matches=${llmResult.matches}, confidence=${llmResult.confidence}, reasoning="${llmResult.reasoning}"`,
             );
 
-            if (llmResult.matches) {
-                return {
-                    isValid: true,
-                    confidence: llmResult.confidence,
-                    issues: [],
-                    suggestions: [llmResult.reasoning],
-                };
-            } else {
-                return {
-                    isValid: false,
-                    confidence: llmResult.confidence,
-                    issues: [
-                        {
-                            severity: llmResult.confidence === 'high' ? 'error' : 'warning',
-                            field: 'test_result',
-                            message: `Test result does not meet specification: ${llmResult.reasoning}`,
-                            expected: specification,
-                            actual: result,
-                            autoFixable: false,
-                        },
-                    ],
-                    suggestions: [
-                        llmResult.reasoning,
-                        'Verify the test result against the specification',
-                    ],
-                };
+            const issues: ValidationIssue[] = llmResult.matches
+                ? []
+                : [
+                      {
+                          severity: llmResult.confidence === 'high' ? 'error' : 'warning',
+                          field: 'test_result',
+                          message: `Test result does not meet specification: ${llmResult.reasoning}`,
+                          expected: specification,
+                          actual: result,
+                          autoFixable: false,
+                      },
+                  ];
+
+            if (coaSpecification && llmResult.specificationMatches === false) {
+                issues.push({
+                    severity: 'error',
+                    field: 'specification',
+                    message: `COA specification "${coaSpecification}" does not match MPD specification "${specification}". Fix the specification under MPD to ensure traceability. ${llmResult.specificationReasoning ?? ''}`.trim(),
+                    expected: specification,
+                    actual: coaSpecification,
+                    autoFixable: false,
+                });
             }
+
+            return {
+                isValid: llmResult.matches && issues.length === 0,
+                confidence: llmResult.confidence,
+                issues,
+                suggestions: [llmResult.reasoning, 'Verify the test result against the specification'].filter(Boolean),
+            };
         } catch (error) {
             // Fallback to rule-based validation if LLM fails
             this.logger.warn(
@@ -3573,10 +3580,30 @@ export class FieldValidationService {
             }
 
             // If validating a specific COA field, compare it against FPS document
-            if (fieldKey && parsedValue !== undefined && parsedValue !== null) {
-                const parsedValueStr = String(parsedValue).trim();
+            if (fieldKey && parsedValue !== undefined) {
+                const parsedValueStr = parsedValue != null ? String(parsedValue).trim() : '';
 
                 if (fieldKey.includes('specification_number')) {
+                    if (!parsedValueStr) {
+                        return {
+                            isValid: false,
+                            confidence: 'high',
+                            issues: [
+                                {
+                                    severity: 'error',
+                                    field: fieldKey,
+                                    message: `Specification number not found in COA. Expected: "${fpsDocNumber}".`,
+                                    expected: fpsDocNumber,
+                                    actual: '',
+                                    autoFixable: false,
+                                },
+                            ],
+                            suggestions: [
+                                'Ensure the COA contains a specification number (e.g., "Spec No.", "Document No.").',
+                                `Expected specification number: ${fpsDocNumber}`,
+                            ],
+                        };
+                    }
                     if (parsedValueStr !== fpsDocNumber) {
                         return {
                             isValid: false,
@@ -3599,6 +3626,26 @@ export class FieldValidationService {
                         };
                     }
                 } else if (fieldKey.includes('specification_revision')) {
+                    if (!parsedValueStr) {
+                        return {
+                            isValid: false,
+                            confidence: 'high',
+                            issues: [
+                                {
+                                    severity: 'error',
+                                    field: fieldKey,
+                                    message: `Specification revision not found in COA. Expected: "${fpsVersion}".`,
+                                    expected: fpsVersion,
+                                    actual: '',
+                                    autoFixable: false,
+                                },
+                            ],
+                            suggestions: [
+                                'Ensure the COA contains a specification revision (e.g., "Rev.", "Version").',
+                                `Expected specification revision: ${fpsVersion}`,
+                            ],
+                        };
+                    }
                     if (parsedValueStr !== fpsVersion) {
                         return {
                             isValid: false,

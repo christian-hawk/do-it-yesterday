@@ -2932,13 +2932,16 @@ export class ShipmentsService {
             if (validationType) {
                 this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
                 const value = field.value_text || field.value_number || field.value_date;
+                const isSpecField =
+                    field.field_key.includes('specification_number') ||
+                    field.field_key.includes('specification_revision');
 
-                if (value) {
+                if (value || isSpecField) {
                     try {
                         await this.fieldValidationService.validateField(
                             documentId,
                             field.field_key,
-                            value,
+                            value ?? '',
                             validationType,
                         );
                         validationCount++;
