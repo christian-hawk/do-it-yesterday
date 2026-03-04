@@ -2996,33 +2996,21 @@ export class ShipmentsService {
                                     rowJson: JSON.stringify(row),
                                 }));
 
-                                const batchResults = await this.fieldValidationService.validateTestResultsSpecificationMatchBatch(
-                                    documentId,
-                                    testRows,
-                                );
+                                const batchResults =
+                                    await this.fieldValidationService.validateTestResultsSpecificationMatchBatch(
+                                        documentId,
+                                        testRows,
+                                        validationType,
+                                    );
 
-                                // Store all validation results
                                 for (const [fieldKey, validationResult] of batchResults.entries()) {
-                                    try {
-                                        // Extract row index from fieldKey (e.g., "test_results[0]" -> 0)
-                                        const match = fieldKey.match(/\[(\d+)\]$/);
-                                        const rowIndex = match ? parseInt(match[1], 10) : 0;
-                                        const row = table.rows[rowIndex];
-
-                                        await this.fieldValidationService['storeValidationResult'](
-                                            documentId,
-                                            fieldKey,
-                                            validationType,
-                                            validationResult,
-                                            JSON.stringify(row),
-                                        );
-
-                                        validationCount++;
-                                        const status = validationResult.isValid ? '✓' : '✗';
-                                        this.logger.log(`         ${status} Row ${rowIndex + 1}: ${validationResult.isValid ? 'PASS' : 'FAIL'}`);
-                                    } catch (storeError) {
-                                        this.logger.error(`Failed to store validation result for ${fieldKey}:`, storeError);
-                                    }
+                                    const match = fieldKey.match(/\[(\d+)\]$/);
+                                    const rowIndex = match ? parseInt(match[1], 10) : 0;
+                                    validationCount++;
+                                    const status = validationResult.isValid ? '✓' : '✗';
+                                    this.logger.log(
+                                        `         ${status} Row ${rowIndex + 1}: ${validationResult.isValid ? 'PASS' : 'FAIL'}`,
+                                    );
                                 }
 
                                 this.logger.log(`      ✅ Batch validation complete: ${Array.from(batchResults.values()).filter(r => r.isValid).length}/${batchResults.size} passed`);

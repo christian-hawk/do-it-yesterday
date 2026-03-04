@@ -654,6 +654,7 @@ export class FieldValidationService {
     async validateTestResultsSpecificationMatchBatch(
         documentId: string,
         testRows: Array<{ fieldKey: string; rowJson: string }>,
+        validationType: ValidationType,
     ): Promise<Map<string, ValidationResult>> {
         const results = new Map<string, ValidationResult>();
 
@@ -901,13 +902,14 @@ export class FieldValidationService {
             } catch (error) {
                 this.logger.error(`Batch LLM validation failed: ${error.message}. Falling back to individual validation.`);
 
-                // Fallback: validate individually if batch fails
+                // Fallback: validate individually using rule-based only (LLM already failed)
                 for (const testCase of batchTestCases) {
                     try {
                         const comparison = await this.compareTestResultToSpecification(
                             testCase.specification,
                             testCase.result,
                             testCase.units,
+                            true,
                         );
                         results.set(testCase.fieldKey, {
                             isValid: comparison.isValid,
@@ -932,6 +934,24 @@ export class FieldValidationService {
                         });
                     }
                 }
+            }
+        }
+
+        const rowJsonByFieldKey = new Map(testRows.map((t) => [t.fieldKey, t.rowJson]));
+        for (const [fieldKey, validationResult] of results.entries()) {
+            try {
+                await this.storeValidationResult(
+                    documentId,
+                    fieldKey,
+                    validationType,
+                    validationResult,
+                    rowJsonByFieldKey.get(fieldKey) ?? '',
+                );
+            } catch (storeError: any) {
+                this.logger.error(
+                    `Failed to store validation result for ${fieldKey}: ${storeError.message}`,
+                    storeError.stack,
+                );
             }
         }
 
@@ -1536,12 +1556,13 @@ export class FieldValidationService {
         specification: string,
         result: string,
         units?: string,
+        skipLlm = false,
     ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
         const clauses = this.splitSpecificationClauses(specification);
         if (clauses.length > 1) {
             const clauseComparisons = await Promise.all(
                 clauses.map((clause) =>
-                    this.compareTestResultToSingleSpecificationClause(clause, result, units),
+                    this.compareTestResultToSingleSpecificationClause(clause, result, units, skipLlm),
                 ),
             );
 
@@ -1598,13 +1619,14 @@ export class FieldValidationService {
             };
         }
 
-        return await this.compareTestResultToSingleSpecificationClause(specification, result, units);
+        return await this.compareTestResultToSingleSpecificationClause(specification, result, units, skipLlm);
     }
 
     private async compareTestResultToSingleSpecificationClause(
         specification: string,
         result: string,
         units?: string,
+        skipLlm = false,
     ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
         const spec = this.normalizeSpecText(specification);
         const res = this.normalizeSpecText(result);
@@ -1640,6 +1662,10 @@ export class FieldValidationService {
                 ],
                 suggestions: ['Ensure COA extraction includes result values'],
             };
+        }
+
+        if (skipLlm) {
+            return this.ruleBasedValidation(specification, result, units, spec, res);
         }
 
         // Use LLM as PRIMARY validation method for all test results
