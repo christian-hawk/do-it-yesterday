@@ -3948,6 +3948,56 @@ export class FieldValidationService {
         }
 
         const product = await this.productsService.findOne(shipment.productId);
+        const uicExpiryValue = (product as any)?.uicExpiry;
+        if (uicExpiryValue) {
+            const uicExpiryDate = new Date(uicExpiryValue);
+            if (isNaN(uicExpiryDate.getTime())) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'error',
+                        field: 'uic_expiry',
+                        message: `Product UIC expiry date is not a valid date: "${String(uicExpiryValue)}".`,
+                        actual: String(uicExpiryValue),
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues,
+                    suggestions: ['Fix Product → UIC Expiry date to enable Unique Identifier Certificate validation'],
+                };
+            }
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const normalizedExpiry = new Date(uicExpiryDate);
+            normalizedExpiry.setHours(0, 0, 0, 0);
+
+            if (normalizedExpiry.getTime() < today.getTime()) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'error',
+                        field: 'uic_expiry',
+                        message: `Product Unique Identifier Certificate is expired (UIC Expiry: ${normalizedExpiry.toISOString().split('T')[0]}).`,
+                        expected: `>= ${today.toISOString().split('T')[0]}`,
+                        actual: normalizedExpiry.toISOString().split('T')[0],
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues,
+                    suggestions: ['Update Product → UIC Expiry or renew the Unique Identifier Certificate'],
+                };
+            }
+        }
         const expectedRaw = String((product as any)?.uicDescription || '').trim();
 
         if (!expectedRaw) {
