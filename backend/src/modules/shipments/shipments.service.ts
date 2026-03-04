@@ -3295,7 +3295,7 @@ export class ShipmentsService {
             return {
                 ...commonValidations,
                 unique_identifier_description: ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
-                'metadata.unique_identifier_description':ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
+                'metadata.unique_identifier_description': ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
                 // Product description validations
                 'metadata.product_description': ValidationType.COC_PRODUCT_DESCRIPTION,
                 product_description: ValidationType.COC_PRODUCT_DESCRIPTION,
@@ -3322,6 +3322,10 @@ export class ShipmentsService {
                 'metadata.manufacturer_lot_number': ValidationType.COC_LOT_NUMBER_CONSISTENCY,
                 lot_number: ValidationType.COC_LOT_NUMBER_CONSISTENCY,
                 batch_number: ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+
+                // Date validations
+                'critical_business_fields.manufacturing_date': ValidationType.MANUFACTURING_DATE_MATCH,
+                'critical_business_fields.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
             };
         }
 
@@ -3330,7 +3334,7 @@ export class ShipmentsService {
             return {
                 ...commonValidations,
                 unique_identifier_description: ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
-                'product_identification.unique_identifier_description':ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
+                'product_identification.unique_identifier_description': ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
                 // Product name validations
                 'product_identification.product_name': ValidationType.COM_PRODUCT_NAME,
                 product_name: ValidationType.COM_PRODUCT_NAME,
@@ -3368,6 +3372,10 @@ export class ShipmentsService {
                 lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 batch_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 batch_lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+
+                // Date validations
+                'manufacturing_dates.date_of_manufacture': ValidationType.MANUFACTURING_DATE_MATCH,
+                'manufacturing_dates.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
             };
         }
 

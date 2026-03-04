@@ -84,28 +84,70 @@ export class FieldValidationService {
         manufacturingDate: Date | string,
         options?: ValidationOptions,
     ): Promise<ValidationResult> {
-        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+        const { shipment, document, error } = await this.getShipmentAndDocument(documentId);
 
         if (error || !shipment) {
             return this.createErrorResult('manufacturing_date', error || 'Shipment not found');
         }
+
+        const currentDocumentType = String((document as any)?.type || '');
+        const comparisonDocumentTypes =
+            currentDocumentType === 'CertificateOfConformance'
+                ? [
+                    'BatchCertificate',
+                    'CertificateOfManufacture',
+                    'ReceivingInspectionForm',
+                    'CertificateOfAnalysis',
+                ]
+                : currentDocumentType === 'CertificateOfManufacture'
+                    ? [
+                        'BatchCertificate',
+                        'CertificateOfConformance',
+                        'ReceivingInspectionForm',
+                        'CertificateOfAnalysis',
+                    ]
+                    : currentDocumentType === 'CertificateOfAnalysis'
+                        ? [
+                            'BatchCertificate',
+                            'CertificateOfConformance',
+                            'ReceivingInspectionForm',
+                            'CertificateOfManufacture',
+                        ]
+                        : [
+                            'BatchCertificate',
+                            'CertificateOfConformance',
+                            'CertificateOfManufacture',
+                            'CertificateOfAnalysis',
+                            'ReceivingInspectionForm',
+                        ];
+
+        const manufacturingDateFieldKeys = [
+            'product_information.manufacturing_date',
+            'critical_business_fields.manufacturing_date',
+            'manufacturing_dates.date_of_manufacture',
+            'manufacturing_date',
+        ];
 
         const manufacturingDateStr = String(manufacturingDate);
         const multipleValueWarning = this.createMultipleValueWarning('manufacturing_date', manufacturingDateStr);
 
         try {
             const bcFields = await this.shipmentsRepo.manager.query(
-                `SELECT dpf.field_key, dpf.value_date, dpf.value_text
+                `SELECT dpf.field_key, dpf.value_date, dpf.value_text, sd.type as document_type
                  FROM document_parsed_fields dpf
                  JOIN shipment_documents sd ON sd.id = dpf.document_id
                  WHERE sd.shipment_id = $1
-                   AND sd.type IN ('BatchCertificate')
-                   AND dpf.field_key IN ('product_information.manufacturing_date')
+                   AND sd.id <> $2
+                   AND sd.type = ANY($3)
+                   AND dpf.field_key = ANY($4)
                    AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
-                [shipment.id],
+                [shipment.id, documentId, comparisonDocumentTypes, manufacturingDateFieldKeys],
             );
 
             if (!bcFields || bcFields.length === 0) {
+                const docsList = comparisonDocumentTypes
+                    .map((t) => this.documentTypeDisplayNames[t] || t)
+                    .join(', ');
                 return {
                     isValid: false,
                     confidence: 'low',
@@ -113,12 +155,12 @@ export class FieldValidationService {
                         {
                             severity: 'warning',
                             field: 'manufacturing_date',
-                            message: 'No manufacturing date found in BatchCertificate to compare against',
+                            message: `No manufacturing date found in ${docsList} to compare against`,
                             autoFixable: false,
                         },
                         ...(multipleValueWarning ? [multipleValueWarning] : []),
                     ],
-                    suggestions: ['Ensure BatchCertificate contains manufacturing date information'],
+                    suggestions: ['Ensure comparison documents contain manufacturing date information'],
                 };
             }
 
@@ -149,7 +191,7 @@ export class FieldValidationService {
 
                 const referenceDate = new Date(parsedDate);
                 if (Number.isNaN(referenceDate.getTime())) {
-                    this.logger.warn(`Invalid manufacturing date format in BatchCertificate: ${parsedDate}`);
+                    this.logger.warn(`Invalid manufacturing date format in ${(field as any).document_type}: ${parsedDate}`);
                     continue;
                 }
 
@@ -167,7 +209,7 @@ export class FieldValidationService {
                 issues.push({
                     severity: diffDays <= 7 ? 'warning' : 'error',
                     field: 'manufacturing_date',
-                    message: `Manufacturing date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but BatchCertificate shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    message: `Manufacturing date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${(this.documentTypeDisplayNames[(field as any).document_type] || (field as any).document_type || 'reference document')} shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
                     expected: referenceDate.toISOString().split('T')[0],
                     actual: providedDate.toISOString().split('T')[0],
                     autoFixable: false,
@@ -191,7 +233,7 @@ export class FieldValidationService {
                 isValid: false,
                 confidence: 'high',
                 issues,
-                suggestions: ['Verify the manufacturing date matches the information in BatchCertificate'],
+                suggestions: ['Verify the manufacturing date matches the information in the other documents'],
             };
         } catch (err) {
             this.logger.error(`Error validating manufacturing date: ${err.message}`, err.stack);
@@ -2336,30 +2378,73 @@ export class FieldValidationService {
         expiryDate: Date | string,
         options?: ValidationOptions,
     ): Promise<ValidationResult> {
-        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+        const { shipment, document, error } = await this.getShipmentAndDocument(documentId);
 
         if (error || !shipment) {
             return this.createErrorResult('expiry_date', error || 'Shipment not found');
         }
+
+        const currentDocumentType = String((document as any)?.type || '');
+        const comparisonDocumentTypes =
+            currentDocumentType === 'CertificateOfConformance'
+                ? [
+                    'BatchCertificate',
+                    'CertificateOfManufacture',
+                    'ReceivingInspectionForm',
+                    'CertificateOfAnalysis',
+                ]
+                : currentDocumentType === 'CertificateOfManufacture'
+                    ? [
+                        'BatchCertificate',
+                        'CertificateOfConformance',
+                        'ReceivingInspectionForm',
+                        'CertificateOfAnalysis',
+                    ]
+                    : currentDocumentType === 'CertificateOfAnalysis'
+                        ? [
+                            'BatchCertificate',
+                            'CertificateOfConformance',
+                            'ReceivingInspectionForm',
+                            'CertificateOfManufacture',
+                        ]
+                        : [
+                            'BatchCertificate',
+                            'ReceivingInspectionForm',
+                            'CertificateOfConformance',
+                            'CertificateOfManufacture',
+                            'CertificateOfAnalysis',
+                        ];
+
+        const expiryDateFieldKeys = [
+            'product_information.expiry_date',
+            'product_and_package_details.expiry_date',
+            'critical_business_fields.expiry_date',
+            'manufacturing_dates.expiry_date',
+            'expiration_date',
+            'expiry_date',
+        ];
 
         // Check for multiple values first
         const expiryDateStr = String(expiryDate);
         const multipleValueWarning = this.createMultipleValueWarning('expiry_date', expiryDateStr);
 
         try {
-            // Query for expiry dates from BatchCertificate and ReceivingInspectionForm
             const expiryFields = await this.shipmentsRepo.manager.query(
                 `SELECT dpf.field_key, dpf.value_date, dpf.value_text, sd.type as document_type
                  FROM document_parsed_fields dpf
                  JOIN shipment_documents sd ON sd.id = dpf.document_id
                  WHERE sd.shipment_id = $1
-                   AND sd.type IN ('BatchCertificate', 'ReceivingInspectionForm')
-                   AND dpf.field_key IN ('product_information.expiry_date', 'product_and_package_details.expiry_date')
+                   AND sd.id <> $2
+                   AND sd.type = ANY($3)
+                   AND dpf.field_key = ANY($4)
                    AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
-                [shipment.id],
+                [shipment.id, documentId, comparisonDocumentTypes, expiryDateFieldKeys],
             );
 
             if (!expiryFields || expiryFields.length === 0) {
+                const docsList = comparisonDocumentTypes
+                    .map((t) => this.documentTypeDisplayNames[t] || t)
+                    .join(', ');
                 return {
                     isValid: false,
                     confidence: 'low',
@@ -2367,15 +2452,12 @@ export class FieldValidationService {
                         {
                             severity: 'warning',
                             field: 'expiry_date',
-                            message:
-                                'No expiry date found in BatchCertificate or ReceivingInspectionForm to compare against',
+                            message: `No expiry date found in ${docsList} to compare against`,
                             autoFixable: false,
                         },
                         ...(multipleValueWarning ? [multipleValueWarning] : []),
                     ],
-                    suggestions: [
-                        'Ensure BatchCertificate or ReceivingInspectionForm contains expiry date information',
-                    ],
+                    suggestions: ['Ensure comparison documents contain expiry date information'],
                 };
             }
 
@@ -2428,7 +2510,7 @@ export class FieldValidationService {
                 issues.push({
                     severity: diffDays <= 7 ? 'warning' : 'error',
                     field: 'expiry_date',
-                    message: `Expiry date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${field.document_type} shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    message: `Expiry date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${(this.documentTypeDisplayNames[field.document_type] || field.document_type)} shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
                     expected: referenceDate.toISOString().split('T')[0],
                     actual: providedDate.toISOString().split('T')[0],
                     autoFixable: false,
@@ -2454,7 +2536,7 @@ export class FieldValidationService {
                 confidence: 'high',
                 issues,
                 suggestions: [
-                    'Verify the expiry date matches the information in BatchCertificate or ReceivingInspectionForm',
+                    'Verify the expiry date matches the information in the other documents',
                 ],
             };
         } catch (err) {
