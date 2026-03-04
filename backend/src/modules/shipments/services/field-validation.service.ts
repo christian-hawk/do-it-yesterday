@@ -11,13 +11,9 @@ import { DocumentFieldValidationEntity } from '../entities/document-field-valida
 import { ShipmentDocumentsRepository } from '../repositories/shipment-documents.repository';
 import { ShipmentsRepository } from '../repositories/shipments.repository';
 import { ProductService } from '@qc/modules/products/services/products.service';
-import {
-    ManufacturerValidator,
-    ProductValidator,
-    DocumentValidator,
-    SpecificationValidator,
-} from '../validators';
+import { ManufacturerValidator, ProductValidator, DocumentValidator, SpecificationValidator } from '../validators';
 import { calculateSimilarity, normalizeString } from '../utils/fuzzy-matching.util';
+import { GeminiService } from '@qc/modules/document-comparison/gemini.service';
 
 type NumericInterval = {
     min: number | null;
@@ -45,6 +41,7 @@ export class FieldValidationService {
         private readonly productValidator: ProductValidator,
         private readonly documentValidator: DocumentValidator,
         private readonly specificationValidator: SpecificationValidator,
+        private readonly geminiService: GeminiService,
     ) { }
 
     /**
@@ -376,6 +373,9 @@ export class FieldValidationService {
                 result = await this.validateTestingLaboratoryAddress(documentId, options);
                 break;
 
+            case ValidationType.FINISHED_PRODUCT_SPEC_MATCH:
+                result = await this.validateFinishedProductSpecMatch(documentId, options, fieldKey, fieldValue);
+                break;
 
             default:
                 this.logger.warn(`Validation type ${validationType} not yet implemented`);
@@ -404,7 +404,7 @@ export class FieldValidationService {
         if (error || !shipment) {
             return this.createErrorResult('test_results', error || 'Shipment not found');
         }
-        this.logger.log(`Validating Test result specificatiosn for document: ${documentId}`)
+        this.logger.log(`Validating Test result specificatiosn for document: ${documentId}`);
         if (!shipment.productId) {
             return {
                 isValid: false,
@@ -413,7 +413,8 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'test_results',
-                        message: 'No product linked to shipment. Cannot validate COA test results against product testing requirements.',
+                        message:
+                            'No product linked to shipment. Cannot validate COA test results against product testing requirements.',
                         autoFixable: false,
                     },
                 ],
@@ -456,7 +457,8 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'test_method',
-                        message: 'Test result row is missing a test method. Cannot match to product testing requirements.',
+                        message:
+                            'Test result row is missing a test method. Cannot match to product testing requirements.',
                         actual: rowJson,
                         autoFixable: false,
                     },
@@ -514,15 +516,13 @@ export class FieldValidationService {
             test_description: string | null;
             test_specifications: string | null;
             testing_organization_id: string | null;
-        }> =
-            await this.shipmentsRepo.manager.query(
-                `SELECT test_method, test_specifications, test_description, testing_organization_id
+        }> = await this.shipmentsRepo.manager.query(
+            `SELECT test_method, test_specifications, test_description, testing_organization_id
                  FROM product_testing_requirements
                  WHERE product_id = $1
                    AND deleted_at IS NULL${testingCategoryFilter}`,
-                [shipment.productId],
-            );
-
+            [shipment.productId],
+        );
 
         if (!requirements || requirements.length === 0) {
             return {
@@ -532,7 +532,8 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'test_results',
-                        message: 'No product testing requirements exist for this product. Cannot validate COA test results.',
+                        message:
+                            'No product testing requirements exist for this product. Cannot validate COA test results.',
                         autoFixable: false,
                     },
                 ],
@@ -543,7 +544,6 @@ export class FieldValidationService {
         const normalizedParsedMethod = normalizeString(parsedMethod);
         const normalizedParsedDescription = parsedParameter ? normalizeString(parsedParameter) : '';
 
-
         const matchedRequirement = requirements.find((req) => {
             const methodMatches = normalizeString(String(req.test_method || '')) === normalizedParsedMethod;
             if (!methodMatches) {
@@ -551,8 +551,7 @@ export class FieldValidationService {
             }
 
             if (normalizedParsedDescription) {
-                const descMatches =
-                    normalizeString(String(req.test_description || '')) === normalizedParsedDescription;
+                const descMatches = normalizeString(String(req.test_description || '')) === normalizedParsedDescription;
                 if (!descMatches) {
                     return false;
                 }
@@ -574,7 +573,9 @@ export class FieldValidationService {
                         autoFixable: false,
                     },
                 ],
-                suggestions: ['Add this test method to product testing requirements or update method naming for consistency'],
+                suggestions: [
+                    'Add this test method to product testing requirements or update method naming for consistency',
+                ],
             };
         }
 
@@ -597,17 +598,21 @@ export class FieldValidationService {
             };
         }
 
-        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+        // Normalize and remove all spaces for comparison
+        const normalizedParsedSpec = normalizeString(parsedRowSpecification).replace(/\s/g, '');
+        const normalizedMpdSpec = normalizeString(mpdSpec).replace(/\s/g, '');
+
+        if (parsedRowSpecification && normalizedParsedSpec !== normalizedMpdSpec) {
             this.logger.warn(
                 `COA row specification does not match MPD requirement specification for method "${matchedRequirement.test_method}". fieldKey=${fieldKey}`,
             );
         }
 
         this.logger.log(`parsed result: ${parsedResult} ->> test specification: ${mpdSpec}`);
-        const comparison = this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
+        const comparison = await this.compareTestResultToSpecification(mpdSpec, parsedResult, parsedUnits);
         const issues = [...comparison.issues];
 
-        if (parsedRowSpecification && normalizeString(parsedRowSpecification) !== normalizeString(mpdSpec)) {
+        if (parsedRowSpecification && normalizedParsedSpec !== normalizedMpdSpec) {
             issues.push({
                 severity: 'warning',
                 field: 'specification',
@@ -622,7 +627,8 @@ export class FieldValidationService {
             issues.push({
                 severity: 'info',
                 field: 'test_description',
-                message: 'COA provides a test description, but MPD product testing requirement has no description to compare.',
+                message:
+                    'COA provides a test description, but MPD product testing requirement has no description to compare.',
                 expected: 'Non-empty test description in MPD',
                 actual: parsedParameter,
                 autoFixable: false,
@@ -635,8 +641,321 @@ export class FieldValidationService {
             issues,
             suggestions: comparison.suggestions.length
                 ? comparison.suggestions
-                : [`Matched requirement method: "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}`],
+                : [
+                      `Matched requirement method: "${matchedRequirement.test_method}"${parsedParameter ? ` (${parsedParameter})` : ''}`,
+                  ],
         };
+    }
+
+    /**
+     * Batch validate multiple test results against specifications using a single LLM call.
+     * Much more efficient than validating each test individually.
+     */
+    async validateTestResultsSpecificationMatchBatch(
+        documentId: string,
+        testRows: Array<{ fieldKey: string; rowJson: string }>,
+        validationType: ValidationType,
+    ): Promise<Map<string, ValidationResult>> {
+        const results = new Map<string, ValidationResult>();
+
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            // Return error for all tests
+            const errorResult = this.createErrorResult('test_results', error || 'Shipment not found');
+            testRows.forEach((t) => results.set(t.fieldKey, errorResult));
+            return results;
+        }
+
+        if (!shipment.productId) {
+            const noProductResult: ValidationResult = {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_results',
+                        message:
+                            'No product linked to shipment. Cannot validate COA test results against product testing requirements.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Link a product to this shipment to enable test result validation'],
+            };
+            testRows.forEach((t) => results.set(t.fieldKey, noProductResult));
+            return results;
+        }
+
+        // Get testing category filter
+        const document = await this.shipmentDocsRepo.findOne({
+            where: { id: documentId },
+        });
+
+        let testingCategoryFilter = '';
+        if (document?.testingCategory) {
+            switch (document.testingCategory) {
+                case 'RELEASE':
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+                case 'FULL':
+                    testingCategoryFilter = ' AND is_full = true';
+                    break;
+                case 'CONFIRMATORY':
+                    testingCategoryFilter = ' AND is_confirmatory = true';
+                    break;
+                case 'IDENTITY':
+                    testingCategoryFilter = ' AND is_identity = true';
+                    break;
+                default:
+                    testingCategoryFilter = ' AND is_release = true';
+                    break;
+            }
+        }
+
+        // Get all product testing requirements once
+        const requirements: Array<{
+            test_method: string;
+            test_description: string | null;
+            test_specifications: string | null;
+            testing_organization_id: string | null;
+        }> = await this.shipmentsRepo.manager.query(
+            `SELECT test_method, test_specifications, test_description, testing_organization_id
+                 FROM product_testing_requirements
+                 WHERE product_id = $1
+                   AND deleted_at IS NULL${testingCategoryFilter}`,
+            [shipment.productId],
+        );
+
+        if (!requirements || requirements.length === 0) {
+            const noRequirementsResult: ValidationResult = {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'test_results',
+                        message: 'No product testing requirements exist for this product. Cannot validate COA test results.',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Add product testing requirements for this product'],
+            };
+            testRows.forEach((t) => results.set(t.fieldKey, noRequirementsResult));
+            return results;
+        }
+
+        // Parse all test rows and match with requirements
+        const batchTestCases: Array<{
+            fieldKey: string;
+            specification: string;
+            result: string;
+            units?: string;
+            matchedRequirement: any;
+            parsedRow: any;
+        }> = [];
+
+        const helper = {
+            extractValue: (field: any): string => {
+                if (!field) return '';
+                if (typeof field === 'string') return field.trim();
+                if (typeof field === 'object' && field.value !== undefined) {
+                    return String(field.value || '').trim();
+                }
+                return String(field).trim();
+            },
+        };
+
+        for (const testRow of testRows) {
+            let row: any;
+            try {
+                row = JSON.parse(testRow.rowJson);
+            } catch {
+                results.set(
+                    testRow.fieldKey,
+                    this.createErrorResult('test_results', 'Invalid test result row JSON (expected an object)'),
+                );
+                continue;
+            }
+
+            if (!row || typeof row !== 'object' || Array.isArray(row)) {
+                results.set(
+                    testRow.fieldKey,
+                    this.createErrorResult('test_results', 'Invalid test result row (expected an object)'),
+                );
+                continue;
+            }
+
+            const parsedMethod = helper.extractValue(row.method || row.test_method);
+            const parsedResult = helper.extractValue(row.result);
+            const parsedParameter = helper.extractValue(row.parameter || row.test || row.name);
+            const parsedUnits = helper.extractValue(row.units);
+
+            if (!parsedMethod || !parsedResult) {
+                results.set(testRow.fieldKey, {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: !parsedMethod ? 'test_method' : 'test_result',
+                            message: !parsedMethod
+                                ? 'Test result row is missing a test method.'
+                                : 'Test result row is missing a result value.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Ensure COA extraction includes all required fields'],
+                });
+                continue;
+            }
+
+            // Match with requirement
+            const normalizedParsedMethod = normalizeString(parsedMethod);
+            const normalizedParsedDescription = parsedParameter ? normalizeString(parsedParameter) : '';
+
+            const matchedRequirement = requirements.find((req) => {
+                const methodMatches = normalizeString(String(req.test_method || '')) === normalizedParsedMethod;
+                if (!methodMatches) return false;
+
+                if (normalizedParsedDescription) {
+                    const descMatches =
+                        normalizeString(String(req.test_description || '')) === normalizedParsedDescription;
+                    if (!descMatches) return false;
+                }
+
+                return true;
+            });
+
+            if (!matchedRequirement || !matchedRequirement.test_specifications) {
+                results.set(testRow.fieldKey, {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: !matchedRequirement ? 'test_method' : 'test_specifications',
+                            message: !matchedRequirement
+                                ? `No matching product testing requirement found for COA method "${parsedMethod}".`
+                                : `Test specifications are missing in product testing requirements for method "${matchedRequirement.test_method}".`,
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: !matchedRequirement
+                        ? ['Add this test method to product testing requirements']
+                        : ['Populate test specifications in product testing requirements'],
+                });
+                continue;
+            }
+
+            // Add to batch for LLM validation
+            batchTestCases.push({
+                fieldKey: testRow.fieldKey,
+                specification: matchedRequirement.test_specifications,
+                result: parsedResult,
+                units: parsedUnits,
+                matchedRequirement,
+                parsedRow: row,
+            });
+        }
+
+        // Batch validate with LLM if we have any valid test cases
+        if (batchTestCases.length > 0) {
+            this.logger.log(
+                `Batch validating ${batchTestCases.length} test results using LLM for document ${documentId}`,
+            );
+
+            try {
+                const llmResults = await this.geminiService.batchSemanticCompareTestResults(
+                    batchTestCases.map((tc, idx) => ({
+                        testId: String(idx),
+                        specification: tc.specification,
+                        result: tc.result,
+                        units: tc.units,
+                    })),
+                );
+
+                // Map LLM results back to validation results
+                llmResults.forEach((llmResult, idx) => {
+                    const testCase = batchTestCases[idx];
+                    const validationResult: ValidationResult = {
+                        isValid: llmResult.matches,
+                        confidence: llmResult.confidence,
+                        issues: llmResult.matches
+                            ? []
+                            : [
+                                  {
+                                      severity: llmResult.confidence === 'high' ? 'error' : 'warning',
+                                      field: 'test_result',
+                                      message: `Test result does not meet specification: ${llmResult.reasoning}`,
+                                      expected: testCase.specification,
+                                      actual: testCase.result,
+                                      autoFixable: false,
+                                  },
+                              ],
+                        suggestions: [llmResult.reasoning],
+                    };
+
+                    results.set(testCase.fieldKey, validationResult);
+                });
+
+                this.logger.log(`Batch validation complete: ${llmResults.filter((r) => r.matches).length}/${llmResults.length} tests passed`);
+            } catch (error) {
+                this.logger.error(`Batch LLM validation failed: ${error.message}. Falling back to individual validation.`);
+
+                // Fallback: validate individually using rule-based only (LLM already failed)
+                for (const testCase of batchTestCases) {
+                    try {
+                        const comparison = await this.compareTestResultToSpecification(
+                            testCase.specification,
+                            testCase.result,
+                            testCase.units,
+                            true,
+                        );
+                        results.set(testCase.fieldKey, {
+                            isValid: comparison.isValid,
+                            confidence: comparison.confidence,
+                            issues: comparison.issues,
+                            suggestions: comparison.suggestions,
+                        });
+                    } catch (err) {
+                        this.logger.error(`Individual validation also failed for ${testCase.fieldKey}: ${err.message}`);
+                        results.set(testCase.fieldKey, {
+                            isValid: false,
+                            confidence: 'low',
+                            issues: [
+                                {
+                                    severity: 'warning',
+                                    field: 'test_result',
+                                    message: 'Validation failed due to system error',
+                                    autoFixable: false,
+                                },
+                            ],
+                            suggestions: ['Please retry validation'],
+                        });
+                    }
+                }
+            }
+        }
+
+        const rowJsonByFieldKey = new Map(testRows.map((t) => [t.fieldKey, t.rowJson]));
+        for (const [fieldKey, validationResult] of results.entries()) {
+            try {
+                await this.storeValidationResult(
+                    documentId,
+                    fieldKey,
+                    validationType,
+                    validationResult,
+                    rowJsonByFieldKey.get(fieldKey) ?? '',
+                );
+            } catch (storeError: any) {
+                this.logger.error(
+                    `Failed to store validation result for ${fieldKey}: ${storeError.message}`,
+                    storeError.stack,
+                );
+            }
+        }
+
+        return results;
     }
 
     async validateTestResultsRequirementsCount(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
@@ -774,7 +1093,9 @@ export class FieldValidationService {
             };
         }
 
-        const actualLabName = String(parsedLabResult[0].accepted_value_text || parsedLabResult[0].value_text || '').trim();
+        const actualLabName = String(
+            parsedLabResult[0].accepted_value_text || parsedLabResult[0].value_text || '',
+        ).trim();
         if (!actualLabName) {
             return {
                 isValid: false,
@@ -893,9 +1214,9 @@ export class FieldValidationService {
 
         const orgNameById = new Map<string, string>();
         for (const org of organizations) {
-            const id = String((org as any).id || '').trim();
+            const id = String(org.id || '').trim();
             if (!id) continue;
-            orgNameById.set(id, String((org as any).organization_name || '').trim());
+            orgNameById.set(id, String(org.organization_name || '').trim());
         }
 
         const totalRequirements = requirements.length;
@@ -933,7 +1254,13 @@ export class FieldValidationService {
         }
 
         if (matchCount === 0) {
-            console.log('actualLabName', actualLabName, 'does not match any', expectedLabNames, 'testing requirement organizations.');
+            console.log(
+                'actualLabName',
+                actualLabName,
+                'does not match any',
+                expectedLabNames,
+                'testing requirement organizations.',
+            );
             issues.push({
                 severity: 'error',
                 field: 'testing_laboratory',
@@ -951,7 +1278,9 @@ export class FieldValidationService {
                 isValid: false,
                 confidence: 'high',
                 issues,
-                suggestions: ['Verify that the correct testing organization is assigned to product testing requirements.'],
+                suggestions: [
+                    'Verify that the correct testing organization is assigned to product testing requirements.',
+                ],
             };
         }
 
@@ -979,7 +1308,9 @@ export class FieldValidationService {
             isValid: true,
             confidence: 'medium',
             issues,
-            suggestions: ['Verify that the correct testing organization is assigned to all product testing requirements.'],
+            suggestions: [
+                'Verify that the correct testing organization is assigned to all product testing requirements.',
+            ],
         };
     }
 
@@ -1109,7 +1440,9 @@ export class FieldValidationService {
                         autoFixable: false,
                     },
                 ],
-                suggestions: ['Assign testing organizations to product testing requirements to enable address validation.'],
+                suggestions: [
+                    'Assign testing organizations to product testing requirements to enable address validation.',
+                ],
             };
         }
 
@@ -1219,15 +1552,18 @@ export class FieldValidationService {
         };
     }
 
-    private compareTestResultToSpecification(
+    private async compareTestResultToSpecification(
         specification: string,
         result: string,
         units?: string,
-    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
+        skipLlm = false,
+    ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
         const clauses = this.splitSpecificationClauses(specification);
         if (clauses.length > 1) {
-            const clauseComparisons = clauses.map((clause) =>
-                this.compareTestResultToSingleSpecificationClause(clause, result, units),
+            const clauseComparisons = await Promise.all(
+                clauses.map((clause) =>
+                    this.compareTestResultToSingleSpecificationClause(clause, result, units, skipLlm),
+                ),
             );
 
             const confidenceRank = (c: 'high' | 'medium' | 'low') => (c === 'high' ? 3 : c === 'medium' ? 2 : 1);
@@ -1270,33 +1606,32 @@ export class FieldValidationService {
                 issues: best.issues.length
                     ? best.issues
                     : [
-                        {
-                            severity: 'error',
-                            field: 'test_result',
-                            message: 'Test result does not match any of the specification clauses.',
-                            expected: clauses.join(' OR '),
-                            actual: result,
-                            autoFixable: false,
-                        },
-                    ],
-                suggestions: [
-                    'Review the result against each specification clause',
-                    `Clauses: ${clauses.join(' | ')}`,
-                ],
+                          {
+                              severity: 'error',
+                              field: 'test_result',
+                              message: 'Test result does not match any of the specification clauses.',
+                              expected: clauses.join(' OR '),
+                              actual: result,
+                              autoFixable: false,
+                          },
+                      ],
+                suggestions: ['Review the result against each specification clause', `Clauses: ${clauses.join(' | ')}`],
             };
         }
 
-        return this.compareTestResultToSingleSpecificationClause(specification, result, units);
+        return await this.compareTestResultToSingleSpecificationClause(specification, result, units, skipLlm);
     }
 
-    private compareTestResultToSingleSpecificationClause(
+    private async compareTestResultToSingleSpecificationClause(
         specification: string,
         result: string,
         units?: string,
-    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
+        skipLlm = false,
+    ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
         const spec = this.normalizeSpecText(specification);
         const res = this.normalizeSpecText(result);
 
+        // Basic validation for empty/missing values
         if (!spec) {
             return {
                 isValid: false,
@@ -1329,13 +1664,86 @@ export class FieldValidationService {
             };
         }
 
+        if (skipLlm) {
+            return this.ruleBasedValidation(specification, result, units, spec, res);
+        }
+
+        // Use LLM as PRIMARY validation method for all test results
+        // This handles:
+        // - Numeric ranges with different formatting ("6.8 7.8" vs "6.8 - 7.8")
+        // - Color descriptions and ranges
+        // - Semantic equivalence ("absent" vs "none detected")
+        // - Qualitative terms and textual specifications
+        try {
+            this.logger.log(
+                `Using LLM validation for spec="${specification}" vs result="${result}"${units ? ` (units: ${units})` : ''}`,
+            );
+
+            const llmResult = await this.geminiService.semanticCompareTestResult(
+                specification,
+                result,
+                units,
+            );
+
+            this.logger.log(
+                `LLM validation result: matches=${llmResult.matches}, confidence=${llmResult.confidence}, reasoning="${llmResult.reasoning}"`,
+            );
+
+            if (llmResult.matches) {
+                return {
+                    isValid: true,
+                    confidence: llmResult.confidence,
+                    issues: [],
+                    suggestions: [llmResult.reasoning],
+                };
+            } else {
+                return {
+                    isValid: false,
+                    confidence: llmResult.confidence,
+                    issues: [
+                        {
+                            severity: llmResult.confidence === 'high' ? 'error' : 'warning',
+                            field: 'test_result',
+                            message: `Test result does not meet specification: ${llmResult.reasoning}`,
+                            expected: specification,
+                            actual: result,
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: [
+                        llmResult.reasoning,
+                        'Verify the test result against the specification',
+                    ],
+                };
+            }
+        } catch (error) {
+            // Fallback to rule-based validation if LLM fails
+            this.logger.warn(
+                `LLM validation failed for spec="${specification}" vs result="${result}": ${error.message}. Falling back to rule-based validation.`,
+            );
+            return this.ruleBasedValidation(specification, result, units, spec, res);
+        }
+    }
+
+    /**
+     * Rule-based validation as fallback when LLM is unavailable
+     */
+    private ruleBasedValidation(
+        specification: string,
+        result: string,
+        units: string | undefined,
+        spec: string,
+        res: string,
+    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
         const specNorm = normalizeString(spec);
         const resNorm = normalizeString(res);
 
+        // Check for "complies" keywords
         if (specNorm.includes('comply') && resNorm.includes('comply')) {
             return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
         }
 
+        // Check for "Similar to" patterns
         const similarAllowed = this.parseSimilarToAllowed(spec);
         if (similarAllowed) {
             const match = similarAllowed.allowed.some((a) => this.resultContainsAllowedToken(res, a));
@@ -1343,6 +1751,8 @@ export class FieldValidationService {
                 return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
             }
 
+            // CRITICAL: If "Similar to" is specified and result doesn't match any allowed outcome,
+            // this is an EXPLICIT FAILURE - do NOT continue to other validation methods
             return {
                 isValid: false,
                 confidence: 'high',
@@ -1360,6 +1770,7 @@ export class FieldValidationService {
             };
         }
 
+        // Try numeric validation
         const specInterval = this.parseNumericConstraint(spec);
         const resultInterval = this.parseResultNumericInterval(res);
 
@@ -1372,25 +1783,6 @@ export class FieldValidationService {
                     confidence: 'high',
                     issues: unitIssue ? [unitIssue] : [],
                     suggestions: [],
-                };
-            }
-
-            const intersects = this.isIntervalIntersecting(resultInterval, specInterval);
-            if (intersects) {
-                return {
-                    isValid: true,
-                    confidence: 'medium',
-                    issues: [
-                        {
-                            severity: 'warning',
-                            field: 'test_result',
-                            message: 'Result is expressed as an inequality and cannot be conclusively validated against the specification, but appears compatible.',
-                            expected: specification,
-                            actual: result,
-                            autoFixable: false,
-                        },
-                    ],
-                    suggestions: ['Review the reported inequality result and confirm against the specification'],
                 };
             }
 
@@ -1411,29 +1803,13 @@ export class FieldValidationService {
             };
         }
 
-        if (specInterval && !resultInterval) {
-            return {
-                isValid: false,
-                confidence: 'low',
-                issues: [
-                    {
-                        severity: 'warning',
-                        field: 'test_result',
-                        message: 'Specification appears numeric but result could not be parsed as numeric.',
-                        expected: specification,
-                        actual: result,
-                        autoFixable: false,
-                    },
-                ],
-                suggestions: ['Confirm that the extracted result is a numeric value'],
-            };
-        }
-
+        // Try textual matching
         const textualMatch = this.tryTextualSpecificationMatch(spec, res);
         if (textualMatch) {
             return textualMatch;
         }
 
+        // String similarity as last resort
         const similarity = calculateSimilarity(specNorm, resNorm);
         if (similarity >= 0.9) {
             return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
@@ -1457,6 +1833,7 @@ export class FieldValidationService {
             };
         }
 
+        // Default: unable to validate
         return {
             isValid: false,
             confidence: 'low',
@@ -1464,20 +1841,25 @@ export class FieldValidationService {
                 {
                     severity: 'warning',
                     field: 'test_specifications',
-                    message: 'Mismatch between test result and specification.',
+                    message: 'Unable to validate test result against specification (LLM unavailable, rule-based validation inconclusive).',
                     expected: specification,
                     actual: result,
                     autoFixable: false,
                 },
             ],
-            suggestions: ['Populate product testing requirements specification'],
+            suggestions: ['Manually review this test result', 'Check if LLM service is available'],
         };
     }
 
     private tryTextualSpecificationMatch(
         specification: string,
         result: string,
-    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } | null {
+    ): {
+        isValid: boolean;
+        confidence: 'high' | 'medium' | 'low';
+        issues: ValidationIssue[];
+        suggestions: string[];
+    } | null {
         const specNorm = normalizeString(specification);
         const resNorm = normalizeString(result);
 
@@ -1661,7 +2043,10 @@ export class FieldValidationService {
 
         const after = specification.split(/similar to/i)[1] || '';
         const cleaned = after.replace(/[()]/g, ' ').trim();
-        const parts = cleaned.split(/\s+or\s+/i).map((p) => p.trim()).filter(Boolean);
+        const parts = cleaned
+            .split(/\s+or\s+/i)
+            .map((p) => p.trim())
+            .filter(Boolean);
         if (parts.length === 0) {
             return null;
         }
@@ -1798,21 +2183,11 @@ export class FieldValidationService {
     }
 
     private isIntervalSubset(a: NumericInterval, b: NumericInterval): boolean {
-        const lowerOk = b.min === null
-            ? true
-            : a.min === null
-                ? false
-                : b.minInclusive
-                    ? a.min >= b.min
-                    : a.min > b.min;
+        const lowerOk =
+            b.min === null ? true : a.min === null ? false : b.minInclusive ? a.min >= b.min : a.min > b.min;
 
-        const upperOk = b.max === null
-            ? true
-            : a.max === null
-                ? false
-                : b.maxInclusive
-                    ? a.max <= b.max
-                    : a.max < b.max;
+        const upperOk =
+            b.max === null ? true : a.max === null ? false : b.maxInclusive ? a.max <= b.max : a.max < b.max;
 
         return lowerOk && upperOk;
     }
@@ -1966,12 +2341,15 @@ export class FieldValidationService {
                         {
                             severity: 'warning',
                             field: 'expiry_date',
-                            message: 'No expiry date found in BatchCertificate or ReceivingInspectionForm to compare against',
+                            message:
+                                'No expiry date found in BatchCertificate or ReceivingInspectionForm to compare against',
                             autoFixable: false,
                         },
                         ...(multipleValueWarning ? [multipleValueWarning] : []),
                     ],
-                    suggestions: ['Ensure BatchCertificate or ReceivingInspectionForm contains expiry date information'],
+                    suggestions: [
+                        'Ensure BatchCertificate or ReceivingInspectionForm contains expiry date information',
+                    ],
                 };
             }
 
@@ -2079,11 +2457,7 @@ export class FieldValidationService {
     /**
      * Add multiple value warning to validation result if applicable
      */
-    private addMultipleValueWarning(
-        result: ValidationResult,
-        fieldName: string,
-        fieldValue: string,
-    ): ValidationResult {
+    private addMultipleValueWarning(result: ValidationResult, fieldName: string, fieldValue: string): ValidationResult {
         const warning = this.createMultipleValueWarning(fieldName, fieldValue);
         if (warning) {
             return {
@@ -2401,11 +2775,7 @@ export class FieldValidationService {
         options?: ValidationOptions,
     ): Promise<ValidationResult> {
         // Delegate to DocumentValidator
-        return this.documentValidator.validateCertificationStandards(
-            certificationStandards,
-            documentId,
-            options,
-        );
+        return this.documentValidator.validateCertificationStandards(certificationStandards, documentId, options);
     }
 
     /**
@@ -2861,9 +3231,7 @@ export class FieldValidationService {
 
         // Find matching component by type and code
         const matchingComponent = packagingComponents.find(
-            (pc: any) =>
-                pc.component_type === componentType &&
-                pc.component_number_code === code,
+            (pc: any) => pc.component_type === componentType && pc.component_number_code === code,
         );
 
         if (!matchingComponent) {
@@ -3045,6 +3413,234 @@ export class FieldValidationService {
         } catch (err) {
             this.logger.error(`Error validating PIP label code: ${err.message}`, err.stack);
             return this.createErrorResult('pip_label_code', `Validation error: ${err.message}`);
+        }
+    }
+
+    /**
+     * Validate that finished product specification document matches specifications table
+     * Also validates COA specification fields against FPS document when parsedValue is provided
+     */
+    async validateFinishedProductSpecMatch(
+        documentId: string,
+        options?: ValidationOptions,
+        fieldKey?: string,
+        parsedValue?: any,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('test_results', error || 'Shipment not found');
+        }
+
+        this.logger.log(
+            `Validating finished product specification match for document: ${documentId}${fieldKey ? `, field: ${fieldKey}` : ''}`,
+        );
+
+        if (!shipment.productId) {
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues: [],
+                suggestions: ['No product linked to shipment. Cannot validate finished product specification.'],
+            };
+        }
+
+        try {
+            // Get finished product specification document from finished_product_specification_documents table
+            const fpsDocResult = await this.shipmentsRepo.manager.query(
+                `SELECT document_number, document_version
+                 FROM finished_product_specification_documents
+                 WHERE product_id = $1
+                   AND parse_status = 'Parsed'
+                   AND deleted_at IS NULL
+                 ORDER BY created_at DESC
+                 LIMIT 1`,
+                [shipment.productId],
+            );
+
+            // Get specification from specifications table
+            const specResult = await this.shipmentsRepo.manager.query(
+                `SELECT document_number, revision
+                 FROM specifications
+                 WHERE product_id = $1
+                   AND specification_type = 'Finished Product Specification'
+                   AND deleted_at IS NULL
+                 ORDER BY created_at DESC
+                 LIMIT 1`,
+                [shipment.productId],
+            );
+
+            // If neither exists, return info message
+            if ((!fpsDocResult || fpsDocResult.length === 0) && (!specResult || specResult.length === 0)) {
+                return {
+                    isValid: true,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'info',
+                            field: 'test_results',
+                            message:
+                                'No finished product specification document or specification found in Master Product Database.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Add finished product specification to Master Product Database.'],
+                };
+            }
+
+            // If only one exists, return warning
+            if (!fpsDocResult || fpsDocResult.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'test_results',
+                            message:
+                                'No finished product specification document found, but specification exists in Master Product Database.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Upload finished product specification document to verify consistency.'],
+                };
+            }
+
+            if (!specResult || specResult.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'test_results',
+                            message:
+                                'Finished product specification document exists, but no specification found in Master Product Database.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Add specification entry to Master Product Database.'],
+                };
+            }
+
+            // Both exist - compare document numbers and versions
+            const fpsDoc = fpsDocResult[0];
+            const spec = specResult[0];
+
+            const fpsDocNumber = String(fpsDoc.document_number || '').trim();
+            const fpsVersion = String(fpsDoc.document_version || '').trim();
+            const specDocNumber = String(spec.document_number || '').trim();
+            const specRevision = String(spec.revision || '').trim();
+
+            const issues: ValidationIssue[] = [];
+
+            // Check document number match
+            if (fpsDocNumber !== specDocNumber) {
+                issues.push({
+                    severity: 'warning',
+                    field: 'fps_document_number',
+                    message: `Document number in FPS document ("${fpsDocNumber}") doesn't match Master Product Database ("${specDocNumber}").`,
+                    expected: specDocNumber,
+                    actual: fpsDocNumber,
+                    autoFixable: false,
+                });
+            }
+
+            // Check version/revision match
+            if (fpsVersion !== specRevision) {
+                issues.push({
+                    severity: 'warning',
+                    field: 'fps_document_version',
+                    message: `Document version in FPS document ("${fpsVersion}") doesn't match Master Product Database revision ("${specRevision}").`,
+                    expected: specRevision,
+                    actual: fpsVersion,
+                    autoFixable: false,
+                });
+            }
+
+            // If any issues found, return warning (not invalid since user can fix in review)
+            if (issues.length > 0) {
+                return {
+                    isValid: true, // Changed to true so it doesn't block the process
+                    confidence: 'medium',
+                    issues,
+                    suggestions: [
+                        'Review and correct the document number and/or version in the "Review Parsed Data" section.',
+                        "Ensure the values match what's in the Master Product Database for this product.",
+                        'The corrected values will automatically sync to the specifications table when you save.',
+                    ],
+                };
+            }
+
+            // If validating a specific COA field, compare it against FPS document
+            if (fieldKey && parsedValue !== undefined && parsedValue !== null) {
+                const parsedValueStr = String(parsedValue).trim();
+
+                if (fieldKey.includes('specification_number')) {
+                    if (parsedValueStr !== fpsDocNumber) {
+                        return {
+                            isValid: false,
+                            confidence: 'high',
+                            issues: [
+                                {
+                                    severity: 'error',
+                                    field: fieldKey,
+                                    message: `COA specification number ("${parsedValueStr}") doesn't match FPS document ("${fpsDocNumber}").`,
+                                    expected: fpsDocNumber,
+                                    actual: parsedValueStr,
+                                    autoFixable: false,
+                                },
+                            ],
+                            suggestions: [
+                                'Verify the specification number extracted from the COA is correct.',
+                                'Ensure the COA is for the correct product and matches the FPS document.',
+                                `Expected specification number: ${fpsDocNumber}`,
+                            ],
+                        };
+                    }
+                } else if (fieldKey.includes('specification_revision')) {
+                    if (parsedValueStr !== fpsVersion) {
+                        return {
+                            isValid: false,
+                            confidence: 'high',
+                            issues: [
+                                {
+                                    severity: 'error',
+                                    field: fieldKey,
+                                    message: `COA specification revision ("${parsedValueStr}") doesn't match FPS document version ("${fpsVersion}").`,
+                                    expected: fpsVersion,
+                                    actual: parsedValueStr,
+                                    autoFixable: false,
+                                },
+                            ],
+                            suggestions: [
+                                'Verify the specification revision extracted from the COA is correct.',
+                                'Ensure the COA is for the correct product version and matches the FPS document.',
+                                `Expected specification revision: ${fpsVersion}`,
+                            ],
+                        };
+                    }
+                }
+
+                // Field-specific validation passed
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: [],
+                    suggestions: [],
+                };
+            }
+
+            // All good
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating finished product spec match: ${err.message}`, err.stack);
+            return this.createErrorResult('test_results', `Validation error: ${err.message}`);
         }
     }
 }

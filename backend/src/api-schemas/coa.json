@@ -273,6 +273,54 @@
               }
             }
           ]
+        },
+        "specification_number": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Document number or identifier of the product specification referenced by this certificate.",
+                  "aliases": [
+                    "Spec No.",
+                    "Specification No.",
+                    "Specification Number",
+                    "Product Specification No.",
+                    "Spec. No.",
+                    "Document No.",
+                    "Doc. No."
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "specification_revision": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Revision or version of the product specification referenced by this certificate.",
+                  "aliases": [
+                    "Spec Rev.",
+                    "Revision",
+                    "Rev.",
+                    "Specification Revision",
+                    "Version",
+                    "Ver.",
+                    "Document Version"
+                  ]
+                }
+              }
+            }
+          ]
         }
       },
       "required": [

@@ -7,14 +7,15 @@ export interface ApiPaginatedResponseOptions {
     description?: string;
 }
 
+const registeredModels = new WeakSet<Type<any>>();
+
 export const ApiPaginatedResponse = <TModel extends Type<any>>(
     model: TModel,
     options: ApiPaginatedResponseOptions = {},
 ) => {
     const { status = HttpStatus.OK, description = 'Successful operation' } = options;
 
-    return applyDecorators(
-        ApiExtraModels(ResponsePaginatedMetaDto, model),
+    const decorators = [
         ApiResponse({
             status,
             description,
@@ -31,5 +32,13 @@ export const ApiPaginatedResponse = <TModel extends Type<any>>(
                 },
             },
         }),
-    );
+    ];
+
+    // Only register models once to avoid duplicate schema warnings
+    if (!registeredModels.has(model)) {
+        decorators.unshift(ApiExtraModels(ResponsePaginatedMetaDto, model));
+        registeredModels.add(model);
+    }
+
+    return applyDecorators(...decorators);
 };

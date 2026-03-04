@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
-import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository, } from '../repositories';
+import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository } from '../repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
@@ -21,7 +21,7 @@ import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
-import { EntityType, OrganizationType, TESTER_ORGANIZATION_TYPES, SizeUnit, UserRole } from '@qc/shared/enums';
+import { EntityType, OrganizationType, TESTER_ORGANIZATION_TYPES, UserRole } from '@qc/shared/enums';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { ProductVersioningService } from './product-versioning.service';
@@ -2225,6 +2225,62 @@ export class ProductService {
         };
     }
 
+    /**
+     * Sync/create specification entry in Master Product Database within a transaction
+     */
+    private async syncSpecificationEntryInTransaction(
+        productId: string,
+        documentNumber: string,
+        documentVersion: string | null,
+        manager: any,
+    ): Promise<void> {
+        try {
+            // Check if specification already exists
+            const existingSpec = await manager.query(
+                `SELECT id, document_number, revision
+                 FROM specifications
+                 WHERE product_id = $1
+                   AND specification_type = 'Finished Product Specification'
+                   AND deleted_at IS NULL
+                 LIMIT 1`,
+                [productId],
+            );
+
+            if (existingSpec && existingSpec.length > 0) {
+                // Update existing specification with latest document info
+                await manager.query(
+                    `UPDATE specifications
+                     SET document_number = $1,
+                         revision = COALESCE($2, revision),
+                         is_current_version = true,
+                         updated_at = NOW()
+                     WHERE id = $3`,
+                    [documentNumber, documentVersion, existingSpec[0].id],
+                );
+                this.logger.log(
+                    `Updated existing specification entry for product ${productId}: ${documentNumber} (${documentVersion})`,
+                );
+            } else {
+                // Create new specification entry
+                await manager.query(
+                    `INSERT INTO specifications
+                        (id, product_id, specification_type, document_number, revision, is_current_version, created_at, updated_at)
+                     VALUES (gen_random_uuid(), $1, 'Finished Product Specification', $2, $3, true, NOW(), NOW())`,
+                    [productId, documentNumber, documentVersion],
+                );
+                this.logger.log(
+                    `Created new specification entry for product ${productId}: ${documentNumber} (${documentVersion})`,
+                );
+            }
+        } catch (error) {
+            // Log error but don't fail the entire review process
+            this.logger.error(
+                `Failed to sync specification entry for product ${productId}: ${error.message}`,
+                error.stack,
+            );
+        }
+    }
+
     async handleFinishedProductSpecificationMLCallback(documentId: string, payload: any): Promise<any> {
         this.logger.log(
             `Received ML callback for Finished Product Specification document ${documentId}: ${JSON.stringify(payload)}`,
@@ -3284,6 +3340,16 @@ export class ProductService {
                         this.logger.log(
                             `Updated FPS document ${fpsDocId} metadata: title="${documentTitle}", version="${documentVersion}", number="${documentNumber}"`,
                         );
+
+                        // Sync specification entry to Master Product Database
+                        if (documentNumber) {
+                            await this.syncSpecificationEntryInTransaction(
+                                productId,
+                                documentNumber,
+                                documentVersion || null,
+                                manager,
+                            );
+                        }
                     }
                 }
             }
@@ -4239,13 +4305,15 @@ export class ProductService {
         const mahOrgName = mahOrg?.organization_name || 'NA';
         const mahOrganizationId = mahOrgName ? organizationMap.get(mahOrgName) || null : null;
 
-        // Extract size from package_quantity if available, otherwise fall back to variant.size
-        let sizeValue: number | null = null;
-        let sizeUnit: SizeUnit | null = null;
+        // Extract size from package_quantity as free text string
+        let sizeValue: string | null = null;
 
         if (variant.package_quantity?.value && variant.package_quantity?.unit) {
-            sizeValue = variant.package_quantity.value;
-            sizeUnit = this.mapSizeUnitFromString(variant.package_quantity.unit);
+            sizeValue = `${variant.package_quantity.value} ${variant.package_quantity.unit}`;
+        } else if (variant.package_quantity?.value) {
+            sizeValue = String(variant.package_quantity.value);
+        } else if (variant.package_quantity?.unit) {
+            sizeValue = variant.package_quantity.unit;
         }
 
 
@@ -4380,28 +4448,27 @@ export class ProductService {
                     mra_status = $5,
                     pics_status = $6,
                     size = $7,
-                    size_unit = $8,
-                    dosage_form = $9,
-                    din = $10,
-                    npn = $11,
-                    active_ingredients = $12,
-                    dosage_strength = $13,
-                    shelf_life_months = $14,
-                    schedule = $15,
-                    labelled_storage_conditions = $16,
-                    upc_gtin = $17,
-                    mah_organization_id = $18,
-                    batch_sizes = $19,
-                    general_comments = $20,
-                    uic_description = $21,
-                    uic_expiry = $22,
-                    qc_gvp_responsible_for_pv = $23,
-                    qc_regulatory_responsible_for_product_lifecycle = $24,
-                    version_major = $25,
-                    version_minor = $26,
+                    dosage_form = $8,
+                    din = $9,
+                    npn = $10,
+                    active_ingredients = $11,
+                    dosage_strength = $12,
+                    shelf_life_months = $13,
+                    schedule = $14,
+                    labelled_storage_conditions = $15,
+                    upc_gtin = $16,
+                    mah_organization_id = $17,
+                    batch_sizes = $18,
+                    general_comments = $19,
+                    uic_description = $20,
+                    uic_expiry = $21,
+                    qc_gvp_responsible_for_pv = $22,
+                    qc_regulatory_responsible_for_product_lifecycle = $23,
+                    version_major = $24,
+                    version_minor = $25,
                     version_created_at = NOW(),
                     updated_at = NOW()
-                 WHERE id = $27`,
+                 WHERE id = $26`,
                 [
                     productBrandName,
                     alternateName || null,
@@ -4410,7 +4477,6 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    sizeUnit,
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
@@ -4480,11 +4546,11 @@ export class ProductService {
             const result = await manager.query(
                 `INSERT INTO products (
                     product_name, alternate_name, client_product_number, product_item_code, mra_status, pics_status,
-                    size, size_unit, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
+                    size, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
                     labelled_storage_conditions, upc_gtin, mah_organization_id, batch_sizes, general_comments,
-                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle,version_major, version_minor, version_created_at
+                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle, version_major, version_minor, version_created_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
                 RETURNING id`,
                 [
                     productBrandName,
@@ -4494,7 +4560,6 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    sizeUnit,
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
@@ -5076,77 +5141,6 @@ export class ProductService {
         }
 
         return 'OTHER';
-    }
-
-    private mapSizeUnitFromString(rawUnit: string | null | undefined): SizeUnit | null {
-        if (!rawUnit || typeof rawUnit !== 'string') {
-            return null;
-        }
-
-        const unitLower = rawUnit.toLowerCase().trim();
-
-        if (unitLower.includes('ml') || unitLower.includes('milliliter')) {
-            return SizeUnit.ML;
-        }
-        if (unitLower === 'gal' || unitLower === 'gl' || unitLower.includes('gallon')) {
-            return SizeUnit.GAL;
-        }
-        if ((unitLower.includes('l') || unitLower.includes('liter')) && !unitLower.includes('ml')) {
-            return SizeUnit.L;
-        }
-        if (unitLower.includes('kg') || unitLower.includes('kilogram')) {
-            return SizeUnit.KG;
-        }
-        if (unitLower.includes('mg') || unitLower.includes('milligram')) {
-            return SizeUnit.MG;
-        }
-        if (
-            (unitLower.includes('g') || unitLower.includes('gram')) &&
-            !unitLower.includes('kg') &&
-            !unitLower.includes('mg')
-        ) {
-            return SizeUnit.G;
-        }
-
-        if (unitLower === 'ct' || unitLower.includes('count')) {
-            return SizeUnit.CT;
-        }
-        if (unitLower.includes('unit')) {
-            return SizeUnit.UNITS;
-        }
-        if (unitLower.includes('piece')) {
-            return SizeUnit.PIECES;
-        }
-
-        if (unitLower.includes('tablet')) {
-            return SizeUnit.TABLETS;
-        }
-        if (unitLower.includes('capsule')) {
-            return SizeUnit.CAPSULES;
-        }
-        if (unitLower.includes('bottle')) {
-            return SizeUnit.BOTTLES;
-        }
-        if (unitLower.includes('vial')) {
-            return SizeUnit.VIALS;
-        }
-        if (unitLower.includes('ampoule')) {
-            return SizeUnit.AMPOULES;
-        }
-        if (unitLower.includes('sachet')) {
-            return SizeUnit.SACHETS;
-        }
-        if (unitLower.includes('tube')) {
-            return SizeUnit.TUBES;
-        }
-        if (unitLower.includes('carton') || unitLower.includes('box')) {
-            return SizeUnit.BOXES;
-        }
-        if (unitLower.includes('pack')) {
-            return SizeUnit.PACKS;
-        }
-
-        return SizeUnit.OTHER;
     }
 
     /**

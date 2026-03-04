@@ -401,14 +401,11 @@ export class ProductValidator extends BaseValidator {
             const product = await this.productsService.findOne(productId);
             this.logger.log(`✅ Product found: "${(product as any).productName || 'N/A'}"`);
 
-            // Use size and sizeUnit which now represent package quantity (e.g., "10 vials")
             const productSize = (product as any).size;
-            const productSizeUnit = (product as any).sizeUnit;
 
             this.logger.log(`   MPD size: "${productSize || 'NULL'}"`);
-            this.logger.log(`   MPD size_unit: "${productSizeUnit || 'NULL'}"`);
 
-            if (!productSize || !productSizeUnit) {
+            if (!productSize) {
                 this.logger.warn('⚠️  No package size information in MPD');
                 this.logFooter();
                 return {
@@ -427,8 +424,7 @@ export class ProductValidator extends BaseValidator {
                 };
             }
 
-            // Build expected package size string from MPD (e.g., "10 VIALS")
-            const expectedPackageSize = `${productSize} ${productSizeUnit}`;
+            const expectedPackageSize = productSize;
 
             this.logger.log(`\n🔍 COMPARISON:`);
             this.logger.log(`   Parsed:   "${parsedPackageSize}"`);

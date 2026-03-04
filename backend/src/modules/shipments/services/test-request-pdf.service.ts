@@ -44,7 +44,7 @@ export class TestRequestPdfService {
             throw new NotFoundException(`Product with ID "${productId}" not found`);
         }
 
-        const perUnitSize = product?.size ? `${product.size} ${product?.sizeUnit || ''}` : '';
+        const perUnitSize = product?.size || '';
 
         // Fetch all TESTER organizations for this product
         const testerRolesArrays = await Promise.all(

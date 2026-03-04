@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min, IsDateString } from 'class-validator';
-import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
+import { DosageForm, Schedule, DiscontinuationStatus } from '../../../enums';
 
 export class CreateProductRequestDto {
     /**
@@ -65,21 +65,13 @@ export class CreateProductRequestDto {
     qcRegulatoryResponsibleForProductLifecycle?: boolean;
 
     /**
-     * Product size value
-     * @example 10
+     * Product size (free text, e.g., "500 mL", "30 tablets")
+     * @example '500 mL'
      */
     @IsOptional()
-    @IsInt()
-    @Min(0)
-    size?: number;
-
-    /**
-     * Product size unit
-     * @example 'ML'
-     */
-    @IsOptional()
-    @IsEnum(SizeUnit)
-    sizeUnit?: SizeUnit;
+    @IsString()
+    @MaxLength(255)
+    size?: string;
 
     /**
      * Product dosage form

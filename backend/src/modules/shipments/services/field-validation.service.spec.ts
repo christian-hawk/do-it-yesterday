@@ -8,6 +8,7 @@ import { ManufacturerValidator } from '../validators/manufacturer-validator';
 import { ProductValidator } from '../validators/product-validator';
 import { DocumentValidator } from '../validators/document-validator';
 import { SpecificationValidator } from '../validators/specification-validator';
+import { GeminiService } from '@qc/modules/document-comparison/gemini.service';
 import { ValidationType } from '../interfaces/validation.interface';
 import { DocumentFieldValidationEntity } from '../entities/document-field-validation.entity';
 
@@ -113,6 +114,17 @@ describe('FieldValidationService', () => {
                 {
                     provide: SpecificationValidator,
                     useValue: { validate: jest.fn().mockResolvedValue([]) },
+                },
+                {
+                    provide: GeminiService,
+                    useValue: {
+                        semanticCompareTestResult: jest.fn().mockResolvedValue({
+                            matches: true,
+                            confidence: 'high',
+                            reasoning: 'Test result meets specification',
+                        }),
+                        batchSemanticCompareTestResults: jest.fn().mockResolvedValue([]),
+                    },
                 },
             ],
         }).compile();
