@@ -697,17 +697,10 @@ interface ShipmentDetail {
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
-                                                <input type="text"
-                                                       class="border rounded px-3 py-2 text-sm w-full"
-                                                       [class.bg-neutral-100]="entry.isExtracted"
-                                                       [class.text-neutral-600]="entry.isExtracted"
-                                                       [class.bg-white]="!entry.isExtracted"
-                                                       [(ngModel)]="entry.number"
-                                                       [readonly]="entry.isExtracted"
-                                                       (change)="onDeviationEntryChange()"
-                                                       [placeholder]="entry.isExtracted ? 'Auto-populated from document' : 'Enter deviation number'"
-                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
-                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
+                                                       [ngModel]="entry.number"
+                                                       readonly
+                                                       placeholder="Auto-populated from document" />
                                             </div>
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
@@ -796,17 +789,10 @@ interface ShipmentDetail {
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Rework #</label>
-                                                <input type="text"
-                                                       class="border rounded px-3 py-2 text-sm w-full"
-                                                       [class.bg-neutral-100]="entry.isExtracted"
-                                                       [class.text-neutral-600]="entry.isExtracted"
-                                                       [class.bg-white]="!entry.isExtracted"
-                                                       [(ngModel)]="entry.number"
-                                                       [readonly]="entry.isExtracted"
-                                                       (change)="onDeviationEntryChange()"
-                                                       [placeholder]="entry.isExtracted ? 'Auto-populated from document' : 'Enter rework number'"
-                                                       *canAccess="'update'" canAccessSubject="'shipments'" />
-                                                <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                                <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
+                                                       [ngModel]="entry.number"
+                                                       readonly
+                                                       placeholder="Auto-populated from document" />
                                             </div>
                                             <div>
                                                 <label class="text-xs font-medium text-neutral-600 mb-1 block">Assessed and Approved?</label>
@@ -1160,17 +1146,10 @@ interface ShipmentDetail {
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div>
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Deviation #</label>
-                                            <input type="text"
-                                                   class="border rounded px-3 py-2 text-sm w-full"
-                                                   [class.bg-neutral-100]="entry.isExtracted"
-                                                   [class.text-neutral-600]="entry.isExtracted"
-                                                   [class.bg-white]="!entry.isExtracted"
-                                                   [(ngModel)]="entry.number"
-                                                   [readonly]="entry.isExtracted"
-                                                   (change)="onDeviationEntryChange()"
-                                                   [placeholder]="entry.isExtracted ? 'Auto-populated from document' : 'Enter deviation number'"
-                                                   *canAccess="'update'" canAccessSubject="'shipments'" />
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">{{ entry.number || 'N/A' }}</span>
+                                            <input type="text" class="border rounded px-3 py-2 text-sm w-full bg-neutral-100 text-neutral-600"
+                                                   [ngModel]="entry.number"
+                                                   readonly
+                                                   placeholder="Auto-populated from document" />
                                         </div>
                                         <div>
                                             <label class="text-xs font-medium text-neutral-600 mb-1 block">Available and Acceptable?</label>
@@ -2451,7 +2430,20 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 6: Document Comparison -->
+                    <!-- Tab 6: Validations -->
+                    <p-tabPanel header="Validations">
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <qc-validation-display
+                                [shipmentId]="s.id"
+                                [showRefreshButton]="true"
+                                [showHeader]="true"
+                                [showIssues]="true"
+                                [showSuggestions]="true">
+                            </qc-validation-display>
+                        </div>
+                    </p-tabPanel>
+
+                    <!-- Tab 7: Document Comparison -->
                     <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h">
                         <div class="space-y-6">
                             <!-- Document Selection -->
