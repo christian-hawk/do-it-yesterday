@@ -1644,20 +1644,12 @@ interface ShipmentDetail {
 
                                             <div class="flex items-center gap-2" *canAccess="'update'" canAccessSubject="'shipments'">
                                                 <button
-                                                    class="px-3 py-2 rounded border text-sm hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                    (click)="$event.stopPropagation(); revalidateAllDocuments()"
-                                                    [disabled]="d.displayStatus === 'Archived' || d.isProcessing || isRevalidatingAll"
-                                                >
-                                                    {{ isRevalidatingAll ? 'Re-validating...' : 'Re-validate' }}
-                                                </button>
-
-                                                <button
                                                     class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                     [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
                                                     (click)="$event.stopPropagation(); confirmAndAcceptDocument(d.id)"
-                                                    [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || ((fieldsAccepted[d.id] || tablesAccepted[d.id]) && !fieldsChanged[d.id] && !tablesChanged[d.id])"
+                                                    [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || d.isProcessing || isRevalidatingAll"
                                                 >
-                                                    {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
+                                                    {{ d.displayStatus === 'Archived' ? 'Archived' : (!(fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Accept All' : (fieldsChanged[d.id] || tablesChanged[d.id]) ? 'Update' : 'Re-validate') }}
                                                 </button>
                                             </div>
                                         </div>
@@ -1926,20 +1918,12 @@ interface ShipmentDetail {
 
                                             <div class="flex items-center gap-2" *canAccess="'update'" canAccessSubject="'shipments'">
                                                 <button
-                                                    class="px-3 py-2 rounded border text-sm hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                    (click)="$event.stopPropagation(); revalidateAllDocuments()"
-                                                    [disabled]="d.displayStatus === 'Archived' || d.isProcessing || isRevalidatingAll"
-                                                >
-                                                    {{ isRevalidatingAll ? 'Re-validating...' : 'Re-validate' }}
-                                                </button>
-
-                                                <button
                                                     class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                     [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
                                                     (click)="$event.stopPropagation(); confirmAndAcceptDocument(d.id)"
-                                                    [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || ((fieldsAccepted[d.id] || tablesAccepted[d.id]) && !fieldsChanged[d.id] && !tablesChanged[d.id])"
+                                                    [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || d.isProcessing || isRevalidatingAll"
                                                 >
-                                                    {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
+                                                    {{ d.displayStatus === 'Archived' ? 'Archived' : (!(fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Accept All' : (fieldsChanged[d.id] || tablesChanged[d.id]) ? 'Update' : 'Re-validate') }}
                                                 </button>
                                             </div>
                                         </div>
