@@ -504,6 +504,7 @@ export class ShipmentsService {
             npn: string;
             activeIngredients: string;
             dosageStrength: string;
+            shelfLifeMonths: number;
         } | null = null;
 
         if (shipment.productId) {
@@ -521,6 +522,7 @@ export class ShipmentsService {
                         npn: productEntity.npn,
                         activeIngredients: productEntity.activeIngredients,
                         dosageStrength: productEntity.dosageStrength,
+                        shelfLifeMonths: productEntity.shelfLifeMonths
                     };
                 }
             } catch (error) {
@@ -2923,6 +2925,51 @@ export class ShipmentsService {
                 this.logger.error(`Validation error for finished_product_spec_match (document-level):`, error);
             }
         }
+        // Physical Inspection Checklist: expiry_date_shown is inside the inspection_details table (document_tables)
+        // Validate expiry_date_shown from rows where container_type is Primary (case-insensitive)
+        if (document.type === 'PhysicalInspectionChecklist') {
+            try {
+                const unwrapConfidenceValue = (v: any) => {
+                    if (v && typeof v === 'object' && !Array.isArray(v) && Object.prototype.hasOwnProperty.call(v, 'value')) {
+                        return (v as any).value;
+                    }
+                    return v;
+                };
+
+                const inspectionTable = (tables || []).find(
+                    (t: any) => String(t?.name || '').toLowerCase() === 'inspection_details',
+                );
+
+                const rows: any[] = Array.isArray(inspectionTable?.rows) ? inspectionTable.rows : [];
+                const primaryRows = rows
+                    .map((row, index) => ({ row, index }))
+                    .filter(({ row }) => {
+                        const ct = unwrapConfidenceValue(row?.container_type ?? row?.containerType);
+                        return String(ct || '').trim().toLowerCase() === 'primary';
+                    });
+
+                if (primaryRows.length === 0) {
+                    this.logger.log('⏭️  PhysicalInspectionChecklist: no Primary row found in inspection_details table (skipped expiry_date_shown validation)');
+                } else {
+                    for (const { row, index } of primaryRows) {
+                        const expiryShown = unwrapConfidenceValue(row?.expiry_date_shown ?? row?.expiryDateShown);
+
+                        // IMPORTANT: store validations against the row-level key so the frontend table
+                        // row highlighting/messages can surface issues without needing per-cell rendering.
+                        const fieldKey = `inspection_details[${index}]`;
+                        await this.fieldValidationService.validateField(
+                            documentId,
+                            fieldKey,
+                            expiryShown,
+                            ValidationType.EXPIRY_DATE_SHOWN,
+                        );
+                        validationCount++;
+                    }
+                }
+            } catch (error) {
+                this.logger.error('PhysicalInspectionChecklist: expiry_date_shown validation failed:', error);
+            }
+        }
 
         // Run validations for each field
         this.logger.log(`\n🔍 Checking which fields have validations...`);
@@ -3189,6 +3236,8 @@ export class ShipmentsService {
         if (documentType === 'CertificateOfAnalysis' || documentType === 'COA') {
             return {
                 ...commonValidations,
+                unique_identifier_description: ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
+                'metadata.unique_identifier_description': ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
                 // Product name validations
                 'metadata.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
                 product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
@@ -3245,6 +3294,8 @@ export class ShipmentsService {
         if (documentType === 'CertificateOfConformance' || documentType === 'COC') {
             return {
                 ...commonValidations,
+                unique_identifier_description: ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
+                'metadata.unique_identifier_description':ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
                 // Product description validations
                 'metadata.product_description': ValidationType.COC_PRODUCT_DESCRIPTION,
                 product_description: ValidationType.COC_PRODUCT_DESCRIPTION,
@@ -3278,6 +3329,8 @@ export class ShipmentsService {
         if (documentType === 'CertificateOfManufacture' || documentType === 'COM') {
             return {
                 ...commonValidations,
+                unique_identifier_description: ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
+                'product_identification.unique_identifier_description':ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
                 // Product name validations
                 'product_identification.product_name': ValidationType.COM_PRODUCT_NAME,
                 product_name: ValidationType.COM_PRODUCT_NAME,
@@ -3322,6 +3375,7 @@ export class ShipmentsService {
         if (documentType === 'BatchCertificate') {
             return {
                 ...commonValidations,
+                unique_identifier_description: ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH,
                 // Product name validations
                 'product_information.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
                 'product_information.product_description': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
@@ -3368,6 +3422,13 @@ export class ShipmentsService {
                 lot_number: ValidationType.PIP_LOT_NUMBER,
                 expiry_date: ValidationType.PIP_EXPIRY_DATE,
                 label_code: ValidationType.PIP_LABEL_CODE,
+            };
+        }
+
+        // Physical Inspection Checklist validations
+        if (documentType === 'PhysicalInspectionChecklist') {
+            return {
+                ...commonValidations,
             };
         }
 

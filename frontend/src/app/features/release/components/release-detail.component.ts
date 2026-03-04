@@ -14,6 +14,7 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
+import { TooltipModule } from 'primeng/tooltip';
 import { DialogService as PrimeDialogService } from 'primeng/dynamicdialog';
 import { DialogService } from '@/app/core/services/dialog.service';
 import { ValidationDisplayComponent } from '@/app/shared/components/validation-display/validation-display.component';
@@ -38,6 +39,7 @@ interface DocumentDetail {
     confidence?: number | null; // Document-level confidence (0-1 scale, average of all field confidences)
     parsedFields?: any[];
     tables?: any[];
+    parseStatus?: string;
     updatedAt?: string | Date; // When document was last updated
     createdAt?: string | Date; // When document was created
     uploadedAt?: string | Date;
@@ -103,7 +105,7 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, DropdownModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, DropdownModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, TooltipModule, ValidationDisplayComponent, ValidationBadgeComponent],
     providers: [PrimeDialogService, MessageService],
     template: `
         <p-toast></p-toast>
@@ -1111,7 +1113,13 @@ interface ShipmentDetail {
                             <div class="space-y-3">
                                 <div *ngFor="let field of expiryDateFields" class="flex items-start py-2 border-b border-neutral-100 last:border-b-0">
                                     <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-1">{{ field.label }}:</label>
-                                    <span class="text-sm text-neutral-900 flex-1">{{ getFieldValueForSection(field) }}</span>
+                                    <div class="flex items-center gap-2 flex-1">
+                                        <span class="text-sm px-2 py-1 rounded" [ngClass]="getExpiryDateFieldColor(field)">{{ getFieldValueForSection(field) }}</span>
+                                        <i *ngIf="getExpiryDateValidationIcon(field)" 
+                                           [class]="getExpiryDateValidationIcon(field) + ' ' + getExpiryDateFieldColor(field)"
+                                           [pTooltip]="getExpiryDateValidationMessage(field)"
+                                           tooltipPosition="top"></i>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2954,11 +2962,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ];
 
     expiryDateFields = [
-        { label: 'Date of Manufacture', documentType: 'BatchCertificate', fieldKey: 'product_information.manufacturing_date', isDate: true },
-        { label: 'Shelf Life (months)', customLogic: 'calculateShelfLife' },
-        { label: 'Calculated Expiry Date', documentType: 'BatchCertificate', fieldKey: 'product_information.expiry_date', isDate: true },
-        { label: 'Expiry Date on Product', documentType: 'BatchCertificate', fieldKey: 'product_information.expiry_date', isDate: true }
+        { label: 'Date of Manufacture', customLogic: 'getManufacturingDate', isDate: true },
+        { label: 'Shelf Life (months)', customLogic: 'getShelfLifeMonths' },
+        { label: 'Calculated Expiry Date', customLogic: 'getCalculatedExpiryDate', isDate: true },
+        { label: 'Expiry Date on Product', customLogic: 'getExpiryDateShown', isDate: true }
     ];
+
+    // Store calculated values for validation
+    private manufacturingDate: Date | null = null;
+    private shelfLifeMonths: number | null = null;
+    private calculatedExpiryDate: Date | null = null;
+    private expiryDateShown: Date | null = null;
 
     dispositionFields: ProvisionFieldConfig[] = [
         // Lab Deviations are now rendered as dynamic repeatable section (not in this array)
@@ -4214,11 +4228,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
         if (!this.shipment?.documents) return null;
 
-        const doc = this.shipment.documents.find(d => d.type === documentType);
+        const doc = this.shipment.documents.find(d => d.type === documentType && d.parseStatus === 'Parsed');
         if (!doc?.parsedFields) return null;
 
         const field = doc.parsedFields.find((f: any) => f.fieldKey === fieldKey);
         if (!field) return null;
+
 
         return extractValue(field);
     }
@@ -4353,6 +4368,14 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     return this.checkPackagingInspection();
                 case 'getPackagingInspectionDetails':
                     return this.getPackagingInspectionDetails();
+                case 'getManufacturingDate':
+                    return this.getManufacturingDate();
+                case 'getShelfLifeMonths':
+                    return this.getShelfLifeMonths();
+                case 'getCalculatedExpiryDate':
+                    return this.getCalculatedExpiryDate();
+                case 'getExpiryDateShown':
+                    return this.getExpiryDateShown();
                 default:
                     return '—';
             }
@@ -4399,6 +4422,257 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // If we have a value but can't determine, return the value itself
         return value;
+    }
+
+    /**
+     * Get manufacturing date from multiple document sources
+     * Priority: BatchCertificate > CertificateOfConformance > CertificateOfManufacture
+     */
+    getManufacturingDate(): string {
+        // Field keys to search for manufacturing date
+        const fieldKeys = [
+            'product_information.manufacturing_date', // BatchCertificate
+            'critical_business_fields.manufacturing_date', // CertificateOfConformance
+            'manufacturing_dates.manufacturing_date' // CertificateOfManufacture
+        ];
+
+        const value = this.getFieldValueFromAllDocuments(fieldKeys);
+
+        if (value) {
+            const date = new Date(value);
+            if (!isNaN(date.getTime())) {
+                this.manufacturingDate = date;
+                return this.formatDate(date);
+            }
+        }
+
+        this.manufacturingDate = null;
+        return 'N/A';
+    }
+
+    /**
+     * Get shelf life from product's shelf_life_months field
+     */
+    getShelfLifeMonths(): string {
+        if (!this.shipment?.product) {
+            this.shelfLifeMonths = null;
+            return 'N/A (Product not linked)';
+        }
+
+        const product = this.shipment.product as any;
+        console.log("shipment product", product)
+        const shelfLife = product.shelfLifeMonths || product.shelf_life_months;
+
+        if (shelfLife && !isNaN(Number(shelfLife))) {
+            this.shelfLifeMonths = Number(shelfLife);
+            return `${shelfLife} months`;
+        }
+
+        this.shelfLifeMonths = null;
+        return 'N/A (Not set in product)';
+    }
+
+    /**
+     * Calculate expiry date = Manufacturing Date + Shelf Life
+     */
+    getCalculatedExpiryDate(): string {
+        if (!this.manufacturingDate || !this.shelfLifeMonths) {
+            this.calculatedExpiryDate = null;
+            return 'N/A';
+        }
+
+        try {
+            const calculated = new Date(this.manufacturingDate);
+            calculated.setMonth(calculated.getMonth() + this.shelfLifeMonths);
+
+            this.calculatedExpiryDate = calculated;
+            return this.formatDate(calculated);
+        } catch {
+            this.calculatedExpiryDate = null;
+            return 'N/A';
+        }
+    }
+
+    /**
+     * Get expiry_date_shown from PhysicalInspectionChecklist
+     */
+    getExpiryDateShown(): string {
+        if (!this.shipment?.documents) {
+            this.expiryDateShown = null;
+            return 'N/A';
+        }
+
+        const doc = this.shipment.documents.find(
+            (d: any) => d.type === 'PhysicalInspectionChecklist' && d.parseStatus === 'Parsed',
+        );
+
+        const unwrap = (v: any) => {
+            if (
+                v !== null &&
+                v !== undefined &&
+                typeof v === 'object' &&
+                !Array.isArray(v) &&
+                Object.prototype.hasOwnProperty.call(v, 'value')
+            ) {
+                return (v as any).value;
+            }
+            return v;
+        };
+
+        const inspectionTable = (doc?.tables || []).find(
+            (t: any) => String(t?.name || '').toLowerCase() === 'inspection_details',
+        );
+
+        const rows: any[] = Array.isArray(inspectionTable?.rows) ? inspectionTable.rows : [];
+        const primaryRow = rows.find((row: any) => {
+            const ct = unwrap(row?.container_type ?? row?.containerType);
+            return String(ct || '').trim().toLowerCase() === 'primary';
+        });
+
+        const value = unwrap(primaryRow?.expiry_date_shown ?? primaryRow?.expiryDateShown);
+
+        if (!value) {
+            this.expiryDateShown = null;
+            return 'N/A (QR-014 not uploaded)';
+        }
+
+        // Try to parse the date
+        let date = new Date(value);
+
+        // If invalid, try parsing as YYYY-MM or MM/YYYY formats
+        if (isNaN(date.getTime())) {
+            // Try YYYY-MM format (take last day of month)
+            const yearMonthMatch = value.match(/^(\d{4})-(\d{2})$/);
+            if (yearMonthMatch) {
+                const year = parseInt(yearMonthMatch[1]);
+                const month = parseInt(yearMonthMatch[2]);
+                // Set to last day of the month
+                date = new Date(year, month, 0); // Day 0 of next month = last day of current month
+            } else {
+                this.expiryDateShown = null;
+                return 'ERROR: Invalid date format';
+            }
+        }
+
+        if (!isNaN(date.getTime())) {
+            this.expiryDateShown = date;
+            return this.formatDate(date);
+        }
+
+        this.expiryDateShown = null;
+        return 'ERROR: Invalid date';
+    }
+
+    /**
+     * Get validation color for expiry date fields
+     */
+    getExpiryDateFieldColor(fieldConfig: any): string {
+        // Only apply colors if we have calculated expiry date and expiry date shown
+        if (!this.calculatedExpiryDate || !this.expiryDateShown) {
+            return '';
+        }
+
+        // Apply validation only to these fields
+        if (!['Calculated Expiry Date', 'Expiry Date on Product'].includes(fieldConfig.label)) {
+            return '';
+        }
+
+        // For shelf life field, show warning if not set
+        if (fieldConfig.label === 'Shelf Life (months)' && !this.shelfLifeMonths) {
+            return 'text-yellow-800';
+        }
+
+        // Normalize dates to midnight for comparison
+        const normalizedCalculated = new Date(this.calculatedExpiryDate);
+        normalizedCalculated.setHours(0, 0, 0, 0);
+        const normalizedShown = new Date(this.expiryDateShown);
+        normalizedShown.setHours(0, 0, 0, 0);
+
+        const calculatedTime = normalizedCalculated.getTime();
+        const shownTime = normalizedShown.getTime();
+
+        // 1. Equal = Blue
+        if (calculatedTime === shownTime) {
+            return 'text-blue-800';
+        }
+        // 2. Calculated > Shown = Yellow (warning)
+        else if (calculatedTime > shownTime) {
+            return 'text-yellow-800';
+        }
+        // 3. Calculated < Shown = Red (error)
+        else {
+            return 'text-red-800';
+        }
+    }
+
+    /**
+     * Get validation message for expiry date fields
+     */
+    getExpiryDateValidationMessage(fieldConfig: any): string {
+        if (!this.calculatedExpiryDate || !this.expiryDateShown) {
+            return '';
+        }
+
+        if (!['Calculated Expiry Date', 'Expiry Date on Product'].includes(fieldConfig.label)) {
+            return '';
+        }
+
+        // Normalize dates to midnight for comparison
+        const normalizedCalculated = new Date(this.calculatedExpiryDate);
+        normalizedCalculated.setHours(0, 0, 0, 0);
+        const normalizedShown = new Date(this.expiryDateShown);
+        normalizedShown.setHours(0, 0, 0, 0);
+
+        const calculatedTime = normalizedCalculated.getTime();
+        const shownTime = normalizedShown.getTime();
+
+        if (calculatedTime === shownTime) {
+            return 'Expiry date in QR-014 matches calculated expiry date';
+        } else if (calculatedTime > shownTime) {
+            return 'Expiry date in QR-014 is earlier than calculated expiry date';
+        } else {
+            return 'Expiry date in QR-014 is later than calculated expiry date';
+        }
+    }
+
+    /**
+     * Get validation icon for expiry date fields
+     */
+    getExpiryDateValidationIcon(fieldConfig: any): string {
+        if (!this.calculatedExpiryDate || !this.expiryDateShown) {
+            return '';
+        }
+
+        if (!['Calculated Expiry Date', 'Expiry Date on Product'].includes(fieldConfig.label)) {
+            return '';
+        }
+
+        // Normalize dates to midnight for comparison
+        const normalizedCalculated = new Date(this.calculatedExpiryDate);
+        normalizedCalculated.setHours(0, 0, 0, 0);
+        const normalizedShown = new Date(this.expiryDateShown);
+        normalizedShown.setHours(0, 0, 0, 0);
+
+        const calculatedTime = normalizedCalculated.getTime();
+        const shownTime = normalizedShown.getTime();
+
+        if (calculatedTime === shownTime) {
+            return 'pi pi-check-circle';
+        } else if (calculatedTime > shownTime) {
+            return 'pi pi-exclamation-triangle';
+        } else {
+            return 'pi pi-times-circle';
+        }
+    }
+
+    /**
+     * Format date as YYYY-MM-DD
+     */
+    private formatDate(date: Date): string {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
     }
 
     calculateShelfLife(): string {

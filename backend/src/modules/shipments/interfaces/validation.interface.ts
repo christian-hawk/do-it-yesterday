@@ -96,6 +96,10 @@ export enum ValidationType {
 
     // Certificate of Analysis specific validations
     FINISHED_PRODUCT_SPEC_MATCH = 'finished_product_spec_match', // Validate finished product specification document number and version match
+    // Physical Inspection Checklist specific validations
+    EXPIRY_DATE_SHOWN = 'expiry_date_shown', // Validate expiry date shown on product against other documents
+
+    UNIQUE_IDENTIFIER_DESCRIPTION_MATCH = 'unique_identifier_description_match', // Validate unique_identifier_description against product.uicDescription
 }
 
 /**

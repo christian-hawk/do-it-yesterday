@@ -212,6 +212,26 @@
             }
           ]
         },
+        "unique_identifier_description": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "Unique Identifier Description.",
+                  "aliases": [
+                    "UIC Description",
+                    "Unique Identifier Description",
+                    "Unique Identifier Specifications"
+                  ]
+                }
+              }
+            }
+          ]
+        },
         "comments": {
           "allOf": [
             {
