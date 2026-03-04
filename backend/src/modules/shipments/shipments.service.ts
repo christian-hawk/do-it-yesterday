@@ -498,8 +498,7 @@ export class ShipmentsService {
             id: string;
             productName: string;
             clientProductNumber: string;
-            size: number;
-            sizeUnit: string;
+            size: string;
             dosageForm: string;
             din: string;
             npn: string;
@@ -517,7 +516,6 @@ export class ShipmentsService {
                         productName: productEntity.productName,
                         clientProductNumber: productEntity.clientProductNumber,
                         size: productEntity.size,
-                        sizeUnit: productEntity.sizeUnit,
                         dosageForm: productEntity.dosageForm,
                         din: productEntity.din,
                         npn: productEntity.npn,

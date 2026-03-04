@@ -365,7 +365,6 @@ export class ProductVersioningService {
             { key: 'alternate_name', label: 'Alternate Name' },
             { key: 'client_product_number', label: 'Client Product Number' },
             { key: 'size', label: 'Size' },
-            { key: 'size_unit', label: 'Size Unit' },
             { key: 'dosage_form', label: 'Dosage Form' },
             { key: 'din', label: 'DIN' },
             { key: 'npn', label: 'NPN' },

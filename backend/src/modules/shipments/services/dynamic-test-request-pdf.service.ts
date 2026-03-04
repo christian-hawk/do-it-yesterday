@@ -175,7 +175,7 @@ export class DynamicTestRequestPdfService {
         signatureBlockHtml?: string,
         signatureData?: SignatureDataForPdfDto | null,
     ): Record<string, any> {
-        const perUnitSize = product?.size ? `${product.size} ${product?.sizeUnit || ''}` : 'N/A';
+        const perUnitSize = product?.size || 'N/A';
 
         // Build testing requirements table rows
         const testingRequirementsRows = this.buildTestingRequirementsRows(testingRequirements, templateConfig);

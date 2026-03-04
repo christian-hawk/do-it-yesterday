@@ -511,6 +511,153 @@ describe('ProductService - FPS Review Feature', () => {
         });
     });
 
+    describe('Size field - free text extraction', () => {
+        it('should not have mapSizeUnitFromString method', () => {
+            expect((service as any).mapSizeUnitFromString).toBeUndefined();
+        });
+
+        it('should concatenate value and unit into size string via processProductFromVariant', async () => {
+            const variant = {
+                fabricator_product_number: 'FPN-001',
+                package_quantity: { value: 500, unit: 'mL' },
+                dosage_form: '',
+                schedule: 'NA',
+            };
+
+            productRepo.manager.query
+                .mockResolvedValueOnce([]) // findOne - no existing product
+                .mockResolvedValueOnce([]) // deleted products check
+                .mockResolvedValueOnce([{ id: 'new-product-id' }]); // INSERT RETURNING id
+
+            await (service as any).processProductFromVariant(
+                'Test Product',
+                null,
+                variant,
+                new Map(),
+                productRepo.manager,
+            );
+
+            const insertCall = productRepo.manager.query.mock.calls.find(
+                (call: any[]) => typeof call[0] === 'string' && call[0].includes('INSERT INTO products'),
+            );
+            expect(insertCall).toBeDefined();
+            const insertParams = insertCall[1];
+            // $7 = size (after product_name, alternate_name, client_product_number, product_item_code, mra_status, pics_status)
+            expect(insertParams[6]).toBe('500 mL');
+        });
+
+        it('should use value only when unit is absent', async () => {
+            const variant = {
+                fabricator_product_number: 'FPN-002',
+                package_quantity: { value: 10 },
+                dosage_form: '',
+                schedule: 'NA',
+            };
+
+            productRepo.manager.query
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([{ id: 'new-product-id' }]);
+
+            await (service as any).processProductFromVariant(
+                'Test Product',
+                null,
+                variant,
+                new Map(),
+                productRepo.manager,
+            );
+
+            const insertCall = productRepo.manager.query.mock.calls.find(
+                (call: any[]) => typeof call[0] === 'string' && call[0].includes('INSERT INTO products'),
+            );
+            expect(insertCall).toBeDefined();
+            expect(insertCall[1][6]).toBe('10');
+        });
+
+        it('should use unit only when value is absent', async () => {
+            const variant = {
+                fabricator_product_number: 'FPN-003',
+                package_quantity: { unit: 'vials' },
+                dosage_form: '',
+                schedule: 'NA',
+            };
+
+            productRepo.manager.query
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([{ id: 'new-product-id' }]);
+
+            await (service as any).processProductFromVariant(
+                'Test Product',
+                null,
+                variant,
+                new Map(),
+                productRepo.manager,
+            );
+
+            const insertCall = productRepo.manager.query.mock.calls.find(
+                (call: any[]) => typeof call[0] === 'string' && call[0].includes('INSERT INTO products'),
+            );
+            expect(insertCall).toBeDefined();
+            expect(insertCall[1][6]).toBe('vials');
+        });
+
+        it('should set size to null when package_quantity is missing', async () => {
+            const variant = {
+                fabricator_product_number: 'FPN-004',
+                dosage_form: '',
+                schedule: 'NA',
+            };
+
+            productRepo.manager.query
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([{ id: 'new-product-id' }]);
+
+            await (service as any).processProductFromVariant(
+                'Test Product',
+                null,
+                variant,
+                new Map(),
+                productRepo.manager,
+            );
+
+            const insertCall = productRepo.manager.query.mock.calls.find(
+                (call: any[]) => typeof call[0] === 'string' && call[0].includes('INSERT INTO products'),
+            );
+            expect(insertCall).toBeDefined();
+            expect(insertCall[1][6]).toBeNull();
+        });
+
+        it('should not include size_unit in INSERT SQL', async () => {
+            const variant = {
+                fabricator_product_number: 'FPN-005',
+                package_quantity: { value: 100, unit: 'mg' },
+                dosage_form: '',
+                schedule: 'NA',
+            };
+
+            productRepo.manager.query
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([{ id: 'new-product-id' }]);
+
+            await (service as any).processProductFromVariant(
+                'Test Product',
+                null,
+                variant,
+                new Map(),
+                productRepo.manager,
+            );
+
+            const insertCall = productRepo.manager.query.mock.calls.find(
+                (call: any[]) => typeof call[0] === 'string' && call[0].includes('INSERT INTO products'),
+            );
+            expect(insertCall).toBeDefined();
+            expect(insertCall[0]).not.toContain('size_unit');
+        });
+    });
+
     describe('Change Detection Logic', () => {
         it('should detect specification change', () => {
             const oldSpec = 'Viscous Liquid';
