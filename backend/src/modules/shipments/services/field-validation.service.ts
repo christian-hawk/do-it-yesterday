@@ -5,6 +5,7 @@ import {
     ValidationType,
     ValidationOptions,
     ValidationSummary,
+    ValidationConfidence,
 } from '../interfaces/validation.interface';
 import { DocumentFieldValidationsRepository } from '../repositories/document-field-validations.repository';
 import { DocumentFieldValidationEntity } from '../entities/document-field-validation.entity';
@@ -32,6 +33,16 @@ type NumericInterval = {
 export class FieldValidationService {
     private readonly logger = new Logger(FieldValidationService.name);
 
+    // Document type display name mapping for cleaner validation messages
+    private readonly documentTypeDisplayNames: Record<string, string> = {
+        CertificateOfAnalysis: 'COA',
+        CertificateOfConformance: 'COC',
+        CertificateOfManufacture: 'COM',
+        BatchCertificate: 'Batch Certificate',
+        ReceivingInspectionForm: 'Receiving Report',
+        PhysicalInspectionChecklist: 'QR-014',
+    };
+
     constructor(
         private readonly validationsRepo: DocumentFieldValidationsRepository,
         private readonly shipmentDocsRepo: ShipmentDocumentsRepository,
@@ -42,7 +53,7 @@ export class FieldValidationService {
         private readonly documentValidator: DocumentValidator,
         private readonly specificationValidator: SpecificationValidator,
         private readonly geminiService: GeminiService,
-    ) { }
+    ) {}
 
     /**
      * Get shipment and document for validation
@@ -68,6 +79,18 @@ export class FieldValidationService {
         return { document, shipment, error: null };
     }
 
+    toDateOnly(d: Date) {
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    formatDateYYYYMMDD(date: Date): string {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+
+        return `${year}-${month}-${day}`;
+    }
+
     async validateManufacturingDateMatch(
         documentId: string,
         manufacturingDate: Date | string,
@@ -79,22 +102,29 @@ export class FieldValidationService {
             return this.createErrorResult('manufacturing_date', error || 'Shipment not found');
         }
 
+        const manufacturingDateFieldKeys = [
+            'product_information.manufacturing_date',
+            'critical_business_fields.manufacturing_date',
+            'manufacturing_dates.date_of_manufacture',
+            'manufacturing_date',
+        ];
+
         const manufacturingDateStr = String(manufacturingDate);
         const multipleValueWarning = this.createMultipleValueWarning('manufacturing_date', manufacturingDateStr);
 
         try {
-            const bcFields = await this.shipmentsRepo.manager.query(
-                `SELECT dpf.field_key, dpf.value_date, dpf.value_text
+            const referenceFields = await this.shipmentsRepo.manager.query(
+                `SELECT dpf.field_key, dpf.value_date, dpf.accepted_value_date, dpf.value_text, dpf.accepted_value_text, sd.type as document_type
                  FROM document_parsed_fields dpf
                  JOIN shipment_documents sd ON sd.id = dpf.document_id
                  WHERE sd.shipment_id = $1
-                   AND sd.type IN ('BatchCertificate')
-                   AND dpf.field_key IN ('product_information.manufacturing_date')
+                   AND sd.id <> $2
+                   AND dpf.field_key = ANY($3)
                    AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
-                [shipment.id],
+                [shipment.id, documentId, manufacturingDateFieldKeys],
             );
 
-            if (!bcFields || bcFields.length === 0) {
+            if (!referenceFields || referenceFields.length === 0) {
                 return {
                     isValid: false,
                     confidence: 'low',
@@ -102,12 +132,12 @@ export class FieldValidationService {
                         {
                             severity: 'warning',
                             field: 'manufacturing_date',
-                            message: 'No manufacturing date found in BatchCertificate to compare against',
+                            message: 'No manufacturing date found in other documents to compare against',
                             autoFixable: false,
                         },
                         ...(multipleValueWarning ? [multipleValueWarning] : []),
                     ],
-                    suggestions: ['Ensure BatchCertificate contains manufacturing date information'],
+                    suggestions: ['Ensure comparison documents contain manufacturing date information'],
                 };
             }
 
@@ -130,44 +160,65 @@ export class FieldValidationService {
             }
 
             const issues: ValidationIssue[] = [];
-            let hasMatch = false;
+            let hasAnyParseableReference = false;
+            let hasMismatch = false;
 
-            for (const field of bcFields) {
-                const parsedDate = field.value_date || field.value_text;
+            for (const field of referenceFields) {
+                const parsedDate =
+                    field.accepted_value_date || field.accepted_value_text || field.value_date || field.value_text;
                 if (!parsedDate) continue;
 
                 const referenceDate = new Date(parsedDate);
                 if (Number.isNaN(referenceDate.getTime())) {
-                    this.logger.warn(`Invalid manufacturing date format in BatchCertificate: ${parsedDate}`);
+                    this.logger.warn(`Invalid manufacturing date format in ${field.document_type}: ${parsedDate}`);
                     continue;
                 }
 
-                const providedDateOnly = new Date(providedDate.toISOString().split('T')[0]);
-                const referenceDateOnly = new Date(referenceDate.toISOString().split('T')[0]);
+                hasAnyParseableReference = true;
 
-                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) {
-                    hasMatch = true;
-                    break;
-                }
+                const providedDateOnly = this.toDateOnly(providedDate);
+                const referenceDateOnly = this.toDateOnly(referenceDate);
+
+                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) continue;
 
                 const diffTime = Math.abs(providedDateOnly.getTime() - referenceDateOnly.getTime());
                 const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
+                hasMismatch = true;
+
                 issues.push({
                     severity: diffDays <= 7 ? 'warning' : 'error',
                     field: 'manufacturing_date',
-                    message: `Manufacturing date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but BatchCertificate shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    message: `Manufacturing date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${this.documentTypeDisplayNames[field.document_type] || field.document_type || 'reference document'} shows ${this.formatDateYYYYMMDD(referenceDateOnly)} (${diffDays} days difference)`,
                     expected: referenceDate.toISOString().split('T')[0],
                     actual: providedDate.toISOString().split('T')[0],
                     autoFixable: false,
                 });
             }
 
+            if (!hasAnyParseableReference) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'manufacturing_date',
+                            message:
+                                'Manufacturing date found in other documents, but could not parse reference values for comparison',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Ensure manufacturing dates in other documents are in a valid date format'],
+                };
+            }
+
             if (multipleValueWarning) {
                 issues.push(multipleValueWarning);
             }
 
-            if (hasMatch) {
+            if (!hasMismatch) {
                 return {
                     isValid: true,
                     confidence: 'high',
@@ -180,7 +231,7 @@ export class FieldValidationService {
                 isValid: false,
                 confidence: 'high',
                 issues,
-                suggestions: ['Verify the manufacturing date matches the information in BatchCertificate'],
+                suggestions: ['Verify the manufacturing date matches the information in the other documents'],
             };
         } catch (err) {
             this.logger.error(`Error validating manufacturing date: ${err.message}`, err.stack);
@@ -350,6 +401,18 @@ export class FieldValidationService {
 
             case ValidationType.PIP_LABEL_CODE:
                 result = await this.validatePipLabelCode(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.EXPIRY_DATE_SHOWN:
+                result = await this.validateExpiryDateShown(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.UNIQUE_IDENTIFIER_DESCRIPTION_MATCH:
+                result = await this.validateUniqueIdentifierDescriptionMatch(
+                    documentId,
+                    String(fieldValue || ''),
+                    options,
+                );
                 break;
 
             case ValidationType.TEST_RESULTS_SPECIFICATION_MATCH:
@@ -719,7 +782,8 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'test_results',
-                        message: 'No product testing requirements exist for this product. Cannot validate COA test results.',
+                        message:
+                            'No product testing requirements exist for this product. Cannot validate COA test results.',
                         autoFixable: false,
                     },
                 ],
@@ -883,7 +947,8 @@ export class FieldValidationService {
                         issues.push({
                             severity: 'error',
                             field: 'specification',
-                            message: `COA specification "${testCase.parsedRowSpecification}" does not match MPD specification "${testCase.specification}" for method "${testCase.matchedRequirement.test_method}". Fix the specification under MPD to ensure traceability. ${llmResult.specificationReasoning ?? ''}`.trim(),
+                            message:
+                                `COA specification "${testCase.parsedRowSpecification}" does not match MPD specification "${testCase.specification}" for method "${testCase.matchedRequirement.test_method}". Fix the specification under MPD to ensure traceability. ${llmResult.specificationReasoning ?? ''}`.trim(),
                             expected: testCase.specification,
                             actual: testCase.parsedRowSpecification,
                             autoFixable: false,
@@ -898,9 +963,13 @@ export class FieldValidationService {
                     });
                 });
 
-                this.logger.log(`Batch validation complete: ${llmResults.filter((r) => r.matches).length}/${llmResults.length} tests passed`);
+                this.logger.log(
+                    `Batch validation complete: ${llmResults.filter((r) => r.matches).length}/${llmResults.length} tests passed`,
+                );
             } catch (error) {
-                this.logger.error(`Batch LLM validation failed: ${error.message}. Falling back to individual validation.`);
+                this.logger.error(
+                    `Batch LLM validation failed: ${error.message}. Falling back to individual validation.`,
+                );
 
                 // Fallback: validate individually using rule-based only (LLM already failed)
                 for (const testCase of batchTestCases) {
@@ -958,7 +1027,10 @@ export class FieldValidationService {
         return results;
     }
 
-    async validateTestResultsRequirementsCount(documentId: string, options?: ValidationOptions): Promise<ValidationResult> {
+    async validateTestResultsRequirementsCount(
+        documentId: string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
         const { shipment, error } = await this.getShipmentAndDocument(documentId);
 
         if (error || !shipment) {
@@ -1558,7 +1630,12 @@ export class FieldValidationService {
         units?: string,
         skipLlm = false,
         coaSpecification?: string,
-    ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
+    ): Promise<{
+        isValid: boolean;
+        confidence: 'high' | 'medium' | 'low';
+        issues: ValidationIssue[];
+        suggestions: string[];
+    }> {
         const clauses = this.splitSpecificationClauses(specification);
         if (clauses.length > 1) {
             const clauseComparisons = await Promise.all(
@@ -1621,7 +1698,13 @@ export class FieldValidationService {
             };
         }
 
-        return await this.compareTestResultToSingleSpecificationClause(specification, result, units, skipLlm, coaSpecification);
+        return await this.compareTestResultToSingleSpecificationClause(
+            specification,
+            result,
+            units,
+            skipLlm,
+            coaSpecification,
+        );
     }
 
     private async compareTestResultToSingleSpecificationClause(
@@ -1630,7 +1713,12 @@ export class FieldValidationService {
         units?: string,
         skipLlm = false,
         coaSpecification?: string,
-    ): Promise<{ isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] }> {
+    ): Promise<{
+        isValid: boolean;
+        confidence: 'high' | 'medium' | 'low';
+        issues: ValidationIssue[];
+        suggestions: string[];
+    }> {
         const spec = this.normalizeSpecText(specification);
         const res = this.normalizeSpecText(result);
 
@@ -1710,7 +1798,8 @@ export class FieldValidationService {
                 issues.push({
                     severity: 'error',
                     field: 'specification',
-                    message: `COA specification "${coaSpecification}" does not match MPD specification "${specification}". Fix the specification under MPD to ensure traceability. ${llmResult.specificationReasoning ?? ''}`.trim(),
+                    message:
+                        `COA specification "${coaSpecification}" does not match MPD specification "${specification}". Fix the specification under MPD to ensure traceability. ${llmResult.specificationReasoning ?? ''}`.trim(),
                     expected: specification,
                     actual: coaSpecification,
                     autoFixable: false,
@@ -1848,7 +1937,8 @@ export class FieldValidationService {
                 {
                     severity: 'warning',
                     field: 'test_specifications',
-                    message: 'Unable to validate test result against specification (LLM unavailable, rule-based validation inconclusive).',
+                    message:
+                        'Unable to validate test result against specification (LLM unavailable, rule-based validation inconclusive).',
                     expected: specification,
                     actual: result,
                     autoFixable: false,
@@ -2323,21 +2413,34 @@ export class FieldValidationService {
             return this.createErrorResult('expiry_date', error || 'Shipment not found');
         }
 
+        const expiryDateFieldKeys = [
+            'product_information.expiry_date',
+            'product_and_package_details.expiry_date',
+            'critical_business_fields.expiry_date',
+            'manufacturing_dates.expiry_date',
+            'expiration_date',
+            'expiry_date',
+        ];
+
         // Check for multiple values first
         const expiryDateStr = String(expiryDate);
         const multipleValueWarning = this.createMultipleValueWarning('expiry_date', expiryDateStr);
 
         try {
-            // Query for expiry dates from BatchCertificate and ReceivingInspectionForm
             const expiryFields = await this.shipmentsRepo.manager.query(
-                `SELECT dpf.field_key, dpf.value_date, dpf.value_text, sd.type as document_type
+                `SELECT dpf.field_key, dpf.value_date, dpf.accepted_value_date, dpf.value_text, dpf.accepted_value_text, sd.type as document_type
                  FROM document_parsed_fields dpf
                  JOIN shipment_documents sd ON sd.id = dpf.document_id
                  WHERE sd.shipment_id = $1
-                   AND sd.type IN ('BatchCertificate', 'ReceivingInspectionForm')
-                   AND dpf.field_key IN ('product_information.expiry_date', 'product_and_package_details.expiry_date')
-                   AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
-                [shipment.id],
+                   AND sd.id <> $2
+                   AND dpf.field_key = ANY($3)
+                   AND (
+                        dpf.value_date IS NOT NULL
+                        OR dpf.value_text IS NOT NULL
+                        OR dpf.accepted_value_date IS NOT NULL
+                        OR dpf.accepted_value_text IS NOT NULL
+                   )`,
+                [shipment.id, documentId, expiryDateFieldKeys],
             );
 
             if (!expiryFields || expiryFields.length === 0) {
@@ -2348,15 +2451,12 @@ export class FieldValidationService {
                         {
                             severity: 'warning',
                             field: 'expiry_date',
-                            message:
-                                'No expiry date found in BatchCertificate or ReceivingInspectionForm to compare against',
+                            message: 'No expiry date found in other documents to compare against',
                             autoFixable: false,
                         },
                         ...(multipleValueWarning ? [multipleValueWarning] : []),
                     ],
-                    suggestions: [
-                        'Ensure BatchCertificate or ReceivingInspectionForm contains expiry date information',
-                    ],
+                    suggestions: ['Ensure other documents contain expiry date information'],
                 };
             }
 
@@ -2381,10 +2481,12 @@ export class FieldValidationService {
 
             // Compare against each found expiry date
             const issues: ValidationIssue[] = [];
-            let hasMatch = false;
+            let hasAnyParseableReference = false;
+            let hasMismatch = false;
 
             for (const field of expiryFields) {
-                const parsedExpiryDate = field.value_date || field.value_text;
+                const parsedExpiryDate =
+                    field.accepted_value_date || field.accepted_value_text || field.value_date || field.value_text;
                 if (!parsedExpiryDate) continue;
 
                 const referenceDate = new Date(parsedExpiryDate);
@@ -2393,27 +2495,46 @@ export class FieldValidationService {
                     continue;
                 }
 
-                // Compare dates (ignore time component)
-                const providedDateOnly = new Date(providedDate.toISOString().split('T')[0]);
-                const referenceDateOnly = new Date(referenceDate.toISOString().split('T')[0]);
+                hasAnyParseableReference = true;
 
-                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) {
-                    hasMatch = true;
-                    break;
-                }
+                // Compare dates (ignore time component)
+                const providedDateOnly = this.toDateOnly(providedDate);
+                const referenceDateOnly = this.toDateOnly(referenceDate);
+
+                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) continue;
 
                 // Calculate difference in days
                 const diffTime = Math.abs(providedDateOnly.getTime() - referenceDateOnly.getTime());
                 const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
+                hasMismatch = true;
+
                 issues.push({
                     severity: diffDays <= 7 ? 'warning' : 'error',
                     field: 'expiry_date',
-                    message: `Expiry date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${field.document_type} shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    message: `Expiry date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${this.documentTypeDisplayNames[field.document_type] || field.document_type} shows ${this.formatDateYYYYMMDD(referenceDateOnly)} (${diffDays} days difference)`,
                     expected: referenceDate.toISOString().split('T')[0],
                     actual: providedDate.toISOString().split('T')[0],
                     autoFixable: false,
                 });
+            }
+
+            if (!hasAnyParseableReference) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'expiry_date',
+                            message:
+                                'Expiry date found in other documents, but could not parse reference values for comparison',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Ensure expiry dates in other documents are in a valid date format'],
+                };
             }
 
             // Add multiple value warning if present
@@ -2421,7 +2542,7 @@ export class FieldValidationService {
                 issues.push(multipleValueWarning);
             }
 
-            if (hasMatch) {
+            if (!hasMismatch) {
                 return {
                     isValid: true,
                     confidence: 'high',
@@ -2434,9 +2555,7 @@ export class FieldValidationService {
                 isValid: false,
                 confidence: 'high',
                 issues,
-                suggestions: [
-                    'Verify the expiry date matches the information in BatchCertificate or ReceivingInspectionForm',
-                ],
+                suggestions: ['Verify the expiry date matches the information in the other documents'],
             };
         } catch (err) {
             this.logger.error(`Error validating expiry date: ${err.message}`, err.stack);
@@ -3689,5 +3808,419 @@ export class FieldValidationService {
             this.logger.error(`Error validating finished product spec match: ${err.message}`, err.stack);
             return this.createErrorResult('test_results', `Validation error: ${err.message}`);
         }
+    }
+
+    /**
+     * Validate expiry_date_shown from PhysicalInspectionChecklist against expiry dates from other documents
+     * Compares with: BatchCertificate, CertificateOfConformance, CertificateOfManufacture, ReceivingInspectionForm
+     */
+    async validateExpiryDateShown(
+        documentId: string,
+        expiryDateShown: Date | string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('expiry_date_shown', error || 'Shipment not found');
+        }
+
+        const expiryDateShownStr = String(expiryDateShown);
+        const multipleValueWarning = this.createMultipleValueWarning('expiry_date_shown', expiryDateShownStr);
+        const expiryDateFieldKeys = [
+            'product_information.expiry_date',
+            'product_and_package_details.expiry_date',
+            'critical_business_fields.expiry_date',
+            'manufacturing_dates.expiry_date',
+            'expiration_date',
+            'expiry_date',
+        ];
+
+        try {
+            // Parse expiry_date_shown to Date
+            const shownDate = new Date(expiryDateShownStr);
+            if (isNaN(shownDate.getTime())) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'error',
+                        field: 'expiry_date_shown',
+                        message: `Date format error: "${expiryDateShownStr}" is not a valid date format. Expected format (e.g., YYYY-MM-DD)`,
+                        actual: expiryDateShownStr,
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues,
+                    suggestions: ['Provide a valid date format (e.g., YYYY-MM-DD)'],
+                };
+            }
+
+            // Query expiry dates from all relevant documents
+            const expiryDateFields = await this.shipmentsRepo.manager.query(
+                `SELECT dpf.field_key, dpf.value_date, dpf.value_text, dpf.accepted_value_date, dpf.value_text, dpf.accepted_value_text, sd.type as document_type
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = $1
+                   AND dpf.field_key = ANY ($2)
+                   AND(
+                        dpf.value_date IS NOT NULL
+                        OR dpf.value_text IS NOT NULL
+                        OR dpf.accepted_value_date IS NOT NULL
+                        OR dpf.accepted_value_text IS NOT NULL
+                   )`,
+                [shipment.id, expiryDateFieldKeys],
+            );
+
+            if (!expiryDateFields || expiryDateFields.length === 0) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'warning',
+                        field: 'expiry_date_shown',
+                        message: 'No expiry dates found in other documents to compare against',
+                        actual: expiryDateShownStr,
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: true,
+                    confidence: 'low',
+                    issues,
+                    suggestions: ['Upload Batch Certificate, COC, COM, or Receiving Report with expiry date'],
+                };
+            }
+
+            this.logger.log(`📅 Found ${expiryDateFields.length} expiry date fields from other documents to compare`);
+
+            // Compare with each found expiry date
+            const comparisonResults: Array<{
+                documentType: string;
+                fieldKey: string;
+                expiryDate: Date;
+                comparison: 'equal' | 'greater' | 'less';
+            }> = [];
+
+            for (const field of expiryDateFields) {
+                const expiryDateValue = field.value_date || field.value_text;
+                const expiryDate = new Date(expiryDateValue);
+
+                if (isNaN(expiryDate.getTime())) {
+                    continue;
+                }
+
+                // Normalize to same time (midnight UTC) for comparison
+                const normalizedShown = new Date(shownDate);
+                normalizedShown.setUTCHours(0, 0, 0, 0);
+                const normalizedExpiry = new Date(expiryDate);
+                normalizedExpiry.setUTCHours(0, 0, 0, 0);
+
+                let comparison: 'equal' | 'greater' | 'less';
+                if (normalizedExpiry.getTime() === normalizedShown.getTime()) {
+                    comparison = 'equal';
+                } else if (normalizedExpiry.getTime() > normalizedShown.getTime()) {
+                    comparison = 'greater';
+                } else {
+                    comparison = 'less';
+                }
+
+                comparisonResults.push({
+                    documentType: field.document_type,
+                    fieldKey: field.field_key,
+                    expiryDate: normalizedExpiry,
+                    comparison,
+                });
+
+                this.logger.log(
+                    `   📋 ${field.document_type} (${field.field_key}): ${normalizedExpiry.toISOString().split('T')[0]} → ${comparison}`,
+                );
+            }
+
+            // Determine overall validation result
+            const hasEqual = comparisonResults.some((r) => r.comparison === 'equal');
+            const hasGreater = comparisonResults.some((r) => r.comparison === 'greater');
+            const hasLess = comparisonResults.some((r) => r.comparison === 'less');
+
+            const issues: ValidationIssue[] = [];
+
+            // If any document has expiry date less than shown date → ERROR
+            if (hasLess) {
+                const lessResults = comparisonResults.filter((r) => r.comparison === 'less');
+                const displayNames = lessResults
+                    .map((r) => this.documentTypeDisplayNames[r.documentType] || r.documentType)
+                    .join(', ');
+                issues.push({
+                    severity: 'error',
+                    field: 'expiry_date_shown',
+                    message: `Expiry date in QR-014 is later than expiry date(s) in ${displayNames}`,
+                    expected: lessResults[0].expiryDate.toISOString().split('T')[0],
+                    actual: shownDate.toISOString().split('T')[0],
+                    autoFixable: false,
+                });
+            }
+
+            // If any document has expiry date greater than shown date → WARNING
+            if (hasGreater && !hasLess) {
+                const greaterResults = comparisonResults.filter((r) => r.comparison === 'greater');
+                const displayNames = greaterResults
+                    .map((r) => this.documentTypeDisplayNames[r.documentType] || r.documentType)
+                    .join(', ');
+                issues.push({
+                    severity: 'warning',
+                    field: 'expiry_date_shown',
+                    message: `Expiry date in QR-014 is earlier than expiry date(s) in ${displayNames}`,
+                    expected: greaterResults[0].expiryDate.toISOString().split('T')[0],
+                    actual: shownDate.toISOString().split('T')[0],
+                    autoFixable: false,
+                });
+            }
+
+            // If all equal → SUCCESS
+            if (hasEqual && !hasGreater && !hasLess) {
+                const displayNames = comparisonResults
+                    .map((r) => this.documentTypeDisplayNames[r.documentType] || r.documentType)
+                    .join(', ');
+                issues.push({
+                    severity: 'info',
+                    field: 'expiry_date_shown',
+                    message: `Expiry date in QR-014 matches expiry date(s) in ${displayNames}`,
+                    expected: shownDate.toISOString().split('T')[0],
+                    actual: shownDate.toISOString().split('T')[0],
+                    autoFixable: false,
+                });
+            }
+
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+
+            const isValid = !hasLess; // Valid if no expiry dates are less than shown date
+            const confidence: ValidationConfidence = hasEqual ? 'high' : hasGreater ? 'medium' : 'low';
+
+            return {
+                isValid,
+                confidence,
+                issues,
+                suggestions: hasLess
+                    ? ['Verify the expiry date in QR-014 on the product label matches the certificate documents']
+                    : [],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating expiry date shown: ${err.message}`, err.stack);
+            return this.createErrorResult('expiry_date_shown', `Validation error: ${err.message}`);
+        }
+    }
+
+    /**
+     * Validate unique_identifier_description against the linked product.uicDescription
+     * Rules:
+     * - Exact match or substring match => success (high)
+     * - similarity >= 0.80 => success (high) with info note
+     * - similarity >= 0.60 and < 0.80 => success (medium) with warning
+     * - similarity < 0.60 => failure (low) with error
+     */
+    async validateUniqueIdentifierDescriptionMatch(
+        documentId: string,
+        parsedUniqueIdentifierDescription: string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment || !shipment.productId) {
+            return this.createErrorResult('unique_identifier_description', error || 'Product not linked to shipment');
+        }
+
+        const parsedRaw = String(parsedUniqueIdentifierDescription || '').trim();
+        const multipleValueWarning = this.createMultipleValueWarning('unique_identifier_description', parsedRaw);
+
+        if (!parsedRaw) {
+            const issues: ValidationIssue[] = [
+                {
+                    severity: 'warning',
+                    field: 'unique_identifier_description',
+                    message: 'Unique Identifier Description is missing from document',
+                    autoFixable: false,
+                },
+            ];
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues,
+                suggestions: ['Verify that the document contains a Unique Identifier Description section'],
+            };
+        }
+
+        const product = await this.productsService.findOne(shipment.productId);
+        const uicExpiryValue = (product as any)?.uicExpiry;
+        if (!uicExpiryValue) {
+            const issues: ValidationIssue[] = [
+                {
+                    severity: 'error',
+                    field: 'unique_identifier_description',
+                    message:
+                        'Product UIC expiry date is not set. Cannot validate Unique Identifier Certificate expiry.',
+                    autoFixable: false,
+                },
+            ];
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: ['Set Product → UIC Expiry date to enable Unique Identifier Certificate validation'],
+            };
+        }
+
+        if (uicExpiryValue) {
+            const uicExpiryDate = new Date(uicExpiryValue);
+            if (isNaN(uicExpiryDate.getTime())) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'error',
+                        field: 'unique_identifier_description',
+                        message: `Product UIC expiry date is not a valid date: "${String(uicExpiryValue)}".`,
+                        actual: String(uicExpiryValue),
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues,
+                    suggestions: ['Fix Product → UIC Expiry date to enable Unique Identifier Certificate validation'],
+                };
+            }
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const normalizedExpiry = new Date(uicExpiryDate);
+            normalizedExpiry.setHours(0, 0, 0, 0);
+
+            if (normalizedExpiry.getTime() < today.getTime()) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'error',
+                        field: 'unique_identifier_description',
+                        message: `Product Unique Identifier Certificate is expired (UIC Expiry: ${this.formatDateYYYYMMDD(normalizedExpiry)})`,
+                        expected: `>= ${today.toISOString().split('T')[0]}`,
+                        actual: normalizedExpiry.toISOString().split('T')[0],
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues,
+                    suggestions: ['Update Product → UIC Expiry or renew the Unique Identifier Certificate'],
+                };
+            }
+        }
+        const expectedRaw = String((product as any)?.uicDescription || '').trim();
+
+        if (!expectedRaw) {
+            const issues: ValidationIssue[] = [
+                {
+                    severity: 'warning',
+                    field: 'unique_identifier_description',
+                    message:
+                        'Product UIC description is not set. Cannot validate Unique Identifier Description against product.',
+                    actual: parsedRaw,
+                    autoFixable: false,
+                },
+            ];
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+
+            return {
+                isValid: true,
+                confidence: 'low',
+                issues,
+                suggestions: ['Set Product → UIC Description to enable this validation'],
+            };
+        }
+
+        const parsedNorm = normalizeString(parsedRaw);
+        const expectedNorm = normalizeString(expectedRaw);
+
+        // Exact match or substring match => success (high)
+        const exactOrSubstringMatch =
+            parsedNorm === expectedNorm ||
+            (parsedNorm && expectedNorm && (parsedNorm.includes(expectedNorm) || expectedNorm.includes(parsedNorm)));
+
+        if (exactOrSubstringMatch) {
+            const issues: ValidationIssue[] = [];
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues,
+                suggestions: [],
+            };
+        }
+
+        const similarity = calculateSimilarity(parsedNorm, expectedNorm);
+
+        const base = {
+            expected: expectedRaw,
+            actual: parsedRaw,
+            autoFixable: false,
+        };
+
+        const issues: ValidationIssue[] = [];
+        if (similarity >= 0.8) {
+            issues.push({
+                severity: 'info',
+                field: 'unique_identifier_description',
+                message: `Unique Identifier Description is similar to product UIC description.`,
+                ...base,
+            });
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues,
+                suggestions: [],
+            };
+        }
+
+        if (similarity >= 0.6) {
+            issues.push({
+                severity: 'warning',
+                field: 'unique_identifier_description',
+                message: `Unique Identifier Description partially matches product UIC description.`,
+                ...base,
+            });
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+            return {
+                isValid: true,
+                confidence: 'medium',
+                issues,
+                suggestions: ['Review the Unique Identifier Description text for accuracy'],
+            };
+        }
+
+        issues.push({
+            severity: 'error',
+            field: 'unique_identifier_description',
+            message: `Unique Identifier Description does not match product UIC description.`,
+            ...base,
+        });
+        if (multipleValueWarning) issues.push(multipleValueWarning);
+
+        return {
+            isValid: false,
+            confidence: 'low',
+            issues,
+            suggestions: ['Verify the document Unique Identifier Description matches the product UIC description'],
+        };
     }
 }
