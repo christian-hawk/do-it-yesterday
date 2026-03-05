@@ -40,7 +40,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
     template: `
         <div class="p-6 border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-semibold">Packaging Components</h3>
+                <h3 class="text-lg font-semibold">Master Labels and Inserts</h3>
                 <p-button
                     *ngIf="!readonly"
                     (click)="openCreateDialog()"
@@ -48,7 +48,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     severity="contrast"
                     class="opacity-50"
                     icon="pi pi-plus"
-                    label="Add Component"
+                    label="Add Label/Insert"
                     size="small"
                 />
             </div>
@@ -57,7 +57,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Type</th>
-                        <th>Component Code</th>
+                        <th>Code</th>
                         <th>Revision</th>
                         <th>Rev Date</th>
                         <th>QA Review</th>
@@ -106,7 +106,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 <ng-template pTemplate="emptymessage">
                     <tr>
                         <td [attr.colspan]="readonly ? 8 : 9" class="text-center text-gray-500 py-4">
-                            No packaging components found
+                            No master labels or inserts found
                         </td>
                     </tr>
                 </ng-template>
@@ -117,12 +117,12 @@ import { ConfirmationService, MessageService } from 'primeng/api';
             [(visible)]="showDialog"
             [modal]="true"
             [style]="{ width: '50vw' }"
-            [header]="isEditing ? 'Edit Packaging Component' : 'Add Packaging Component'"
+            [header]="isEditing ? 'Edit Master Label/Insert' : 'Add Master Label/Insert'"
         >
             <form [formGroup]="componentForm" class="space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Component Type *</label>
+                        <label class="block text-sm mb-1">Type *</label>
                         <p-dropdown
                             formControlName="componentType"
                             [options]="componentTypes"
@@ -134,7 +134,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     </div>
 
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Component Code *</label>
+                        <label class="block text-sm mb-1">Code *</label>
                         <input
                             pInputText
                             formControlName="componentNumberCode"
@@ -236,17 +236,13 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
     componentForm!: FormGroup;
 
     componentTypes = [
-        { label: 'Primary Label', value: 'Primary Label' },
-        { label: 'Secondary Label', value: 'Secondary Label' },
+        { label: 'Primary Label \u2013 Front', value: 'Primary Label \u2013 Front' },
+        { label: 'Primary Label \u2013 Back', value: 'Primary Label \u2013 Back' },
+        { label: 'Secondary Label \u2013 Front', value: 'Secondary Label \u2013 Front' },
+        { label: 'Secondary Label \u2013 Back', value: 'Secondary Label \u2013 Back' },
         { label: 'Insert', value: 'Insert' },
-        { label: 'Carton', value: 'Carton' },
-        { label: 'Blister', value: 'Blister' },
-        { label: 'Bottle', value: 'Bottle' },
-        { label: 'Cap', value: 'Cap' },
-        { label: 'Tube', value: 'Tube' },
-        { label: 'Vial', value: 'Vial' },
-        { label: 'Syringe', value: 'Syringe' },
-        { label: 'Ampoule', value: 'Ampoule' },
+        { label: 'French Insert', value: 'French Insert' },
+        { label: 'Other Component', value: 'Other Component' },
     ];
 
     ngOnInit() {
