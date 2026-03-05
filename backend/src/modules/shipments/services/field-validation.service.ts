@@ -3347,11 +3347,11 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'packaging_component',
-                        message: 'No packaging components found in MPD for this product',
+                        message: 'No labels/inserts found in MPD for this product',
                         autoFixable: false,
                     },
                 ],
-                suggestions: ['Add packaging components to the Master Product Database'],
+                suggestions: ['Add labels/inserts to the Master Product Database'],
             };
         }
 
@@ -3368,7 +3368,7 @@ export class FieldValidationService {
                     {
                         severity: 'error',
                         field: 'packaging_component',
-                        message: `Packaging component not found in MPD: ${componentType} - ${code}`,
+                        message: `Label/insert not found in MPD: ${componentType} - ${code}`,
                         expected: packagingComponents
                             .map((pc: any) => `${pc.component_type}: ${pc.component_number_code}`)
                             .join(', '),
