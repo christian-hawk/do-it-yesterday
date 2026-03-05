@@ -41,7 +41,8 @@
                     "type": "string",
                     "description": "Internal product identifier.",
                     "aliases": [
-                      "Product Code"
+                      "Product Code",
+                      "Product Item Code"
                     ]
                   }
                 }
@@ -96,6 +97,25 @@
         "type": "object",
         "description": "The specific sample requirement set for this product.",
         "properties": {
+          "sold_by": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Sold by bottles, cases, vials per carton",
+                    "aliases": [
+                      "Sold by",
+                      "Sold by (e.g. bottles, cases, vials per carton)"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
           "package_size": {
             "allOf": [
               {
@@ -109,7 +129,9 @@
                     "aliases": [
                       "Pkg. Size (units per case)",
                       "Pkg. Size (units per innercase)",
-                      "Pkg. Size"
+                      "Pkg. Size",
+                      "# units per case",
+                      "# units per innercase"
                     ]
                   }
                 }

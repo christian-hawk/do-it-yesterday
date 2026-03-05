@@ -6,6 +6,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Textarea } from 'primeng/inputtextarea';
 
 export interface SampleRequirementData {
+    soldBy?: string;
     packageSize: string;
     qtyForFullTesting: string;
     qtyForIdTesting?: string;
@@ -33,6 +34,19 @@ function requiredNonEmpty(control: any) {
         <div class="flex flex-col">
             <form [formGroup]="form" (ngSubmit)="onSubmit()">
                 <div class="space-y-4">
+                    <div>
+                        <label for="soldBy" class="block text-sm font-medium text-gray-700 mb-1">
+                            Sold By
+                        </label>
+                        <input
+                            pInputText
+                            id="soldBy"
+                            formControlName="soldBy"
+                            placeholder="e.g., bottles, cases, vials per carton"
+                            class="w-full"
+                        />
+                    </div>
+
                     <div>
                         <label for="packageSize" class="block text-sm font-medium text-gray-700 mb-1">
                             Pkg. Size (smallest unit) <span class="text-red-500">*</span>
@@ -198,6 +212,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
 
     private initializeForm() {
         this.form = this.fb.group({
+            soldBy: [this.initialData?.soldBy || ''],
             packageSize: [this.initialData?.packageSize || '', [Validators.required, requiredNonEmpty]],
             qtyForFullTesting: [this.initialData?.qtyForFullTesting || '', [Validators.required, requiredNonEmpty]],
             qtyForIdTesting: [this.initialData?.qtyForIdTesting || ''],
@@ -212,6 +227,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
     private updateFormWithInitialData() {
         if (this.initialData) {
             this.form.patchValue({
+                soldBy: this.initialData.soldBy || '',
                 packageSize: this.initialData.packageSize || '',
                 qtyForFullTesting: this.initialData.qtyForFullTesting || '',
                 qtyForIdTesting: this.initialData.qtyForIdTesting || '',

@@ -1371,6 +1371,7 @@ export class ProductService {
             const payload: any = {
                 productId,
                 packageSize: r.packageSize,
+                soldBy: r.soldBy ?? r.sold_by,
                 qtyForFullTesting: r.qtyForFullTesting ?? r.qtyForTesting,
                 qtyForIdTesting: r.qtyForIdTesting,
                 qtyForPackagingId: r.qtyForPackagingId,
@@ -2818,10 +2819,12 @@ export class ProductService {
 
                             for (const dist of sampleDistributions) {
                                 const packageSize = dist?.package_size?.value || 'N/A';
+                                const soldBy = dist?.sold_by?.value || null;
 
                                 const sampleRequirement: any = {
                                     productId,
                                     packageSize,
+                                    soldBy,
                                     qtyForFullTesting: normalizeRequiredQty(dist?.qty_for_full_testing?.value),
                                     qtyForIdTesting: normalizeOptionalQty(dist?.qty_for_id_testing?.value),
                                     qtyForPackagingId: normalizeOptionalQty(dist?.qty_for_packaging_id?.value),
@@ -2852,17 +2855,19 @@ export class ProductService {
                                     await manager.query(
                                         `UPDATE product_sample_requirements
                                          SET package_size = $1,
-                                             qty_for_full_testing = $2,
-                                             qty_for_id_testing = $3,
-                                             qty_for_packaging_id = $4,
-                                             qty_for_lab_testing = $5,
-                                             qty_for_retains_full = $6,
-                                             qty_for_retains_id = $7,
-                                             qty_for_retains_lab = $8,
+                                             sold_by = $2,
+                                             qty_for_full_testing = $3,
+                                             qty_for_id_testing = $4,
+                                             qty_for_packaging_id = $5,
+                                             qty_for_lab_testing = $6,
+                                             qty_for_retains_full = $7,
+                                             qty_for_retains_id = $8,
+                                             qty_for_retains_lab = $9,
                                              updated_at = NOW()
-                                         WHERE id = $9`,
+                                         WHERE id = $10`,
                                         [
                                             packageSize,
+                                            soldBy,
                                             sampleRequirement.qtyForFullTesting,
                                             sampleRequirement.qtyForIdTesting,
                                             sampleRequirement.qtyForPackagingId,
@@ -5464,7 +5469,7 @@ export class ProductService {
         );
 
         const sampleRequirements = await manager.query(
-            `SELECT id, package_size, qty_for_full_testing, qty_for_id_testing, qty_for_qc,
+            `SELECT id, package_size, sold_by, qty_for_full_testing, qty_for_id_testing, qty_for_qc,
                     qty_for_retains_full, qty_for_packaging_id, qty_for_lab_testing, qty_for_retains_id, qty_for_retains_lab, note_for_testing, note_for_qc,
                     note_for_retains, note_for_other_samples, notes
              FROM product_sample_requirements

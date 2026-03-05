@@ -8,6 +8,7 @@ export interface ProductSampleRequirementsResponseDto {
     id: string;
     productId: string;
     packageSize: string;
+    soldBy?: string;
     qtyForFullTesting: string;
     qtyForIdTesting?: string;
     qtyForPackagingId?: string;
@@ -21,6 +22,7 @@ export interface ProductSampleRequirementsResponseDto {
 
 export interface CreateProductSampleRequirementDto {
     packageSize: string;
+    soldBy?: string;
     qtyForFullTesting: string;
     qtyForIdTesting?: string;
     qtyForPackagingId?: string;

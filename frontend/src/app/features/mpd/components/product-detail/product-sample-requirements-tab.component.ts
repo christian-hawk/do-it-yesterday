@@ -22,6 +22,7 @@ import {
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Pkg. Size</th>
+                        <th>Sold By</th>
                         <th>Identity Testing (I)</th>
                         <th>Packaging ID (P)</th>
                         <th>Lab Testing (L)</th>
@@ -34,6 +35,7 @@ import {
                 <ng-template pTemplate="body" let-item>
                     <tr>
                         <td>{{ item.packageSize || '-' }}</td>
+                        <td>{{ item.soldBy || '-' }}</td>
                         <td>{{ item.qtyForIdTesting || '-' }}</td>
                         <td>{{ item.qtyForPackagingId || '-' }}</td>
                         <td>{{ item.qtyForLabTesting || '-' }}</td>
@@ -45,7 +47,7 @@ import {
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="8" class="text-center p-4 text-gray-500">No sample requirements found for this product</td>
+                        <td colspan="9" class="text-center p-4 text-gray-500">No sample requirements found for this product</td>
                     </tr>
                 </ng-template>
             </p-table>
