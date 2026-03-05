@@ -38,7 +38,7 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Document Number</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Document Number or Reference Number</label>
                                 <div class="text-gray-900">{{ spec.documentNumber }}</div>
                             </div>
                             <div *ngIf="spec.revision">
