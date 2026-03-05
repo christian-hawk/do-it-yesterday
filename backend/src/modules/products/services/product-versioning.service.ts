@@ -651,7 +651,7 @@ export class ProductVersioningService {
             oldComponents,
             newComponents,
             'packagingComponents',
-            'Packaging Components',
+            'Master Labels and Inserts',
             ChangeCategory.PACKAGING_COMPONENTS,
             productId,
             versionMajor,
