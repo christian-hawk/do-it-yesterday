@@ -361,7 +361,11 @@ interface ClientUserOption {
                                     <label class="block mb-2 font-medium text-gray-700">Insert Code on French Insert</label>
                                     <input pInputText formControlName="insertCodeOnFrenchInsert" class="w-full" />
                                 </div>
-                                <div></div>
+                                <div class="form-field">
+                                    <label class="block mb-2 font-medium text-gray-700">Other component codes</label>
+                                    <input pInputText formControlName="otherComponentCodes" class="w-full" />
+                                </div>
+                                
                                 <div class="form-field">
                                     <label class="block mb-2 font-medium text-gray-700">Inspected by</label>
                                     <p-dropdown
@@ -385,12 +389,37 @@ interface ClientUserOption {
                             <h3 class="text-lg font-semibold mb-4 text-gray-800">Section 4: QCO Packaging Component Approvals</h3>
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="form-field col-span-2">
+                                    <label class="block mb-2 font-medium text-gray-700">Meets Packaging Inspection</label>
+                                    <p-dropdown
+                                        formControlName="meetsPackagingInspection"
+                                        [options]="yesNoOptions"
+                                        placeholder="Default: Yes"
+                                        styleClass="w-full"
+                                    ></p-dropdown>
+                                </div>
+                                <div class="form-field col-span-2">
+                                    <label class="block mb-2 font-medium text-gray-700">Deviation #</label>
+                                    <input pInputText formControlName="deviationNumber" class="w-full" />
+                                </div>
+                                <div class="form-field col-span-2">
                                     <label class="block mb-2 font-medium text-gray-700">Meets Unique Identifier Certificate (as per QR-018)</label>
                                     <p-dropdown
                                         formControlName="meetsUniqueIdentifierCertificate"
                                         [options]="yesNoOptions"
                                         placeholder="Default: Yes"
                                         styleClass="w-full"
+                                    ></p-dropdown>
+                                </div>
+                                <div class="form-field col-span-2">
+                                    <label class="block mb-2 font-medium text-gray-700">
+                                        Physical UIC confirmed(e.g. through pictures), if applicable
+                                    </label>
+                                    <p-dropdown
+                                        formControlName="physicalUicConfirmed"
+                                        [options]="yesNoOptions"
+                                        placeholder=""
+                                        styleClass="w-full"
+                                        [showClear]="true"
                                     ></p-dropdown>
                                 </div>
                                 <div class="form-field">
@@ -633,11 +662,15 @@ export class PackagingInspectionDialogComponent implements OnInit {
             secondaryCartonCode: ['N/A'],
             insertCodeOnInsert: ['N/A'],
             insertCodeOnFrenchInsert: ['N/A'],
+            otherComponentCodes: ['N/A'],
             packagingInspectedBy: [''],
             packagingInspectedByUserId: [null],
             packagingInspectionDate: [null],
             // Section 4: QCO Approvals (all optional)
+            meetsPackagingInspection: [''],
+            deviationNumber: [''],
             meetsUniqueIdentifierCertificate: [''],
+            physicalUicConfirmed: [''],
             approvedBy: [''],
             approvedByUserId: [null],
             signatureReason: [''],
@@ -754,6 +787,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                         secondaryCartonCode: data.secondaryCartonCode || 'N/A',
                         insertCodeOnInsert: data.insertCodeOnInsert || 'N/A',
                         insertCodeOnFrenchInsert: data.insertCodeOnFrenchInsert || 'N/A',
+                        otherComponentCodes: data.otherComponentCodes || 'N/A',
 
                         inspectedBy: data.inspectedBy || '',
                         inspectedByUserId:
@@ -768,7 +802,10 @@ export class PackagingInspectionDialogComponent implements OnInit {
                                 : null,
                         packagingInspectionDate,
 
+                        meetsPackagingInspection: data.meetsPackagingInspection || 'Yes',
+                        deviationNumber: data.deviationNumber || '',
                         meetsUniqueIdentifierCertificate: data.meetsUniqueIdentifierCertificate || 'Yes',
+                        physicalUicConfirmed: data.physicalUicConfirmed || '',
                         approvedBy: data.approvedBy || '',
                         approvedByUserId:
                             data.approvedBy && this.clientUsers.length > 0
