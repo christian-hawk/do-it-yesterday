@@ -29,6 +29,10 @@ export class ProductSampleRequirementsEntity {
     @Column({ type: 'varchar', length: 255, name: 'package_size' })
     packageSize: string;
 
+    @ApiProperty({ example: 'bottles, cases, vials per carton', description: 'Sold by (e.g. bottles, cases, vials per carton)', required: false })
+    @Column({ type: 'varchar', length: 255, name: 'sold_by', nullable: true })
+    soldBy?: string;
+
     @ApiProperty({ example: '1 unit', description: 'Quantity for full testing (units) or NA' })
     @Column({ type: 'varchar', length: 100, name: 'qty_for_full_testing' })
     qtyForFullTesting: string;
@@ -84,6 +88,10 @@ export class ProductSampleRequirementsEntity {
     @ApiProperty({ example: 'Other samples notes', description: 'Notes for other samples', required: false })
     @Column({ type: 'text', nullable: true, name: 'note_for_other_samples' })
     noteForOtherSamples: string;
+
+    @ApiProperty({ example: 'Comments', description: 'Optional comments', required: false })
+    @Column({ type: 'text', nullable: true, name: 'comments' })
+    comments?: string;
 
     @ApiProperty({ example: 'Additional notes', description: 'Optional notes', required: false })
     @Column({ type: 'text', nullable: true, name: 'notes' })
