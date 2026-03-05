@@ -156,6 +156,20 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
+        // Non-admins can only create dispositions for clients they are assigned to
+        const requestingUser = (req as any)?.user;
+        if (requestingUser?.role !== UserRole.SYSTEM_ADMIN) {
+            const [accessRows] = await this.shipmentsRepository.manager.query(
+                `SELECT 1 FROM user_client_access
+                 WHERE user_id = $1 AND client_information_record_id = $2
+                 LIMIT 1`,
+                [requestingUser?.id, payload.customer],
+            );
+            if (!accessRows) {
+                throw new ForbiddenException('You do not have access to create a disposition for this client');
+            }
+        }
+
         const now = new Date();
         const client = await this.shipmentsRepository.manager.query(
             `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,

@@ -14,7 +14,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
-import { DropdownModule } from 'primeng/dropdown';
+import { SelectModule } from 'primeng/select';
 import { Button } from 'primeng/button';
 import { OrganizationService } from '../../../core/services/organization.service';
 import { EntityCacheService } from '../../../core/services/entity-cache.service';
@@ -29,7 +29,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
 @Component({
     selector: 'qc-organization-selector',
     standalone: true,
-    imports: [CommonModule, FormsModule, InputTextModule, DropdownModule, Button, OrganizationFormComponent],
+    imports: [CommonModule, FormsModule, InputTextModule, SelectModule, Button, OrganizationFormComponent],
     template: `
         <div class="form-field">
             <div
@@ -40,7 +40,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     {{ label }}
                     <span *ngIf="required">*</span>
                 </label>
-                <p-dropdown
+                <p-select
                     [options]="filteredOrganizations()"
                     [(ngModel)]="selectedOrganization"
                     optionLabel="organizationName"
@@ -66,7 +66,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                             </div>
                         </div>
                     </ng-template>
-                </p-dropdown>
+                </p-select>
                 <div *ngIf="showCreateButton" class="text-center mt-3">
                     <p-button
                         severity="secondary"
@@ -88,7 +88,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     {{ label }}
                     <span *ngIf="required">*</span>
                 </label>
-                <p-dropdown
+                <p-select
                     [options]="filteredOrganizations()"
                     [(ngModel)]="selectedOrganization"
                     optionLabel="organizationName"
@@ -114,7 +114,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                             </div>
                         </div>
                     </ng-template>
-                </p-dropdown>
+                </p-select>
                 <div *ngIf="showCreateButton" class="text-center mt-3">
                     <p-button
                         severity="secondary"
@@ -326,6 +326,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             *ngIf="showInlineEditForm()"
             mode="edit"
             [organization]="selectedOrganization()"
+            [organizationId]="selectedOrganization()?.id ?? null"
             [showContactsManager]="true"
             [deferSave]="deferSave"
             (save)="onOrganizationUpdated($event)"
@@ -338,7 +339,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                 max-width: min(90vw, 520px);
             }
 
-            :host ::ng-deep .dropdown-panel .p-dropdown-item {
+            :host ::ng-deep .dropdown-panel .p-select-option {
                 white-space: normal;
             }
 

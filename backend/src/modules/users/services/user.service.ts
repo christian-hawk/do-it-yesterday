@@ -569,12 +569,10 @@ export class UserService {
              FROM users u
              WHERE u.deleted_at IS NULL
                AND u.status = 'Active'
-               AND (
-                   u.role = $2
-                   OR u.id IN (
-                       SELECT uca.user_id FROM user_client_access uca
-                       WHERE uca.client_information_record_id = $1
-                   )
+               AND u.role != $2
+               AND u.id IN (
+                   SELECT uca.user_id FROM user_client_access uca
+                   WHERE uca.client_information_record_id = $1
                )
              ORDER BY u.email ASC`,
             [clientId, UserRole.SYSTEM_ADMIN],

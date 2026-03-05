@@ -16,7 +16,9 @@ import {
     UploadedFile,
     NotFoundException,
     BadRequestException,
+    ForbiddenException,
 } from '@nestjs/common';
+import { UserRole } from '@qc/shared/enums';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { validateFileContent } from '@qc/modules/common/utils/file-validation.util';
 import { JWTAuthGuard, GetCurrentUser, Public } from '@qc/modules/auth';
@@ -171,8 +173,8 @@ export class ClientInformationRecordsController {
             },
         },
     })
-    async getAccessControlList(): Promise<any[]> {
-        const accessList = await this.clientInformationRecordService.getAccessControlList();
+    async getAccessControlList(@GetCurrentUser() currentUser: UserBasicInfo): Promise<any[]> {
+        const accessList = await this.clientInformationRecordService.getAccessControlList(currentUser.id, currentUser.role);
         return accessList;
     }
 
@@ -701,7 +703,14 @@ export class ClientInformationRecordsController {
         )
         clientId: string,
         @Body() body: { userId: string },
+        @GetCurrentUser() currentUser: UserBasicInfo,
     ): Promise<{ message: string }> {
+        if (currentUser.role !== UserRole.SYSTEM_ADMIN) {
+            throw new ForbiddenException('Only System Administrators can grant client access');
+        }
+        if (body.userId === currentUser.id) {
+            throw new BadRequestException('You cannot grant client access to yourself');
+        }
         try {
             await this.clientInformationRecordService.grantUserAccess(body.userId, clientId);
             return { message: 'Access granted successfully' };
@@ -750,7 +759,11 @@ export class ClientInformationRecordsController {
         )
         clientId: string,
         @Body() body: { userId: string },
+        @GetCurrentUser() currentUser: UserBasicInfo,
     ): Promise<{ message: string }> {
+        if (currentUser.role !== UserRole.SYSTEM_ADMIN) {
+            throw new ForbiddenException('Only System Administrators can revoke client access');
+        }
         try {
             await this.clientInformationRecordService.revokeUserAccess(body.userId, clientId);
             return { message: 'Access revoked successfully' };
