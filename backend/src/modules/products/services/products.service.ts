@@ -4010,22 +4010,6 @@ export class ProductService {
         }
 
         if (
-            variant.master_packaging_documents &&
-            Array.isArray(variant.master_packaging_documents) &&
-            variant.master_packaging_documents.length > 0
-        ) {
-            for (const doc of variant.master_packaging_documents) {
-                if (!doc) continue;
-                packagingComponentsToProcess.unshift({
-                    component_type: 'Master Packaging Document',
-                    item_code: doc.number || 'NA',
-                    revision: doc.revision || null,
-                    review_date: doc.effective_date || null,
-                });
-            }
-        }
-
-        if (
             variant.primary_label_item_codes &&
             Array.isArray(variant.primary_label_item_codes) &&
             variant.primary_label_item_codes.length > 0
@@ -4033,7 +4017,7 @@ export class ProductService {
             for (const item of variant.primary_label_item_codes) {
                 if (!item) continue;
                 packagingComponentsToProcess.unshift({
-                    component_type: 'Primary Label',
+                    component_type: 'Primary Label – Front',
                     item_code: item.code || 'NA',
                     revision: item.revision || null,
                 });
@@ -4044,7 +4028,7 @@ export class ProductService {
             for (const item of variant.ifu_codes) {
                 if (!item) continue;
                 packagingComponentsToProcess.unshift({
-                    component_type: 'IFU',
+                    component_type: 'Other Component',
                     item_code: item.code || 'NA',
                     revision: item.revision || null,
                 });
