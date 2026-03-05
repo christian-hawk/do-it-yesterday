@@ -46,4 +46,15 @@ describe('ProductPackagingComponentsComponent', () => {
         expect(headerTexts).toContain('Code');
         expect(headerTexts).not.toContain('Component Code');
     });
+
+    it('should use correct terminology in delete confirmation', () => {
+        const confirmSpy = spyOn(component['confirmationService'], 'confirm');
+        component.deferSave = true;
+        component.deleteComponent({ id: '1', componentType: 'Insert' } as any);
+        expect(confirmSpy).toHaveBeenCalledWith(
+            jasmine.objectContaining({
+                message: 'Are you sure you want to delete "Insert"?',
+            }),
+        );
+    });
 });

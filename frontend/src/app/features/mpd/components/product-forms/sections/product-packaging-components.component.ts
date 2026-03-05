@@ -395,7 +395,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
     deleteComponent(component: ProductPackagingComponent) {
         if (this.deferSave) {
             this.confirmationService.confirm({
-                message: `Are you sure you want to delete component "${component.componentType}"?`,
+                message: `Are you sure you want to delete "${component.componentType}"?`,
                 header: 'Confirm Delete',
                 icon: 'pi pi-exclamation-triangle',
                 acceptButtonStyleClass: 'p-button-danger',
@@ -407,7 +407,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
         }
 
         this.confirmationService.confirm({
-            message: `Are you sure you want to delete component "${component.componentType}"?`,
+            message: `Are you sure you want to delete "${component.componentType}"?`,
             header: 'Confirm Delete',
             icon: 'pi pi-exclamation-triangle',
             acceptButtonStyleClass: 'p-button-danger',
@@ -420,7 +420,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
                             this.messageService.add({
                                 severity: 'success',
                                 summary: 'Success',
-                                detail: 'Component deleted successfully',
+                                detail: 'Label/insert deleted successfully',
                             });
                             this.loadComponents();
                             this.serverComponentRemoved.emit(component.id);
@@ -429,7 +429,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
                             this.messageService.add({
                                 severity: 'error',
                                 summary: 'Error',
-                                detail: 'Failed to delete component',
+                                detail: 'Failed to delete label/insert',
                             });
                         },
                     });
