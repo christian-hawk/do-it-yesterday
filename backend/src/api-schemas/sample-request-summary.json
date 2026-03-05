@@ -41,7 +41,8 @@
                     "type": "string",
                     "description": "Internal product identifier.",
                     "aliases": [
-                      "Product Code"
+                      "Product Code",
+                      "Product Item Code"
                     ]
                   }
                 }
@@ -96,6 +97,25 @@
         "type": "object",
         "description": "The specific sample requirement set for this product.",
         "properties": {
+          "sold_by": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Sold by bottles, cases, vials per carton",
+                    "aliases": [
+                      "Sold by",
+                      "Sold by (e.g. bottles, cases, vials per carton)"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
           "package_size": {
             "allOf": [
               {
@@ -109,36 +129,9 @@
                     "aliases": [
                       "Pkg. Size (units per case)",
                       "Pkg. Size (units per innercase)",
-                      "Pkg. Size"
-                    ]
-                  }
-                }
-              }
-            ]
-          },
-          "qty_for_id_testing": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/confidence_metadata"
-              },
-              {
-                "properties": {
-                  "value": {
-                    "oneOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "string",
-                        "enum": [
-                          "N/A"
-                        ]
-                      }
-                    ],
-                    "description": "STRICTLY extract from 'Identity Testing (I)' column. Do not use 'Retain' values.",
-                    "aliases": [
-                      "Identity Testing (I)",
-                      "Identity Testing"
+                      "Pkg. Size",
+                      "# units per case",
+                      "# units per innercase"
                     ]
                   }
                 }
@@ -174,7 +167,7 @@
               }
             ]
           },
-          "qty_for_lab_testing": {
+          "qty_for_id_testing": {
             "allOf": [
               {
                 "$ref": "#/definitions/confidence_metadata"
@@ -193,10 +186,10 @@
                         ]
                       }
                     ],
-                    "description": "Lab Testing quantity. The numeric quantity extracted or N/A if not specified.",
+                    "description": "STRICTLY extract from 'Identity Testing (I)' column. Do not use 'Retain' values.",
                     "aliases": [
-                      "Lab Testing Quantity (L)",
-                      "Lab Testing"
+                      "Identity Testing (I)",
+                      "Identity Testing"
                     ]
                   }
                 }
@@ -232,34 +225,6 @@
               }
             ]
           },
-          "qty_for_retains_id": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/confidence_metadata"
-              },
-              {
-                "properties": {
-                  "value": {
-                    "oneOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "string",
-                        "enum": [
-                          "N/A"
-                        ]
-                      }
-                    ],
-                    "description": "Retain Quantity (ID/PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
-                    "aliases": [
-                      "Retain Quantity (ID/PKG Testing) (R)"
-                    ]
-                  }
-                }
-              }
-            ]
-          },
           "qty_for_retains_full": {
             "allOf": [
               {
@@ -289,6 +254,82 @@
               }
             ]
           },
+          "comments":{
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "Comments",
+                    "aliases": [
+                      "Comments"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_lab_testing": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Lab Testing quantity. The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Lab Testing Quantity (L)",
+                      "Lab Testing"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "qty_for_retains_id": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/confidence_metadata"
+              },
+              {
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N/A"
+                        ]
+                      }
+                    ],
+                    "description": "Retain Quantity (ID/PKG Testing) (R). The numeric quantity extracted or N/A if not specified.",
+                    "aliases": [
+                      "Retain Quantity (ID/PKG Testing) (R)"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          
           "qty_for_retains_lab": {
             "allOf": [
               {
@@ -320,11 +361,11 @@
         },
         "required": [
           "package_size",
+          "sold_by",
           "qty_for_packaging_id",
           "qty_for_id_testing",
           "qty_for_full_testing",
-          "qty_for_lab_testing",
-          "qty_for_retains_full"
+          "comments"
         ]
       }
     },

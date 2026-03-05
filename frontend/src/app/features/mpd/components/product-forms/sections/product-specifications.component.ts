@@ -38,7 +38,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
     template: `
         <div class="p-6 border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-semibold">Specifications</h3>
+                <h3 class="text-lg font-semibold">Master Document and Specifications</h3>
                 <p-button
                     *ngIf="!readonly"
                     (click)="openCreateDialog()"
@@ -55,7 +55,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Type</th>
-                        <th>Document Number</th>
+                        <th>Document Number or Ref. Number</th>
                         <th>Revision</th>
                         <th>Date</th>
                         <th>Description</th>
@@ -118,11 +118,11 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     </div>
 
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Document Number *</label>
+                        <label class="block text-sm mb-1">Document Number or Reference Number *</label>
                         <input
                             pInputText
                             formControlName="documentNumber"
-                            placeholder="Enter document number"
+                            placeholder="e.g. formula reference number"
                             class="w-full"
                         />
                     </div>
@@ -229,15 +229,12 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
     specForm!: FormGroup;
 
     specificationTypes = [
-        { label: 'Master Batch Record (MBR)', value: 'MBR' },
-        { label: 'Finished Product Specification', value: 'FinishedProductSpec' },
-        { label: 'Packaging Work Order', value: 'PackagingWorkOrder' },
-        { label: 'Master Manufacturing Formula', value: 'MasterManufacturingFormula' },
-        { label: 'Master Packaging Document', value: 'MasterPackagingDocument' },
-        { label: 'Incoming Material Inspection Form', value: 'IncomingMaterialInspectionForm' },
-        { label: 'Production Data Form', value: 'ProductionDataForm' },
-        { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' },
-        { label: 'Master Manufacturing Document', value: 'MasterManufacturingDocument' },
+        { label: 'Finished Product Specification', value: 'Finished Product Specification' },
+        { label: 'Bulk Specification', value: 'Bulk Specification' },
+        { label: 'Confirmatory Specification', value: 'Confirmatory Specification' },
+        { label: 'Master Manufacturing Document', value: 'Master Manufacturing Document' },
+        { label: 'Master Packaging Document', value: 'Master Packaging Document' },
+        { label: 'Master Formula', value: 'Master Formula' },
     ];
 
     ngOnInit() {

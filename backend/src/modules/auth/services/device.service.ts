@@ -163,6 +163,35 @@ export class DeviceService {
             };
         }
 
+        // Check if a device with this fingerprint already exists (any user/status)
+        // to avoid duplicate key violation on the unique fingerprint constraint
+        const existingByFingerprint = await this.deviceRepository.findOneExtended({
+            where: { fingerprint: fingerprintValue },
+        });
+
+        if (existingByFingerprint) {
+            const hashedCode = await bcrypt.hash(verificationCode, 10);
+            await this.deviceRepository.update(existingByFingerprint.id, {
+                userId,
+                userAgentId: userAgentEntity.id,
+                ipAddress,
+                status: DeviceStatus.PENDING,
+                verificationCode: hashedCode,
+                lastLoginAt: new Date(),
+                updatedAt: new Date(),
+            });
+
+            const templateId = this.configService.get<string>(ConfigKey.LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID) || '';
+            await this.loopsService.sendTransactionalEmail(templateId, user.email, {
+                verificationCode,
+            });
+
+            return {
+                deviceId: existingByFingerprint.id,
+                verificationCode,
+            };
+        }
+
         const now = new Date();
 
         const newDevice = await this.deviceRepository.save({
