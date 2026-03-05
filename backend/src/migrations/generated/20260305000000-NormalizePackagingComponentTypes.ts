@@ -41,6 +41,18 @@ export class NormalizePackagingComponentTypes20260305000000 implements Migration
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
+        // Remove MPD records that were migrated to specifications
+        await queryRunner.query(`
+            DELETE FROM specifications
+            WHERE specification_type = 'Master Packaging Document'
+            AND (product_id, document_number) IN (
+                SELECT product_id, component_number_code
+                FROM packaging_components
+                WHERE component_type = 'Master Packaging Document'
+            )
+        `);
+
+        // Restore soft-deleted MPD records
         await queryRunner.query(`
             UPDATE packaging_components SET deleted_at = NULL
             WHERE component_type = 'Master Packaging Document' AND deleted_at IS NOT NULL
@@ -55,5 +67,8 @@ export class NormalizePackagingComponentTypes20260305000000 implements Migration
             UPDATE packaging_components SET component_type = 'Secondary Label'
             WHERE component_type = 'Secondary Label – Front' AND deleted_at IS NULL
         `);
+
+        // Note: 'Other Component' → original types (Carton, Blister, etc.) is intentionally
+        // not reversed. The original type information is lost by design per business decision.
     }
 }
