@@ -7,6 +7,7 @@ import { Textarea } from 'primeng/inputtextarea';
 
 export interface SampleRequirementData {
     soldBy?: string;
+    comments?: string;
     packageSize: string;
     qtyForFullTesting: string;
     qtyForIdTesting?: string;
@@ -49,7 +50,7 @@ function requiredNonEmpty(control: any) {
 
                     <div>
                         <label for="packageSize" class="block text-sm font-medium text-gray-700 mb-1">
-                            Pkg. Size (smallest unit) <span class="text-red-500">*</span>
+                            # Units Per Case <span class="text-red-500">*</span>
                         </label>
                         <input
                             pInputText
@@ -66,9 +67,40 @@ function requiredNonEmpty(control: any) {
                         </small>
                     </div>
 
+                    
+
+                     <div>
+                        <label for="qtyForPackagingId" class="block text-sm font-medium text-gray-700 mb-1">
+                            Packaging ID (P)
+                        </label>
+                        <input
+                            pInputText
+                            id="qtyForPackagingId"
+                            formControlName="qtyForPackagingId"
+                            placeholder="e.g., 1 unit OR NA"
+                            class="w-full"
+                        />
+                        <small class="text-gray-500">Quantity for packaging ID</small>
+                    </div>
+
+
+                    <div>
+                        <label for="qtyForIdTesting" class="block text-sm font-medium text-gray-700 mb-1">
+                            Identity Testing (I)
+                        </label>
+                        <input
+                            pInputText
+                            id="qtyForIdTesting"
+                            formControlName="qtyForIdTesting"
+                            placeholder="e.g., 1 unit OR NA"
+                            class="w-full"
+                        />
+                        <small class="text-gray-500">Quantity for identity testing</small>
+                    </div>
+
                     <div>
                         <label for="qtyForFullTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            Full Testing (C) <span class="text-red-500">*</span>
+                            Full/Confirmation Testing (C) <span class="text-red-500">*</span>
                         </label>
                         <input
                             pInputText
@@ -86,51 +118,11 @@ function requiredNonEmpty(control: any) {
                         </small>
                     </div>
 
-                    <div>
-                        <label for="qtyForIdTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            Identity Testing (I)
-                        </label>
-                        <input
-                            pInputText
-                            id="qtyForIdTesting"
-                            formControlName="qtyForIdTesting"
-                            placeholder="e.g., 1 unit OR NA"
-                            class="w-full"
-                        />
-                        <small class="text-gray-500">Quantity for identity testing</small>
-                    </div>
-
-                    <div>
-                        <label for="qtyForPackagingId" class="block text-sm font-medium text-gray-700 mb-1">
-                            Packaging ID (P)
-                        </label>
-                        <input
-                            pInputText
-                            id="qtyForPackagingId"
-                            formControlName="qtyForPackagingId"
-                            placeholder="e.g., 1 unit OR NA"
-                            class="w-full"
-                        />
-                        <small class="text-gray-500">Quantity for packaging ID</small>
-                    </div>
-
-                    <div>
-                        <label for="qtyForLabTesting" class="block text-sm font-medium text-gray-700 mb-1">
-                            Lab Testing (L)
-                        </label>
-                        <input
-                            pInputText
-                            id="qtyForLabTesting"
-                            formControlName="qtyForLabTesting"
-                            placeholder="e.g., 1 unit OR NA"
-                            class="w-full"
-                        />
-                        <small class="text-gray-500">Quantity for lab testing</small>
-                    </div>
-
+                   
+                   
                     <div>
                         <label for="qtyForRetainsFull" class="block text-sm font-medium text-gray-700 mb-1">
-                            Retain Samples (Full Testing) (R) <span class="text-red-500">*</span>
+                            Retain Samples (R) <span class="text-red-500">*</span>
                         </label>
                         <input
                             pInputText
@@ -144,36 +136,21 @@ function requiredNonEmpty(control: any) {
                             *ngIf="form.get('qtyForRetainsFull')?.invalid && form.get('qtyForRetainsFull')?.touched"
                             class="block text-red-500"
                         >
-                            Quantity for retains (full) is required
+                            Quantity for retain samples is required
                         </small>
                     </div>
 
                     <div>
-                        <label for="qtyForRetainsId" class="block text-sm font-medium text-gray-700 mb-1">
-                            Retain Quantity (ID/PKG Testing) (R)
+                        <label for="comments" class="block text-sm font-medium text-gray-700 mb-1">
+                            Comments
                         </label>
-                        <input
-                            pInputText
-                            id="qtyForRetainsId"
-                            formControlName="qtyForRetainsId"
-                            placeholder="e.g., 1 unit OR NA"
+                        <textarea
+                            pInputTextarea
+                            id="comments"
+                            formControlName="comments"
+                            rows="3"
                             class="w-full"
-                        />
-                        <small class="text-gray-500">Retention samples for ID/PKG testing</small>
-                    </div>
-
-                    <div>
-                        <label for="qtyForRetainsLab" class="block text-sm font-medium text-gray-700 mb-1">
-                            Retain Quantity (Lab/ID/PKG Testing) (R)
-                        </label>
-                        <input
-                            pInputText
-                            id="qtyForRetainsLab"
-                            formControlName="qtyForRetainsLab"
-                            placeholder="e.g., 1 unit OR NA"
-                            class="w-full"
-                        />
-                        <small class="text-gray-500">Retention samples for lab/ID/PKG testing</small>
+                        ></textarea>
                     </div>
                 </div>
 
@@ -213,6 +190,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
     private initializeForm() {
         this.form = this.fb.group({
             soldBy: [this.initialData?.soldBy || ''],
+            comments: [this.initialData?.comments || ''],
             packageSize: [this.initialData?.packageSize || '', [Validators.required, requiredNonEmpty]],
             qtyForFullTesting: [this.initialData?.qtyForFullTesting || '', [Validators.required, requiredNonEmpty]],
             qtyForIdTesting: [this.initialData?.qtyForIdTesting || ''],
@@ -228,6 +206,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
         if (this.initialData) {
             this.form.patchValue({
                 soldBy: this.initialData.soldBy || '',
+                comments: this.initialData.comments || '',
                 packageSize: this.initialData.packageSize || '',
                 qtyForFullTesting: this.initialData.qtyForFullTesting || '',
                 qtyForIdTesting: this.initialData.qtyForIdTesting || '',

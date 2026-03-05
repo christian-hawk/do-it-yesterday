@@ -21,33 +21,29 @@ import {
             <p-table [value]="sampleRequirements()" [loading]="isLoading()" responsiveLayout="scroll" styleClass="p-datatable-sm">
                 <ng-template pTemplate="header">
                     <tr>
-                        <th>Pkg. Size</th>
-                        <th>Sold By</th>
-                        <th>Identity Testing (I)</th>
+                        <th>Sold By (e.g. bottles, cases, vials per carton)</th>
+                        <th># Units Per Case</th>
                         <th>Packaging ID (P)</th>
-                        <th>Lab Testing (L)</th>
-                        <th>Full Testing (C)</th>
-                        <th>Retain (ID/PKG) (R)</th>
-                        <th>Retain (Full) (R)</th>
-                        <th>Retain (Lab) (R)</th>
+                        <th>Identity Testing (I)</th>
+                        <th>Full/Confirmatory Testing (C)</th>
+                        <th>Retain Samples (R)</th>
+                        <th>Comments</th>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-item>
                     <tr>
-                        <td>{{ item.packageSize || '-' }}</td>
                         <td>{{ item.soldBy || '-' }}</td>
-                        <td>{{ item.qtyForIdTesting || '-' }}</td>
+                        <td>{{ item.packageSize || '-' }}</td>
                         <td>{{ item.qtyForPackagingId || '-' }}</td>
-                        <td>{{ item.qtyForLabTesting || '-' }}</td>
+                        <td>{{ item.qtyForIdTesting || '-' }}</td>
                         <td>{{ item.qtyForFullTesting || '-' }}</td>
-                        <td>{{ item.qtyForRetainsId || '-' }}</td>
                         <td>{{ item.qtyForRetainsFull || '-' }}</td>
-                        <td>{{ item.qtyForRetainsLab || '-' }}</td>
+                        <td>{{ item.comments || '-' }}</td>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="9" class="text-center p-4 text-gray-500">No sample requirements found for this product</td>
+                        <td colspan="7" class="text-center p-4 text-gray-500">No sample requirements found for this product</td>
                     </tr>
                 </ng-template>
             </p-table>

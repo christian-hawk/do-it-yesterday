@@ -89,6 +89,10 @@ export class ProductSampleRequirementsEntity {
     @Column({ type: 'text', nullable: true, name: 'note_for_other_samples' })
     noteForOtherSamples: string;
 
+    @ApiProperty({ example: 'Comments', description: 'Optional comments', required: false })
+    @Column({ type: 'text', nullable: true, name: 'comments' })
+    comments?: string;
+
     @ApiProperty({ example: 'Additional notes', description: 'Optional notes', required: false })
     @Column({ type: 'text', nullable: true, name: 'notes' })
     notes: string;
