@@ -3450,7 +3450,7 @@ export class FieldValidationService {
                 `SELECT component_number_code, revision, is_current_version
                  FROM packaging_components
                  WHERE product_id = $1
-                   AND component_type = 'Primary Label'
+                   AND component_type IN ('Primary Label – Front', 'Primary Label – Back')
                    AND deleted_at IS NULL
                  ORDER BY is_current_version DESC, created_at DESC`,
                 [shipment.productId],
@@ -3461,7 +3461,7 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'pip_label_code',
-                        message: 'No Primary Label packaging components found in Master Product Database',
+                        message: 'No Primary Label components found in Master Product Database',
                         autoFixable: false,
                     },
                 ];
@@ -3471,7 +3471,7 @@ export class FieldValidationService {
                     isValid: false,
                     confidence: 'low',
                     issues,
-                    suggestions: ['Add Primary Label packaging component to the Master Product Database'],
+                    suggestions: ['Add Primary Label component to the Master Product Database'],
                 };
             }
 
