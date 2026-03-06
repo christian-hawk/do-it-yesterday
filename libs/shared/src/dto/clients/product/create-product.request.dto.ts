@@ -1,5 +1,5 @@
-import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min, IsDateString } from 'class-validator';
-import { DosageForm, Schedule, DiscontinuationStatus } from '../../../enums';
+import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min, IsDateString, Matches } from 'class-validator';
+import { Schedule, DiscontinuationStatus } from '../../../enums';
 
 export class CreateProductRequestDto {
     /**
@@ -75,11 +75,13 @@ export class CreateProductRequestDto {
 
     /**
      * Product dosage form
-     * @example 'LIQUID'
+     * @example 'Tablet'
      */
     @IsOptional()
-    @IsEnum(DosageForm)
-    dosageForm?: DosageForm;
+    @IsString()
+    @MaxLength(30)
+    @Matches(/^[a-zA-Z0-9]*$/)
+    dosageForm?: string;
 
     /**
      * Drug Identification Number
