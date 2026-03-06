@@ -284,9 +284,56 @@ export class ShipmentsService {
             );
         }
 
+        // Batch fetch lot numbers from the lots table
+        const lotsMap = new Map<string, string[]>();
+        if (shipmentIds.length > 0) {
+            const lotRows = await this.shipmentsRepository.manager.query(
+                `SELECT shipment_id, lot_number FROM lots WHERE shipment_id = ANY($1) AND deleted_at IS NULL`,
+                [shipmentIds],
+            );
+            lotRows.forEach((row: any) => {
+                const existing = lotsMap.get(row.shipment_id) ?? [];
+                existing.push(row.lot_number);
+                lotsMap.set(row.shipment_id, existing);
+            });
+        }
+
+        // Batch fetch lot numbers from ML-parsed document fields as fallback
+        const parsedLotMap = new Map<string, string[]>();
+        if (shipmentIds.length > 0) {
+            const parsedLotRows = await this.shipmentsRepository.manager.query(
+                `SELECT DISTINCT sd.shipment_id,
+                    COALESCE(dpf.accepted_value_text, dpf.value_text) AS lot_number
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = ANY($1)
+                   AND dpf.field_key IN (
+                     'metadata.batch_lot_number',
+                     'product_identification.lot_batch_number',
+                     'metadata.manufacturer_lot_number',
+                     'product_information.batch_lot_number',
+                     'product_and_package_details.batch_lot_number',
+                     'lotNumber'
+                   )
+                   AND COALESCE(dpf.accepted_value_text, dpf.value_text) IS NOT NULL
+                   AND dpf.deleted_at IS NULL
+                   AND sd.deleted_at IS NULL`,
+                [shipmentIds],
+            );
+            parsedLotRows.forEach((row: any) => {
+                if (!row.lot_number) return;
+                const existing = parsedLotMap.get(row.shipment_id) ?? [];
+                existing.push(row.lot_number);
+                parsedLotMap.set(row.shipment_id, existing);
+            });
+        }
+
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
-            const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
+            // Use lots table data; fall back to ML-parsed document fields if empty
+            const manualLots = lotsMap.get(s.id) ?? [];
+            const parsedLots = parsedLotMap.get(s.id) ?? [];
+            const resolvedLotNumbers = manualLots.length > 0 ? manualLots : parsedLots;
 
             // Fetch documents with confidence and processing time
             const documents = await this.shipmentDocumentsRepository.find({
@@ -322,7 +369,7 @@ export class ShipmentsService {
                 customerName: s.customer ? clientMap.get(s.customer) || null : null,
                 assigneeName: s.assigneeName,
                 assigneeTitle: s.assigneeTitle,
-                lotNumbers: lots.map((l) => l.lotNumber),
+                lotNumbers: resolvedLotNumbers,
                 shipmentRef: s.shipmentRef,
                 createdAt: s.createdAt,
                 updatedAt: s.updatedAt,

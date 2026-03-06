@@ -46,14 +46,6 @@ interface CIRRecord {
     providers: [MessageService],
     template: `
         <qc-header title="CIR Generation">
-            <div class="flex gap-4">
-                <p-button
-                    label="New CIR"
-                    icon="pi pi-plus"
-                    severity="primary"
-                    (click)="showNewCirDialog = true"
-                />
-            </div>
         </qc-header>
 
         <div class="p-10">
