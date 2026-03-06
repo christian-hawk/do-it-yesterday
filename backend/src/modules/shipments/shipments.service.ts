@@ -40,6 +40,7 @@ import { DeviationsService } from '@qc/modules/products/services/deviations.serv
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
+    productId?: string; // Product UUID
     lotNumbers?: string[];
     shipmentRef?: string;
     projectStatus?: string;
@@ -156,6 +157,7 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
+        // Validation: Product is required
         const now = new Date();
         const client = await this.shipmentsRepository.manager.query(
             `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
@@ -163,8 +165,28 @@ export class ShipmentsService {
         );
         const customerName: string | null = client[0]?.client_name || null;
 
+        if (payload.productId) {
+            // Validate product exists and belongs to the customer
+            const productCheck = await this.shipmentsRepository.manager.query(
+                `SELECT p.id, p.product_name, p.size
+                 FROM products p
+                 INNER JOIN client_information_record_products cirp
+                    ON cirp.product_id = p.id
+                 WHERE p.id = $1
+                    AND cirp.client_information_record_id = $2
+                    AND p.deleted_at IS NULL
+                 LIMIT 1`,
+                [payload.productId, payload.customer],
+            );
+
+            if (!productCheck || productCheck.length === 0) {
+                throw new BadRequestException('Product not found or does not belong to the selected customer');
+            }
+        }
+
         const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
+            productId: payload.productId || null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,

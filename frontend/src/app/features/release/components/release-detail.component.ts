@@ -290,10 +290,10 @@ interface ShipmentDetail {
                                         {{ shipment.productId ? 'Product linked successfully.' : 'Product will be automatically linked when the COA is validated.' }}
                                     </p>
                                     <div *ngIf="shipment?.product" class="p-3 bg-white border border-neutral-200 rounded-lg">
-                                        <p class="text-sm font-medium">{{ shipment.product?.productName }}</p>
+                                        <p class="text-sm font-medium">{{ shipment.product?.productName }}{{ shipment.product?.size ? ' - ' + shipment.product?.size : '' }}</p>
                                         <p class="text-xs text-neutral-600">DIN/NPN: {{ shipment.product?.din || shipment.product?.npn || 'N/A' }}</p>
-                                        </div>
                                     </div>
+                                </div>
                             </div>
                         </div>
 

@@ -39,6 +39,27 @@ import { APP_CONFIG } from '@environments/environment';
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium mb-1">Product <span class="text-red-500">*</span></label>
+                    <p-select
+                        class="w-full"
+                        [options]="productOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="product"
+                        name="product"
+                        [placeholder]="!customer ? 'Select a customer first' : (loadingProducts ? 'Loading products...' : 'Select product')"
+                        required
+                        [disabled]="!customer || loadingProducts"
+                        #productCtrl="ngModel"
+                        [class.ng-invalid]="productCtrl.invalid && (productCtrl.touched || submitted)"
+                        [styleClass]="productCtrl.invalid && (productCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
+                    ></p-select>
+                    @if (productCtrl.invalid && (productCtrl.touched || submitted)) {
+                        <small class="text-red-500 text-xs mt-1 block">Product is required</small>
+                    }
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium mb-1">Assignees <span class="text-red-500">*</span></label>
                     <p-multiSelect
                         class="w-full"
@@ -72,10 +93,13 @@ export class ReleaseCreateComponent {
     private readonly router = inject(Router);
 
     customer = '';
+    product = '';
     assignees: string[] = [];
     submitted = false;
     customerOptions: { label: string; value: string }[] = [];
+    productOptions: { label: string; value: string }[] = [];
     assigneeOptions: { label: string; value: string }[] = [];
+    loadingProducts = false;
 
     constructor() {
         const http = inject(HttpClient);
@@ -86,9 +110,30 @@ export class ReleaseCreateComponent {
 
     onCustomerChange(clientId: string): void {
         this.assignees = [];
+        this.product = '';
         this.assigneeOptions = [];
+        this.productOptions = [];
         if (!clientId) return;
 
+        // Load products for this customer
+        this.loadingProducts = true;
+        this.http.get<any>(
+            `${APP_CONFIG.apiUrl}/client-information-records/${clientId}/products`
+        ).subscribe({
+            next: (response) => {
+                const products = response.data || response;
+                this.productOptions = (products || []).map((p: any) => ({
+                    label: `${p.productName}${p.size ? ' - ' + p.size : ''}`,
+                    value: p.id,
+                }));
+                this.loadingProducts = false;
+            },
+            error: () => {
+                this.loadingProducts = false;
+            }
+        });
+
+        // Load assignees
         this.http.get<{ data: Array<{ id: string; email: string; role: string }> }>(
             `${APP_CONFIG.apiUrl}/users/by-client/${clientId}`
         ).subscribe((res) => {
@@ -108,9 +153,17 @@ export class ReleaseCreateComponent {
         this.http
             .post<{ data: { id: string } }>(`${APP_CONFIG.apiUrl}/shipments`, {
                 customer: this.customer || undefined,
+                productId: this.product || undefined,
                 assignees: selected.map((id) => ({ userId: id, role: this.labelToRole(id) })),
             })
-            .subscribe((res) => this.router.navigate(['/release', res.data.id]));
+            .subscribe({
+                next: (res) => {
+                    this.router.navigate(['/release', res.data.id]);
+                },
+                error: (err) => {
+                    alert(err.error?.message || 'Failed to create shipment');
+                }
+            });
     }
 
     private labelToRole(userId: string): string {
