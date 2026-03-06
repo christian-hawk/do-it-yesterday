@@ -5300,13 +5300,14 @@ export class ShipmentsService {
 
         let deviationNumber: string | undefined;
         let isExtracted = false;
-        let arrayKey: string | undefined;
+        // For FabricatorDeviation, the document could be in fabricator_deviations OR fabricator_reworks
+        let arrayKeys: string[] = [];
 
         if (documentType === 'FabricatorDeviation') {
             const rawNumber = fm['reportIdentification.deviationNumber'];
             deviationNumber = rawNumber || `FD-${shipmentId.slice(0, 8)}`;
             isExtracted = !!rawNumber;
-            arrayKey = 'fabricator_deviations';
+            arrayKeys = ['fabricator_deviations', 'fabricator_reworks'];
 
             await this.deviationsService.upsertFromDocument({
                 deviationNumber,
@@ -5328,7 +5329,7 @@ export class ShipmentsService {
             const rawNumber = fm['reportIdentification.investigationNumber'];
             deviationNumber = rawNumber || `LD-${shipmentId.slice(0, 8)}`;
             isExtracted = !!rawNumber;
-            arrayKey = 'lab_deviations';
+            arrayKeys = ['lab_deviations'];
 
             const testName = fm['oosDetails.testName'] || '';
             const result = fm['oosDetails.result'] || '';
@@ -5351,31 +5352,75 @@ export class ShipmentsService {
             this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
         }
 
-        // Sync deviation number and isExtracted flag back to document_provisions JSONB
-        if (arrayKey && deviationNumber) {
+        // Sync deviation number back to document_provisions JSONB
+        if (arrayKeys.length > 0 && deviationNumber) {
             try {
                 const provisionResult = await this.shipmentsRepository.manager.query(
                     `SELECT document_provisions FROM shipments WHERE id = $1 AND deleted_at IS NULL`,
                     [shipmentId],
                 );
                 const provisions = provisionResult[0]?.document_provisions;
-                if (provisions) {
-                    const arr = provisions[arrayKey];
-                    if (Array.isArray(arr)) {
-                        const entry = arr.find((e: any) => e.documentId === documentId);
-                        if (entry) {
-                            entry.number = deviationNumber;
-                            entry.isExtracted = isExtracted;
+                this.logger.log(`[DeviationSync] provisions exists: ${!!provisions}, arrayKeys: ${arrayKeys.join(',')}, documentId: ${documentId}, deviationNumber: ${deviationNumber}`);
+
+                if (!provisions) {
+                    this.logger.warn(`[DeviationSync] No document_provisions found for shipment ${shipmentId}`);
+                    return;
+                }
+
+                // Search across all candidate arrays for the matching documentId
+                let matched = false;
+                for (const key of arrayKeys) {
+                    const arr = provisions[key];
+                    if (!Array.isArray(arr)) continue;
+
+                    this.logger.log(`[DeviationSync] Checking ${key}: ${arr.length} entries`);
+                    arr.forEach((e: any, i: number) => {
+                        this.logger.log(`[DeviationSync]   ${key}[${i}]: documentId=${e.documentId}, number=${e.number}`);
+                    });
+
+                    const entry = arr.find((e: any) => e.documentId === documentId);
+                    if (entry) {
+                        entry.number = deviationNumber;
+                        entry.isExtracted = isExtracted;
+                        await this.shipmentsRepository.manager.query(
+                            `UPDATE shipments SET document_provisions = $1::jsonb, updated_at = now() WHERE id = $2`,
+                            [JSON.stringify(provisions), shipmentId],
+                        );
+                        this.logger.log(`[DeviationSync] SUCCESS — synced "${deviationNumber}" to ${key} for document ${documentId}`);
+                        matched = true;
+                        break;
+                    }
+                }
+
+                if (!matched) {
+                    this.logger.warn(`[DeviationSync] No entry matches documentId=${documentId} in any array. Trying fallback...`);
+
+                    // Fallback: find entry with null/missing documentId in any candidate array
+                    for (const key of arrayKeys) {
+                        const arr = provisions[key];
+                        if (!Array.isArray(arr)) continue;
+
+                        const nullDocEntry = arr.find((e: any) => e.documentId === null || !e.documentId);
+                        if (nullDocEntry) {
+                            nullDocEntry.number = deviationNumber;
+                            nullDocEntry.isExtracted = isExtracted;
+                            nullDocEntry.documentId = documentId;
                             await this.shipmentsRepository.manager.query(
-                                `UPDATE shipments SET document_provisions = $1, updated_at = now() WHERE id = $2`,
+                                `UPDATE shipments SET document_provisions = $1::jsonb, updated_at = now() WHERE id = $2`,
                                 [JSON.stringify(provisions), shipmentId],
                             );
-                            this.logger.log(`Synced deviation number to document_provisions for document ${documentId}`);
+                            this.logger.log(`[DeviationSync] FALLBACK — matched null-documentId entry in ${key}, synced "${deviationNumber}"`);
+                            matched = true;
+                            break;
                         }
+                    }
+
+                    if (!matched) {
+                        this.logger.warn(`[DeviationSync] No fallback entry found. All entries already have documentIds.`);
                     }
                 }
             } catch (err) {
-                this.logger.warn(`Failed to sync deviation number to document_provisions: ${err.message}`);
+                this.logger.warn(`[DeviationSync] Failed: ${err.message}`);
             }
         }
     }
