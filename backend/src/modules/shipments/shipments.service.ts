@@ -3963,14 +3963,24 @@ export class ShipmentsService {
             );
         }
 
+        // Get lot numbers from lots table
+        const shipmentLots = await this.lotsRepository.find({
+            where: { shipmentId: shipment.id },
+        });
+        const shipmentLotNumbers = shipmentLots.map((lot) => lot.lotNumber).filter(Boolean);
+
+        // Also check parsed fields from documents
         const allParsedFields = (shipment.documents || []).flatMap((d: any) => d.fields || []);
         const lotNumberFields = allParsedFields.filter(
             (f: any) =>
                 (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
-        const lotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
-        const batchLotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+        const documentLotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
+
+        // Combine lot numbers from both sources
+        const allLotNumbers = [...new Set([...shipmentLotNumbers, ...documentLotNumbers])];
+        const batchLotNumber = allLotNumbers.length > 0 ? allLotNumbers.join(', ') : 'N/A';
 
         const products = await Promise.all(
             productIds.map(async (productId) => {

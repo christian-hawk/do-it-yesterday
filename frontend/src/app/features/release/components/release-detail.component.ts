@@ -4254,7 +4254,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      * Search for a field value across all documents using multiple possible field keys.
      * Returns the first non-empty value found.
      */
-    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.acceptedValueText || f.valueText || f.acceptedValueDate || f.valueDate || f.valueNumber): string | null {
+    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
+        // Check if this is a lot number field search
+        const isLotNumberField = fieldKeys.some(key =>
+            key.includes('lot') || key.includes('batch')
+        );
+
+        // If searching for lot numbers, first check shipment.lotNumbers from lots table
+        if (isLotNumberField && this.shipment?.lotNumbers && this.shipment.lotNumbers.length > 0) {
+            return this.shipment.lotNumbers.join(', ');
+        }
+
         if (!this.shipment?.documents) return null;
 
         // Iterate through all documents
@@ -4982,8 +4992,15 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             this.dialogService.error('No shipment found', 'Error');
             return;
         }
-        const batchFieldKeys = ['batch_lot_number', 'manufacturer_lot_number', 'lot_batch_number', 'lot_number'];
-        const batchNumber = this.getFieldValueFromAllDocuments(batchFieldKeys, (field) => field.acceptedValueText || field.valueText) || 'N/A';
+
+        // Check shipment.lotNumbers first, then fall back to parsed fields
+        let batchNumber = 'N/A';
+        if (this.shipment?.lotNumbers && this.shipment.lotNumbers.length > 0) {
+            batchNumber = this.shipment.lotNumbers.join(', ');
+        } else {
+            const batchFieldKeys = ['batch_lot_number', 'manufacturer_lot_number', 'lot_batch_number', 'lot_number'];
+            batchNumber = this.getFieldValueFromAllDocuments(batchFieldKeys, (field) => field.acceptedValueText || field.valueText) || 'N/A';
+        }
 
 
 

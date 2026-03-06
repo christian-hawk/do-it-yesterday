@@ -125,12 +125,15 @@ export class DocumentValidator extends BaseValidator {
 
             this.logger.log(`✅ Found ${otherDocumentLots.length} lot number field(s) in other documents`);
 
-            // Combine all known lot numbers
+            // Separate shipment lots (from lots table) and document lots
+            const shipmentLotNumbers = new Set<string>();
             const allKnownLots = new Set<string>();
 
             shipmentLots.forEach((row: any) => {
                 if (row.lot_number) {
-                    allKnownLots.add(normalizeString(row.lot_number));
+                    const normalized = normalizeString(row.lot_number);
+                    shipmentLotNumbers.add(normalized);
+                    allKnownLots.add(normalized);
                 }
             });
 
@@ -143,10 +146,14 @@ export class DocumentValidator extends BaseValidator {
             this.logger.log(`\n🔍 COMPARISON:`);
             this.logger.log(`   Parsed Field: "${parsedLotNumber}"`);
             this.logger.log(`   Normalized:   "${normalizeString(parsedLotNumber)}"`);
+            this.logger.log(`   Shipment Lots (${shipmentLotNumbers.size}): ${Array.from(shipmentLotNumbers).join(', ') || 'NONE'}`);
             this.logger.log(`   All Known Lots (${allKnownLots.size}): ${Array.from(allKnownLots).join(', ') || 'NONE'}`);
 
-            // If no other lot numbers exist yet, this is the first document
-            if (allKnownLots.size === 0) {
+            // Check if parsed lot number matches any known lot numbers
+            const normalizedParsed = normalizeString(parsedLotNumber);
+
+            // If no shipment lot numbers exist yet, this is the first document
+            if (shipmentLotNumbers.size === 0 && allKnownLots.size === 0) {
                 this.logger.log('\n✅ FIRST LOT NUMBER - No existing lots to compare');
                 this.logFooter();
                 return {
@@ -157,9 +164,14 @@ export class DocumentValidator extends BaseValidator {
                 };
             }
 
-            // Check if parsed lot number matches any known lot numbers
-            const normalizedParsed = normalizeString(parsedLotNumber);
+            // Check if it matches shipment lot numbers (from lots table)
+            if (shipmentLotNumbers.has(normalizedParsed)) {
+                this.logger.log('\n✅ EXACT MATCH - Lot number matches shipment lot number');
+                this.logFooter();
+                return this.createSuccessResult();
+            }
 
+            // Check if it matches any document lot numbers
             if (allKnownLots.has(normalizedParsed)) {
                 this.logger.log('\n✅ EXACT MATCH - Lot number matches existing records');
                 this.logFooter();
@@ -194,10 +206,39 @@ export class DocumentValidator extends BaseValidator {
                 };
             }
 
-            // Different lot number - possible multiple lots in shipment
+            // Different lot number - raise warning
             const existingLotsArray = Array.from(allKnownLots);
+            const shipmentLotsArray = Array.from(shipmentLotNumbers);
+
+            // Determine if it's a shipment lot mismatch or just different from other documents
+            const isShipmentLotMismatch = shipmentLotNumbers.size > 0 && !shipmentLotNumbers.has(normalizedParsed);
+
             this.logger.log('⚠️  MISMATCH - Different lot number (possible multiple lots in shipment)');
             this.logFooter();
+
+            if (isShipmentLotMismatch) {
+                return {
+                    isValid: false,
+                    confidence: 'medium',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'lot_number',
+                            message: `Lot number "${parsedLotNumber}" is different from shipment lot number`,
+                            expected: shipmentLotsArray.join(', '),
+                            actual: parsedLotNumber,
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: [
+                        `Shipment lot number: ${shipmentLotsArray.join(', ')}`,
+                        'Verify if this shipment contains multiple lots',
+                        'Check for data entry errors',
+                        'Confirm lot number from original document',
+                    ],
+                };
+            }
+
             return {
                 isValid: false,
                 confidence: 'medium',

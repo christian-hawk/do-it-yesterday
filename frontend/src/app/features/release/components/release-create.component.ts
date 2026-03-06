@@ -60,6 +60,30 @@ import { APP_CONFIG } from '@environments/environment';
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium mb-1">Lot Number <span class="text-red-500">*</span></label>
+                    <input
+                        type="text"
+                        class="w-full px-3 py-2 border rounded"
+                        [(ngModel)]="lotNumber"
+                        name="lotNumber"
+                        placeholder="Enter lot number"
+                        required
+                        maxlength="30"
+                        pattern="[a-zA-Z0-9]*"
+                        #lotNumberCtrl="ngModel"
+                        [class.border-red-500]="lotNumberCtrl.invalid && (lotNumberCtrl.touched || submitted)"
+                    />
+                    @if (lotNumberCtrl.invalid && (lotNumberCtrl.touched || submitted)) {
+                        @if (lotNumberCtrl.errors?.['required']) {
+                            <small class="text-red-500 text-xs mt-1 block">Lot number is required</small>
+                        }
+                        @if (lotNumberCtrl.errors?.['pattern']) {
+                            <small class="text-red-500 text-xs mt-1 block">Lot number must be alphanumeric only</small>
+                        }
+                    }
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium mb-1">Assignees <span class="text-red-500">*</span></label>
                     <p-multiSelect
                         class="w-full"
@@ -94,6 +118,7 @@ export class ReleaseCreateComponent {
 
     customer = '';
     product = '';
+    lotNumber = '';
     assignees: string[] = [];
     submitted = false;
     customerOptions: { label: string; value: string }[] = [];
@@ -111,6 +136,7 @@ export class ReleaseCreateComponent {
     onCustomerChange(clientId: string): void {
         this.assignees = [];
         this.product = '';
+        this.lotNumber = '';
         this.assigneeOptions = [];
         this.productOptions = [];
         if (!clientId) return;
@@ -154,6 +180,7 @@ export class ReleaseCreateComponent {
             .post<{ data: { id: string } }>(`${APP_CONFIG.apiUrl}/shipments`, {
                 customer: this.customer || undefined,
                 productId: this.product || undefined,
+                lotNumbers: this.lotNumber ? [this.lotNumber] : undefined,
                 assignees: selected.map((id) => ({ userId: id, role: this.labelToRole(id) })),
             })
             .subscribe({
