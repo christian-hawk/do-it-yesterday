@@ -705,4 +705,37 @@ describe('ProductService - FPS Review Feature', () => {
             expect(hasChanged).toBe(true);
         });
     });
+
+    describe('normalizeDosageForm', () => {
+        it('should return trimmed string for valid input', () => {
+            const result = (service as any).normalizeDosageForm('Tablet');
+            expect(result).toBe('Tablet');
+        });
+
+        it('should strip non-alphanumeric characters', () => {
+            const result = (service as any).normalizeDosageForm('Film-Coated Tablet');
+            expect(result).toBe('FilmCoatedTablet');
+        });
+
+        it('should truncate to 30 characters', () => {
+            const longInput = 'a'.repeat(50);
+            const result = (service as any).normalizeDosageForm(longInput);
+            expect(result).toHaveLength(30);
+        });
+
+        it('should return empty string for null input', () => {
+            const result = (service as any).normalizeDosageForm(null);
+            expect(result).toBe('');
+        });
+
+        it('should return empty string for undefined input', () => {
+            const result = (service as any).normalizeDosageForm(undefined);
+            expect(result).toBe('');
+        });
+
+        it('should return empty string for non-string input', () => {
+            const result = (service as any).normalizeDosageForm(123);
+            expect(result).toBe('');
+        });
+    });
 });

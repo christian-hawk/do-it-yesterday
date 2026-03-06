@@ -4487,7 +4487,7 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    this.getDosageFormEnum(variant.dosage_form || ''),
+                    this.normalizeDosageForm(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
                     activeIngredientsCsv,
@@ -4570,7 +4570,7 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    this.getDosageFormEnum(variant.dosage_form || ''),
+                    this.normalizeDosageForm(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
                     activeIngredientsCsv,
@@ -5029,43 +5029,13 @@ export class ProductService {
         return withoutLabel.trim();
     }
 
-    getDosageFormEnum(rawDosageString: string) {
+    normalizeDosageForm(rawDosageString: string): string {
         if (!rawDosageString || typeof rawDosageString !== 'string') {
-            return 'OTHER';
+            return '';
         }
 
-        const s = rawDosageString.toLowerCase();
-
-        const mapping = new Map([
-            ['CAPLETS', ['caplet']],
-            ['CAPSULE', ['capsule']],
-            ['TABLET', ['tablet']],
-            ['PILL', ['pill']],
-            ['SOLUTION', ['solution']],
-            ['SUSPENSION', ['suspension']],
-            ['INJECTION', ['injection', 'iv', 'infusion', 'syringe']],
-            ['INHALER', ['inhaler', 'inhalation']],
-            ['SUPPOSITORY', ['suppository']],
-            ['OINTMENT', ['ointment']],
-            ['CREAM', ['cream']],
-            ['LOTION', ['lotion']],
-            ['GEL', ['gel']],
-            ['SPRAY', ['spray']],
-            ['DROPS', ['drops', 'drop']],
-            ['PATCH', ['patch', 'transdermal']],
-            ['POWDER', ['powder', 'lyophilized']],
-            ['LIQUID', ['liquid']], // General fallback
-        ]);
-
-        for (const [enumValue, keywords] of mapping.entries()) {
-            for (const keyword of keywords) {
-                if (s.includes(keyword)) {
-                    return enumValue;
-                }
-            }
-        }
-
-        return 'OTHER';
+        const alphanumericOnly = rawDosageString.replace(/[^a-zA-Z0-9]/g, '');
+        return alphanumericOnly.substring(0, 30);
     }
     getScheduleEnum(rawScheduleString) {
         if (!rawScheduleString || typeof rawScheduleString !== 'string') {
