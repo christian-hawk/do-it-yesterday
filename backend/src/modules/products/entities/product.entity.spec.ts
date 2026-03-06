@@ -40,4 +40,24 @@ describe('ProductEntity', () => {
             expect((product as any).sizeUnit).toBeUndefined();
         });
     });
+
+    describe('dosageForm field', () => {
+        it('should accept a free-text string value', () => {
+            product.dosageForm = 'Tablet';
+
+            expect(product.dosageForm).toBe('Tablet');
+        });
+
+        it('should accept alphanumeric values', () => {
+            product.dosageForm = 'Capsule500';
+
+            expect(product.dosageForm).toBe('Capsule500');
+        });
+
+        it('should accept null', () => {
+            product.dosageForm = null as any;
+
+            expect(product.dosageForm).toBeNull();
+        });
+    });
 });
