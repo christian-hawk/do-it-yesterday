@@ -3347,11 +3347,11 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'packaging_component',
-                        message: 'No packaging components found in MPD for this product',
+                        message: 'No labels/inserts found in MPD for this product',
                         autoFixable: false,
                     },
                 ],
-                suggestions: ['Add packaging components to the Master Product Database'],
+                suggestions: ['Add labels/inserts to the Master Product Database'],
             };
         }
 
@@ -3368,7 +3368,7 @@ export class FieldValidationService {
                     {
                         severity: 'error',
                         field: 'packaging_component',
-                        message: `Packaging component not found in MPD: ${componentType} - ${code}`,
+                        message: `Label/insert not found in MPD: ${componentType} - ${code}`,
                         expected: packagingComponents
                             .map((pc: any) => `${pc.component_type}: ${pc.component_number_code}`)
                             .join(', '),
@@ -3450,7 +3450,7 @@ export class FieldValidationService {
                 `SELECT component_number_code, revision, is_current_version
                  FROM packaging_components
                  WHERE product_id = $1
-                   AND component_type = 'Primary Label'
+                   AND component_type IN ('Primary Label – Front', 'Primary Label – Back')
                    AND deleted_at IS NULL
                  ORDER BY is_current_version DESC, created_at DESC`,
                 [shipment.productId],
@@ -3461,7 +3461,7 @@ export class FieldValidationService {
                     {
                         severity: 'warning',
                         field: 'pip_label_code',
-                        message: 'No Primary Label packaging components found in Master Product Database',
+                        message: 'No Primary Label components found in Master Product Database',
                         autoFixable: false,
                     },
                 ];
@@ -3471,7 +3471,7 @@ export class FieldValidationService {
                     isValid: false,
                     confidence: 'low',
                     issues,
-                    suggestions: ['Add Primary Label packaging component to the Master Product Database'],
+                    suggestions: ['Add Primary Label component to the Master Product Database'],
                 };
             }
 

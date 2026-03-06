@@ -662,4 +662,30 @@ describe('FieldValidationService', () => {
             expect(savedValidation.message).toBe('Validation passed');
         });
     });
+
+    describe('validatePipPackagingComponent', () => {
+        it('should return "No labels/inserts found" when no components exist', async () => {
+            shipmentDocsRepo.findOne.mockResolvedValue(mockDocument as any);
+            shipmentsRepo.findOne.mockResolvedValue(mockShipment as any);
+            (shipmentsRepo.manager.query as jest.Mock).mockResolvedValue([]);
+
+            const result = await service.validatePipPackagingComponent('doc-123', 'CODE-001', {}, 'Insert');
+
+            expect(result.isValid).toBe(false);
+            expect(result.issues[0].message).toContain('No labels/inserts found');
+        });
+
+        it('should return "Label/insert not found" when type/code mismatch', async () => {
+            shipmentDocsRepo.findOne.mockResolvedValue(mockDocument as any);
+            shipmentsRepo.findOne.mockResolvedValue(mockShipment as any);
+            (shipmentsRepo.manager.query as jest.Mock).mockResolvedValue([
+                { component_type: 'Insert', component_number_code: 'OTHER-CODE', revision: '01' },
+            ]);
+
+            const result = await service.validatePipPackagingComponent('doc-123', 'CODE-001', {}, 'Insert');
+
+            expect(result.isValid).toBe(false);
+            expect(result.issues[0].message).toContain('Label/insert not found in MPD');
+        });
+    });
 });
