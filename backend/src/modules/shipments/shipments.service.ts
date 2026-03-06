@@ -3637,6 +3637,27 @@ export class ShipmentsService {
             console.log(`✅ Marked document ${oldDocId} as replaced by ${newDocId}`);
         }
 
+        // Preserve ML-synced fields (number, isExtracted) on deviation/rework entries.
+        // The frontend may have stale state if an ML callback synced a deviation number
+        // between the last load and this save. We merge by documentId.
+        const deviationArrayKeys = ['fabricator_deviations', 'fabricator_reworks', 'lab_deviations'];
+        const existingProvisions = currentProvision?.data || {};
+        for (const arrKey of deviationArrayKeys) {
+            const incomingArr = data[arrKey];
+            const existingArr = existingProvisions[arrKey];
+            if (!Array.isArray(incomingArr) || !Array.isArray(existingArr)) continue;
+
+            for (const entry of incomingArr) {
+                if (!entry.documentId) continue;
+                const existing = existingArr.find((e: any) => e.documentId === entry.documentId);
+                if (existing?.number && !entry.number) {
+                    entry.number = existing.number;
+                    entry.isExtracted = existing.isExtracted ?? false;
+                    this.logger.log(`[ProvisionSave] Preserved ML-synced number "${existing.number}" for ${arrKey} documentId=${entry.documentId}`);
+                }
+            }
+        }
+
         // Update the JSONB column
         await this.shipmentsRepository.manager.query(
             `UPDATE shipments
@@ -5353,6 +5374,9 @@ export class ShipmentsService {
         }
 
         // Sync deviation number back to document_provisions JSONB
+        // Uses atomic jsonb_set to avoid race conditions when multiple ML callbacks
+        // or frontend saves run concurrently (read-modify-write on the full object would
+        // cause one write to overwrite the other's changes).
         if (arrayKeys.length > 0 && deviationNumber) {
             try {
                 const provisionResult = await this.shipmentsRepository.manager.query(
@@ -5378,15 +5402,31 @@ export class ShipmentsService {
                         this.logger.log(`[DeviationSync]   ${key}[${i}]: documentId=${e.documentId}, number=${e.number}`);
                     });
 
-                    const entry = arr.find((e: any) => e.documentId === documentId);
-                    if (entry) {
-                        entry.number = deviationNumber;
-                        entry.isExtracted = isExtracted;
+                    const idx = arr.findIndex((e: any) => e.documentId === documentId);
+                    if (idx >= 0) {
+                        // Atomic update: only touch the specific array entry's fields
                         await this.shipmentsRepository.manager.query(
-                            `UPDATE shipments SET document_provisions = $1::jsonb, updated_at = now() WHERE id = $2`,
-                            [JSON.stringify(provisions), shipmentId],
+                            `UPDATE shipments
+                             SET document_provisions = jsonb_set(
+                                   jsonb_set(
+                                     document_provisions,
+                                     $1::text[],
+                                     $2::jsonb
+                                   ),
+                                   $3::text[],
+                                   $4::jsonb
+                                 ),
+                                 updated_at = now()
+                             WHERE id = $5`,
+                            [
+                                `{${key},${idx},number}`,
+                                JSON.stringify(deviationNumber),
+                                `{${key},${idx},isExtracted}`,
+                                JSON.stringify(isExtracted),
+                                shipmentId,
+                            ],
                         );
-                        this.logger.log(`[DeviationSync] SUCCESS — synced "${deviationNumber}" to ${key} for document ${documentId}`);
+                        this.logger.log(`[DeviationSync] SUCCESS — atomically synced "${deviationNumber}" to ${key}[${idx}] for document ${documentId}`);
                         matched = true;
                         break;
                     }
@@ -5400,16 +5440,37 @@ export class ShipmentsService {
                         const arr = provisions[key];
                         if (!Array.isArray(arr)) continue;
 
-                        const nullDocEntry = arr.find((e: any) => e.documentId === null || !e.documentId);
-                        if (nullDocEntry) {
-                            nullDocEntry.number = deviationNumber;
-                            nullDocEntry.isExtracted = isExtracted;
-                            nullDocEntry.documentId = documentId;
+                        const idx = arr.findIndex((e: any) => e.documentId === null || !e.documentId);
+                        if (idx >= 0) {
+                            // Atomic update: set number, isExtracted, and documentId on the matched entry
                             await this.shipmentsRepository.manager.query(
-                                `UPDATE shipments SET document_provisions = $1::jsonb, updated_at = now() WHERE id = $2`,
-                                [JSON.stringify(provisions), shipmentId],
+                                `UPDATE shipments
+                                 SET document_provisions = jsonb_set(
+                                       jsonb_set(
+                                         jsonb_set(
+                                           document_provisions,
+                                           $1::text[],
+                                           $2::jsonb
+                                         ),
+                                         $3::text[],
+                                         $4::jsonb
+                                       ),
+                                       $5::text[],
+                                       $6::jsonb
+                                     ),
+                                     updated_at = now()
+                                 WHERE id = $7`,
+                                [
+                                    `{${key},${idx},number}`,
+                                    JSON.stringify(deviationNumber),
+                                    `{${key},${idx},isExtracted}`,
+                                    JSON.stringify(isExtracted),
+                                    `{${key},${idx},documentId}`,
+                                    JSON.stringify(documentId),
+                                    shipmentId,
+                                ],
                             );
-                            this.logger.log(`[DeviationSync] FALLBACK — matched null-documentId entry in ${key}, synced "${deviationNumber}"`);
+                            this.logger.log(`[DeviationSync] FALLBACK — atomically matched null-documentId entry in ${key}[${idx}], synced "${deviationNumber}"`);
                             matched = true;
                             break;
                         }
