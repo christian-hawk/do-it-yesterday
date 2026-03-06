@@ -3809,10 +3809,19 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     startPolling(): void {
         // Poll every 5 seconds to check for processing document updates
         this.pollingInterval = setInterval(() => {
-            if (this.hasProcessingDocuments()) {
+            const wasProcessing = this.hasProcessingDocuments();
+            if (wasProcessing) {
                 // Only poll shipment endpoint during processing, skip heavy disposition endpoint
                 this.load(false);
                 this.loadActivity();
+
+                // After load completes, check if processing just finished — if so, reload provisions
+                // (backend may have synced deviation numbers or other data during ML processing)
+                setTimeout(() => {
+                    if (!this.hasProcessingDocuments()) {
+                        this.loadDocumentProvision();
+                    }
+                }, 1500);
             }
         }, 5000);
     }
