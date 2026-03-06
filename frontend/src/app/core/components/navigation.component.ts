@@ -143,7 +143,7 @@ export class NavigationComponent {
             },
             {
                 icon: 'stability',
-                title: 'Stability',
+                title: 'Annual Activity',
                 link: ['stability'],
                 hasPermission: true,
                 children: [
