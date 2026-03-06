@@ -1,5 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import { DosageForm, Schedule, DiscontinuationStatus } from '../../../enums';
+import { Schedule, DiscontinuationStatus } from '../../../enums';
 import { OrganizationResponseDto } from '../organization/organization-response.dto';
 
 export class ProductResponseDto {
@@ -55,10 +55,10 @@ export class ProductResponseDto {
 
     /**
      * Product dosage form
-     * @example 'LIQUID'
+     * @example 'Tablet'
      */
     @Expose()
-    dosageForm: DosageForm;
+    dosageForm: string;
 
     /**
      * Drug Identification Number

@@ -250,13 +250,12 @@ import { ChangeControlFormsResponseDto } from '@/app/core/services/change-contro
 
                             <div>
                                 <label class="block mb-2">Dosage Form</label>
-                                <p-dropdown
+                                <input
+                                    pInputText
                                     formControlName="dosageForm"
-                                    [options]="formService.dosageFormOptions"
-                                    optionLabel="label"
-                                    optionValue="value"
-                                    [showClear]="true"
+                                    placeholder="e.g., Tablet, Capsule, Solution"
                                     class="w-full"
+                                    maxlength="30"
                                 />
                             </div>
 

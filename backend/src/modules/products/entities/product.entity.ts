@@ -22,7 +22,7 @@ import { PackagingComponentsEntity } from './packaging-components.entity';
 import { ChangeControlFormsEntity } from './change-control-forms.entity';
 import { DeviationsEntity } from './deviations.entity';
 import { BatchRecordsEntity } from './batch-records.entity';
-import { DosageForm, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
+import { Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 
 @Entity('products')
 export class ProductEntity {
@@ -58,9 +58,9 @@ export class ProductEntity {
     @Column({ type: 'varchar', length: 255, nullable: true, name: 'size' })
     size: string;
 
-    @ApiProperty({ example: 'LIQUID', description: 'Product dosage form' })
-    @Column({ type: 'enum', enum: DosageForm, nullable: true, name: 'dosage_form' })
-    dosageForm: DosageForm;
+    @ApiProperty({ example: 'Tablet', description: 'Product dosage form' })
+    @Column({ type: 'varchar', length: 30, nullable: true, name: 'dosage_form' })
+    dosageForm: string;
 
     @ApiProperty({ example: '02242893', description: 'Drug Identification Number' })
     @Column({ type: 'varchar', length: 50, nullable: true, name: 'din' })

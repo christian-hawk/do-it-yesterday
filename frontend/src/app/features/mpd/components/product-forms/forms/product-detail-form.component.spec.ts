@@ -64,3 +64,52 @@ describe('ProductDetailFormComponent - Size field', () => {
         expect(sizeInput?.placeholder).toContain('30 tablets');
     });
 });
+
+describe('ProductDetailFormComponent - dosageForm field', () => {
+    let component: ProductDetailFormComponent;
+    let fixture: ComponentFixture<ProductDetailFormComponent>;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [
+                ProductDetailFormComponent,
+                ReactiveFormsModule,
+                HttpClientTestingModule,
+            ],
+            providers: [
+                { provide: ProductService, useValue: {} },
+                { provide: ProductTestingRequirementsService, useValue: {} },
+                { provide: ProductSampleRequirementsService, useValue: {} },
+                { provide: ProductPreservativesService, useValue: {} },
+                { provide: ProductProcessValidationsService, useValue: {} },
+                { provide: ClientRecordsService, useValue: { getAllClientRecords: () => of([]) } },
+                { provide: ProductSpecificationsService, useValue: {} },
+                { provide: ProductPackagingComponentsService, useValue: {} },
+                { provide: BatchRecordsService, useValue: {} },
+                { provide: DeviationsService, useValue: {} },
+                { provide: ChangeControlFormsService, useValue: {} },
+            ],
+            schemas: [CUSTOM_ELEMENTS_SCHEMA],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(ProductDetailFormComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+    });
+
+    it('should render text input for dosageForm field', () => {
+        const dosageInput = fixture.nativeElement.querySelector('input[formControlName="dosageForm"]');
+        expect(dosageInput).toBeTruthy();
+    });
+
+    it('should not render dosageForm dropdown', () => {
+        const dosageDropdown = fixture.nativeElement.querySelector('p-dropdown[formControlName="dosageForm"]');
+        expect(dosageDropdown).toBeNull();
+    });
+
+    it('should show placeholder with examples', () => {
+        const dosageInput = fixture.nativeElement.querySelector('input[formControlName="dosageForm"]');
+        expect(dosageInput?.placeholder).toContain('Tablet');
+        expect(dosageInput?.placeholder).toContain('Capsule');
+    });
+});
