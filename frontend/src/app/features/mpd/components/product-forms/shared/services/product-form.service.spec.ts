@@ -74,3 +74,72 @@ describe('ProductFormService - Size field', () => {
         expect(form.get('size')!.valid).toBeTrue();
     });
 });
+
+describe('ProductFormService - dosageForm field', () => {
+    let service: ProductFormService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, HttpClientTestingModule],
+            providers: [
+                ProductFormService,
+                { provide: ProductService, useValue: {} },
+                { provide: ProductTestingRequirementsService, useValue: {} },
+                { provide: ProductSampleRequirementsService, useValue: {} },
+                { provide: ProductPreservativesService, useValue: {} },
+                { provide: ProductProcessValidationsService, useValue: {} },
+                { provide: ClientRecordsService, useValue: {} },
+                { provide: ProductSpecificationsService, useValue: {} },
+                { provide: ProductPackagingComponentsService, useValue: {} },
+                { provide: BatchRecordsService, useValue: {} },
+                { provide: DeviationsService, useValue: {} },
+                { provide: ChangeControlFormsService, useValue: {} },
+            ],
+        });
+
+        service = TestBed.inject(ProductFormService);
+    });
+
+    it('should create form with dosageForm as text control', () => {
+        const form = service.createFullProductForm();
+
+        expect(form.get('dosageForm')).toBeTruthy();
+        form.get('dosageForm')!.setValue('Tablet');
+        expect(form.get('dosageForm')!.value).toBe('Tablet');
+    });
+
+    it('should validate dosageForm maxLength of 30', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('a'.repeat(31));
+        expect(form.get('dosageForm')!.valid).toBeFalse();
+
+        form.get('dosageForm')!.setValue('a'.repeat(30));
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should validate dosageForm allows only alphanumeric characters', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Tablet500');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should reject dosageForm with special characters', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Film-Coated');
+        expect(form.get('dosageForm')!.valid).toBeFalse();
+    });
+
+    it('should accept empty dosageForm', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should not have dosageFormOptions property', () => {
+        expect((service as any).dosageFormOptions).toBeUndefined();
+    });
+});
