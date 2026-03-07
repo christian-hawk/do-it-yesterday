@@ -270,39 +270,12 @@ interface ShipmentDetail {
                             </div>
                         </div>
 
-                        <!-- Step 2: Link Product (only show after Step 1 is complete) -->
-                        <div *ngIf="isReceivingReportValidated()" class="border-1 rounded-lg overflow-hidden shadow-qc p-6"
-                             [ngClass]="{
-                                'border-amber-300 bg-amber-50': !shipment.productId,
-                                'border-green-300 bg-green-50': shipment.productId
-                             }">
-                            <div class="flex items-start gap-3 mb-4">
-                                <div class="text-2xl">
-                                    {{ !shipment.productId ? '🔗' : '✅' }}
-                                </div>
-                                <div class="flex-1">
-                                    <h3 class="text-lg font-semibold mb-2">
-                                        Step 2: Link Product
-                                        <span *ngIf="!shipment.productId" class="text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-700 ml-2">Required</span>
-                                        <span *ngIf="shipment.productId" class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700 ml-2">✓ COMPLETED</span>
-                                    </h3>
-                                    <p class="text-sm mb-3" [ngClass]="shipment.productId ? 'text-green-800' : 'text-amber-800'">
-                                        {{ shipment.productId ? 'Product linked successfully.' : 'Product will be automatically linked when the COA is validated.' }}
-                                    </p>
-                                    <div *ngIf="shipment?.product" class="p-3 bg-white border border-neutral-200 rounded-lg">
-                                        <p class="text-sm font-medium">{{ shipment.product?.productName }}{{ shipment.product?.size ? ' - ' + shipment.product?.size : '' }}</p>
-                                        <p class="text-xs text-neutral-600">DIN/NPN: {{ shipment.product?.din || shipment.product?.npn || 'N/A' }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Step 3: Generate Forms (only show after product is linked) -->
+                        <!-- Step 2: Generate Forms (only show after product is linked) -->
                         <div *ngIf="shipment?.productId" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <div class="flex items-start gap-3 mb-4">
                                 <div class="text-2xl">📝</div>
                                 <div class="flex-1">
-                                    <h3 class="text-lg font-semibold mb-2">Step 3: Generate Forms</h3>
+                                    <h3 class="text-lg font-semibold mb-2">Step 2: Generate Forms</h3>
                                     <p class="text-sm text-neutral-600 mb-4">Generate required forms for sample requests and test reports.</p>
                                 </div>
                             </div>
@@ -387,12 +360,12 @@ interface ShipmentDetail {
                             </div>
                         </div>
 
-                        <!-- Step 4: Fill Overview Form & Upload Documents -->
+                        <!-- Step 3: Fill Overview Form & Upload Documents -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <div class="flex items-start gap-3 mb-4">
                                 <div class="text-2xl">📄</div>
                                 <div class="flex-1">
-                                    <h3 class="text-lg font-semibold mb-2">Step 4: Fill Overview Form & Upload Additional Documents</h3>
+                                    <h3 class="text-lg font-semibold mb-2">Step 3: Fill Overview Form & Upload Additional Documents</h3>
                                     <p class="text-sm text-neutral-600 mb-4">Complete the disposition details and upload any remaining required documents.</p>
 
                                     <!-- Export Overview PDF Button -->
@@ -410,14 +383,6 @@ interface ShipmentDetail {
                                                         </span>
                                                         <span [ngClass]="isReceivingReportValidated() ? 'text-green-700' : 'text-amber-700'">
                                                             Step 1: First document uploaded and validated
-                                                        </span>
-                                                    </div>
-                                                    <div class="flex items-center gap-2 text-xs">
-                                                        <span [ngClass]="shipment.productId ? 'text-green-600' : 'text-amber-600'">
-                                                            {{ shipment.productId ? '✓' : '○' }}
-                                                        </span>
-                                                        <span [ngClass]="shipment.productId ? 'text-green-700' : 'text-amber-700'">
-                                                            Step 2: Product linked to shipment
                                                         </span>
                                                     </div>
                                                     <div class="flex items-center gap-2 text-xs">
@@ -4250,7 +4215,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return false;
     }
 
-    getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
+    getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.acceptedValueText || f.acceptedValueDate || f.acceptedValueNumber || f.valueText || f.valueDate || f.valueNumber): string | null {
         if (!this.shipment?.documents) return null;
 
         const doc = this.shipment.documents.find(d => d.type === documentType && d.parseStatus === 'Parsed');
@@ -4267,7 +4232,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      * Search for a field value across all documents using multiple possible field keys.
      * Returns the first non-empty value found.
      */
-    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
+    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.acceptedValueText || f.acceptedValueDate || f.acceptedValueNumber || f.valueText || f.valueDate || f.valueNumber): string | null {
         // Check if this is a lot number field search
         const isLotNumberField = fieldKeys.some(key =>
             key.includes('lot') || key.includes('batch')
@@ -4921,8 +4886,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Check all requirements for exporting overview PDF
         return (
             this.isReceivingReportValidated() &&    // Step 1: Document uploaded and validated
-            !!this.shipment?.productId &&           // Step 2: Product linked
-            this.hasRequiredDocumentsProvided() &&  // Step 4: Documents Provided section filled
+            !!this.shipment?.productId &&           // Product linked (set during disposition creation)
+            this.hasRequiredDocumentsProvided() &&  // Step 3: Documents Provided section filled
             this.getDispositionInconsistencies().length === 0  // No disposition checklist inconsistencies
         );
     }
