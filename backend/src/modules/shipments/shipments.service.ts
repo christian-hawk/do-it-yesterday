@@ -2994,11 +2994,20 @@ export class ShipmentsService {
         }
 
         // Run validations for each field
+        // Track which validation types have already passed to avoid duplicate warnings
+        // from multiple fields that map to the same validation (e.g. lot_number + metadata.batch_lot_number)
+        const passedValidationTypes = new Set<ValidationType>();
         this.logger.log(`\n🔍 Checking which fields have validations...`);
         for (const field of fields) {
             const validationType = validationMap[field.field_key];
 
             if (validationType) {
+                // If this validation type already passed for another field, skip to avoid stale warnings
+                if (passedValidationTypes.has(validationType)) {
+                    this.logger.log(`   ⏭️  "${field.field_key}" → skipped (${validationType} already passed for another field)`);
+                    continue;
+                }
+
                 this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
                 const value = field.value_text || field.value_number || field.value_date;
                 const isSpecField =
@@ -3007,13 +3016,16 @@ export class ShipmentsService {
 
                 if (value || isSpecField) {
                     try {
-                        await this.fieldValidationService.validateField(
+                        const result = await this.fieldValidationService.validateField(
                             documentId,
                             field.field_key,
                             value ?? '',
                             validationType,
                         );
                         validationCount++;
+                        if (result.isValid) {
+                            passedValidationTypes.add(validationType);
+                        }
                     } catch (error) {
                         // TODO: Revisit this - should we abort validation for the whole document if one field fails?
                         // For now, we log the error and continue with other fields.
@@ -3265,6 +3277,7 @@ export class ShipmentsService {
                 product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
 
                 // Lot number validations
+                'metadata.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 'metadata.manufacturer_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,

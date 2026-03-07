@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, ViewChildren, QueryList } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ViewChildren, QueryList, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -2439,7 +2439,8 @@ interface ShipmentDetail {
                                 [showRefreshButton]="true"
                                 [showHeader]="true"
                                 [showIssues]="true"
-                                [showSuggestions]="true">
+                                [showSuggestions]="true"
+                                [refreshTrigger]="shipmentValidationRefreshTrigger">
                             </qc-validation-display>
                         </div>
                     </p-tabPanel>
@@ -2683,6 +2684,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly primeDialogService = inject(PrimeDialogService);
     private readonly mlJobStatusService = inject(MLJobStatusService);
     private readonly messageService = inject(MessageService);
+    private readonly ngZone = inject(NgZone);
 
     @ViewChildren(ValidationDisplayComponent) validationDisplays!: QueryList<ValidationDisplayComponent>;
 
@@ -2719,6 +2721,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     isRevalidatingAll = false;
     isAcceptingDocument: Record<string, boolean> = {};
     validationBadgeRefreshTrigger: Record<string, number> = {};
+    shipmentValidationRefreshTrigger = 0;
     tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
     tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     expandedReplacedDocs: Record<string, boolean> = {};  // Track which documents have their previous versions expanded
@@ -3115,6 +3118,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             }
 
             this.validationService.clearShipmentCache(this.shipment.id);
+            this.reloadValidationForDocument(''); // reloads shipment-level display
         } catch (err) {
             console.error('Failed to revalidate shipment documents:', err);
         } finally {
@@ -3324,12 +3328,15 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     reloadValidationForDocument(documentId: string): void {
         if (!this.validationDisplays) return;
 
-        const validationDisplay = this.validationDisplays.find(
-            display => display.documentId === documentId && display.shipmentId === this.id
-        );
-
-        if (validationDisplay) {
-            validationDisplay.reloadValidations();
+        for (const display of this.validationDisplays) {
+            if (display.documentId === documentId && display.shipmentId === this.id) {
+                display.reloadValidations();
+            }
+            // Also reload the shipment-level display (Validations tab) which has no documentId
+            if (!display.documentId && display.shipmentId === this.id) {
+                this.validationService.clearShipmentCache(this.id!);
+                display.reloadValidations();
+            }
         }
     }
 
@@ -3985,18 +3992,24 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     // Reset table change tracking
                     this.tablesChanged[docId] = false;
 
-                    // Single re-validation after update, then refresh UI
+                    // Re-validate the entire shipment so stale lot/cross-document warnings
+                    // from other documents are also cleared and reflect the current state.
                     if (this.shipment) {
                         try {
-                            await firstValueFrom(this.validationService.validateDocument(this.shipment.id, docId));
+                            await firstValueFrom(this.validationService.validateShipment(this.shipment.id));
                         } catch (validationError) {
                             console.error('Error during automatic re-validation:', validationError);
                         }
                     }
 
-                    this.isAcceptingDocument[docId] = false;
-                    this.reloadValidationForDocument(docId);
-                    this.load();
+                    this.ngZone.run(() => {
+                        this.isAcceptingDocument[docId] = false;
+                        this.validationService.clearShipmentCache(this.id!);
+                        this.validationService.clearDocumentCache(this.id!, docId);
+                        this.validationBadgeRefreshTrigger = { ...this.validationBadgeRefreshTrigger, [docId]: Date.now() };
+                        this.shipmentValidationRefreshTrigger = Date.now();
+                        this.load();
+                    });
                 },
                 error: async (error) => {
                     this.isAcceptingDocument[docId] = false;
