@@ -68,4 +68,12 @@ describe('ProductSpecificationsComponent', () => {
         const labelTexts = Array.from(labels).map((l: any) => l.textContent.trim());
         expect(labelTexts).toContain('Batch Size');
     });
+
+    it('should not render "Revision Date" in dialog form', () => {
+        component.openCreateDialog();
+        fixture.detectChanges();
+        const labels = fixture.nativeElement.querySelectorAll('label');
+        const labelTexts = Array.from(labels).map((l: any) => l.textContent.trim());
+        expect(labelTexts).not.toContain('Revision Date');
+    });
 });
