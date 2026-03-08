@@ -293,7 +293,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
                 if (this.isEditing && this.editingId) {
                     const updated: ProductSpecification = {
                         ...(this.displayedSpecifications.find((s) => s.id === this.editingId) as ProductSpecification),
-                        ...(specData as any),
+                        ...formValue,
                         id: this.editingId,
                         productId: this.productId || '',
                         updatedAt: new Date(),
@@ -301,11 +301,11 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
                     this.localSpecificationUpdated.emit(updated);
                 } else {
                     const created: ProductSpecification = {
-                        ...(specData as any),
+                        ...formValue,
                         id: 'temp-' + Date.now(),
                         productId: this.productId || '',
-                        isCurrentVersion: specData.isCurrentVersion ?? true,
-                        regulatoryReviewRequired: specData.regulatoryReviewRequired ?? false,
+                        isCurrentVersion: formValue.isCurrentVersion ?? true,
+                        regulatoryReviewRequired: formValue.regulatoryReviewRequired ?? false,
                         createdAt: new Date(),
                         updatedAt: new Date(),
                     };
