@@ -287,6 +287,7 @@ interface ProcessingJob {
                                     [showIcon]="true"
                                     styleClass="w-full"
                                     dateFormat="yy-mm-dd"
+                                    appendTo="body"
                                 />
                             </div>
                             <div class="flex items-end">
