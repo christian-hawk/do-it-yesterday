@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, IsIn } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, IsIn } from 'class-validator';
 
 export class PaginationQueryDto {
     @IsOptional()
@@ -34,4 +34,9 @@ export class PaginationQueryDto {
     @IsString()
     @IsIn(['ASC', 'DESC'])
     sortOrder?: 'ASC' | 'DESC' = 'ASC';
+
+    @IsOptional()
+    @Type(() => Boolean)
+    @IsBoolean()
+    withDeleted?: boolean;
 }

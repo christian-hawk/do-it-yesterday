@@ -33,7 +33,8 @@ import {
     PaginationQueryDto,
 } from '@qc/shared/dto/backend';
 
-import { plainToInstance } from 'class-transformer';
+import { Expose, plainToInstance, Type } from 'class-transformer';
+import { IsBoolean, IsOptional } from 'class-validator';
 import {
     PaginatedResult,
     ApiPaginatedResponse,
@@ -44,6 +45,19 @@ import {
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
 import { UserBasicInfo } from '@qc/modules/users/interfaces';
 import { ProductService } from '@qc/modules/products/services';
+
+class ClientInformationRecordsQueryDto extends PaginationQueryDto {
+    @IsOptional()
+    @Type(() => Boolean)
+    @IsBoolean()
+    declare withDeleted?: boolean;
+}
+
+class ClientInformationRecordListResponseDto extends ClientInformationRecordResponseDto {
+    @Expose()
+    @Type(() => Date)
+    declare deletedAt?: Date | null;
+}
 
 @ApiTags('Client Information Records')
 @Controller('client-information-records')
@@ -117,20 +131,21 @@ export class ClientInformationRecordsController {
     })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     async findAll(
-        @Query() paginationQuery: PaginationQueryDto,
+        @Query() paginationQuery: ClientInformationRecordsQueryDto,
         @GetCurrentUser() user: UserBasicInfo,
     ): Promise<PaginatedResult<ClientInformationRecordResponseDto>> {
         const result = await this.clientInformationRecordService.findAll(
             paginationQuery.page,
             paginationQuery.limit,
             paginationQuery.documentNumber,
+            paginationQuery.withDeleted,
             user.id,
             user.role,
         );
         return {
             ...result,
             items: result.items.map((clientRecord) =>
-                plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
+                plainToInstance(ClientInformationRecordListResponseDto, clientRecord, {
                     excludeExtraneousValues: true,
                 }),
             ),

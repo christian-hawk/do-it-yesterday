@@ -108,8 +108,15 @@ export class ClientRecordsService {
         );
     }
 
-    getClientRecords(page: number = 1, limit: number = 100): Observable<ResponsePaginatedWrapper<ClientRecord>> {
-        const params = new HttpParams().set('page', page.toString()).set('limit', limit.toString());
+    getClientRecords(
+        page: number = 1,
+        limit: number = 100,
+        withDeleted?: boolean,
+    ): Observable<ResponsePaginatedWrapper<ClientRecord>> {
+        let params = new HttpParams().set('page', page.toString()).set('limit', limit.toString());
+        if (withDeleted === true) {
+            params = params.set('withDeleted', 'true');
+        }
         return this.http.get<ResponsePaginatedWrapper<ClientRecord>>(this.apiUrl, { params });
     }
 
