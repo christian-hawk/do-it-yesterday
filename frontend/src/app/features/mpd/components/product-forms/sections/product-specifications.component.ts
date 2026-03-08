@@ -56,7 +56,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     <tr>
                         <th>Type</th>
                         <th>Document Number or Ref. Number</th>
-                        <th>Revision</th>
+                        <th>Revision Number</th>
                         <th>Date</th>
                         <th>Description</th>
                         <th *ngIf="!readonly" class="w-30">Actions</th>
@@ -128,12 +128,12 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     </div>
 
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Revision</label>
+                        <label class="block text-sm mb-1">Revision Number</label>
                         <input pInputText formControlName="revision" placeholder="e.g., Rev. 01" class="w-full" />
                     </div>
 
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Related Quantity</label>
+                        <label class="block text-sm mb-1">Batch Size</label>
                         <input pInputText formControlName="relatedSpecQty" placeholder="e.g., 800 kg" class="w-full" />
                     </div>
 
