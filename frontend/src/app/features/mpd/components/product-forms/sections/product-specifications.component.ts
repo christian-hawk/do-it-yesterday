@@ -296,7 +296,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
                         ...(specData as any),
                         id: this.editingId,
                         productId: this.productId || '',
-                        effectiveDate: specData.effectiveDate ? (specData.effectiveDate as any) : undefined,
                         updatedAt: new Date(),
                     };
                     this.localSpecificationUpdated.emit(updated);
@@ -305,7 +304,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
                         ...(specData as any),
                         id: 'temp-' + Date.now(),
                         productId: this.productId || '',
-                        effectiveDate: specData.effectiveDate ? (specData.effectiveDate as any) : undefined,
                         isCurrentVersion: specData.isCurrentVersion ?? true,
                         regulatoryReviewRequired: specData.regulatoryReviewRequired ?? false,
                         createdAt: new Date(),
