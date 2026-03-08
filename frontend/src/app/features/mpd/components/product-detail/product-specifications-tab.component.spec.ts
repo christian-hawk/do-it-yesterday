@@ -27,4 +27,37 @@ describe('ProductSpecificationsTabComponent', () => {
         const text = fixture.nativeElement.textContent;
         expect(text).toContain('Document Number or Reference Number');
     });
+
+    it('should render "Revision Number" label when spec has revision', () => {
+        component.isLoading.set(false);
+        component.specifications.set([
+            { id: '1', productId: 'test-id', specificationType: 'Test', documentNumber: 'DOC-001', revision: 'Rev. 01' } as any,
+        ]);
+        fixture.detectChanges();
+
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Revision Number');
+    });
+
+    it('should render "Batch Size" label when spec has relatedSpecQty', () => {
+        component.isLoading.set(false);
+        component.specifications.set([
+            { id: '1', productId: 'test-id', specificationType: 'Test', documentNumber: 'DOC-001', relatedSpecQty: '800 kg' } as any,
+        ]);
+        fixture.detectChanges();
+
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Batch Size');
+    });
+
+    it('should not render "Revision Date" label', () => {
+        component.isLoading.set(false);
+        component.specifications.set([
+            { id: '1', productId: 'test-id', specificationType: 'Test', documentNumber: 'DOC-001', revisionDate: '2024-01-15' } as any,
+        ]);
+        fixture.detectChanges();
+
+        const text = fixture.nativeElement.textContent;
+        expect(text).not.toContain('Revision Date');
+    });
 });
