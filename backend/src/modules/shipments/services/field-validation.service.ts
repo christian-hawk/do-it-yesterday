@@ -911,7 +911,8 @@ export class FieldValidationService {
         }
 
         // Batch validate with LLM if we have any valid test cases
-        if (batchTestCases.length > 0) {
+        const llmEnabled = process.env.ENABLE_LLM_VALIDATION !== 'false';
+        if (batchTestCases.length > 0 && llmEnabled) {
             this.logger.log(
                 `Batch validating ${batchTestCases.length} test results using LLM for document ${documentId}`,
             );
@@ -1002,6 +1003,41 @@ export class FieldValidationService {
                             suggestions: ['Please retry validation'],
                         });
                     }
+                }
+            }
+        } else if (batchTestCases.length > 0 && !llmEnabled) {
+            this.logger.log(
+                `LLM validation disabled. Running rule-based validation for ${batchTestCases.length} test cases.`,
+            );
+            for (const testCase of batchTestCases) {
+                try {
+                    const comparison = await this.compareTestResultToSpecification(
+                        testCase.specification,
+                        testCase.result,
+                        testCase.units,
+                        true,
+                    );
+                    results.set(testCase.fieldKey, {
+                        isValid: comparison.isValid,
+                        confidence: comparison.confidence,
+                        issues: comparison.issues,
+                        suggestions: comparison.suggestions,
+                    });
+                } catch (err) {
+                    this.logger.error(`Rule-based validation failed for ${testCase.fieldKey}: ${err.message}`);
+                    results.set(testCase.fieldKey, {
+                        isValid: false,
+                        confidence: 'low',
+                        issues: [
+                            {
+                                severity: 'warning',
+                                field: 'test_result',
+                                message: 'Validation failed due to system error',
+                                autoFixable: false,
+                            },
+                        ],
+                        suggestions: ['Please retry validation'],
+                    });
                 }
             }
         }
@@ -1755,7 +1791,7 @@ export class FieldValidationService {
             };
         }
 
-        if (skipLlm) {
+        if (skipLlm || process.env.ENABLE_LLM_VALIDATION === 'false') {
             return this.ruleBasedValidation(specification, result, units, spec, res);
         }
 
@@ -3073,6 +3109,9 @@ export class FieldValidationService {
         actualValue: any,
     ): Promise<void> {
         try {
+            // Delete previous results for this exact (documentId, fieldKey, validationType) before storing new ones
+            await this.validationsRepo.delete({ documentId, fieldKey, validationType });
+
             // Store each issue as a separate validation record
             if (result.issues.length > 0) {
                 for (const issue of result.issues) {

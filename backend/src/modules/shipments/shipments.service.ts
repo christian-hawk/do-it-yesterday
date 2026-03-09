@@ -40,6 +40,7 @@ import { DeviationsService } from '@qc/modules/products/services/deviations.serv
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
+    productId?: string; // Product UUID
     lotNumbers?: string[];
     shipmentRef?: string;
     projectStatus?: string;
@@ -156,6 +157,7 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
+        // Validation: Product is required
         const now = new Date();
         const client = await this.shipmentsRepository.manager.query(
             `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
@@ -163,8 +165,28 @@ export class ShipmentsService {
         );
         const customerName: string | null = client[0]?.client_name || null;
 
+        if (payload.productId) {
+            // Validate product exists and belongs to the customer
+            const productCheck = await this.shipmentsRepository.manager.query(
+                `SELECT p.id, p.product_name, p.size
+                 FROM products p
+                 INNER JOIN client_information_record_products cirp
+                    ON cirp.product_id = p.id
+                 WHERE p.id = $1
+                    AND cirp.client_information_record_id = $2
+                    AND p.deleted_at IS NULL
+                 LIMIT 1`,
+                [payload.productId, payload.customer],
+            );
+
+            if (!productCheck || productCheck.length === 0) {
+                throw new BadRequestException('Product not found or does not belong to the selected customer');
+            }
+        }
+
         const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
+            productId: payload.productId || null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
@@ -2972,11 +2994,20 @@ export class ShipmentsService {
         }
 
         // Run validations for each field
+        // Track which validation types have already passed to avoid duplicate warnings
+        // from multiple fields that map to the same validation (e.g. lot_number + metadata.batch_lot_number)
+        const passedValidationTypes = new Set<ValidationType>();
         this.logger.log(`\n🔍 Checking which fields have validations...`);
         for (const field of fields) {
             const validationType = validationMap[field.field_key];
 
             if (validationType) {
+                // If this validation type already passed for another field, skip to avoid stale warnings
+                if (passedValidationTypes.has(validationType)) {
+                    this.logger.log(`   ⏭️  "${field.field_key}" → skipped (${validationType} already passed for another field)`);
+                    continue;
+                }
+
                 this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
                 const value = field.value_text || field.value_number || field.value_date;
                 const isSpecField =
@@ -2985,13 +3016,16 @@ export class ShipmentsService {
 
                 if (value || isSpecField) {
                     try {
-                        await this.fieldValidationService.validateField(
+                        const result = await this.fieldValidationService.validateField(
                             documentId,
                             field.field_key,
                             value ?? '',
                             validationType,
                         );
                         validationCount++;
+                        if (result.isValid) {
+                            passedValidationTypes.add(validationType);
+                        }
                     } catch (error) {
                         // TODO: Revisit this - should we abort validation for the whole document if one field fails?
                         // For now, we log the error and continue with other fields.
@@ -3243,6 +3277,7 @@ export class ShipmentsService {
                 product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
 
                 // Lot number validations
+                'metadata.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 'metadata.manufacturer_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
@@ -3962,14 +3997,24 @@ export class ShipmentsService {
             );
         }
 
+        // Get lot numbers from lots table
+        const shipmentLots = await this.lotsRepository.find({
+            where: { shipmentId: shipment.id },
+        });
+        const shipmentLotNumbers = shipmentLots.map((lot) => lot.lotNumber).filter(Boolean);
+
+        // Also check parsed fields from documents
         const allParsedFields = (shipment.documents || []).flatMap((d: any) => d.fields || []);
         const lotNumberFields = allParsedFields.filter(
             (f: any) =>
                 (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
-        const lotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
-        const batchLotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+        const documentLotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
+
+        // Combine lot numbers from both sources
+        const allLotNumbers = [...new Set([...shipmentLotNumbers, ...documentLotNumbers])];
+        const batchLotNumber = allLotNumbers.length > 0 ? allLotNumbers.join(', ') : 'N/A';
 
         const products = await Promise.all(
             productIds.map(async (productId) => {
