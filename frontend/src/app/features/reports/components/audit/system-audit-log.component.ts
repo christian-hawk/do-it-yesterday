@@ -1,10 +1,10 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
+import { TableModule, Table } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CalendarModule } from 'primeng/calendar';
@@ -199,6 +199,7 @@ import { AuditLogService, AuditLog } from '@/app/core/services';
 
                     <!-- Data Table -->
                     <p-table
+                        #dt
                         [value]="filteredLogs()"
                         [paginator]="true"
                         [rows]="20"
@@ -435,6 +436,8 @@ import { AuditLogService, AuditLog } from '@/app/core/services';
     `,
 })
 export class SystemAuditLogComponent implements OnInit {
+    @ViewChild('dt') dt!: Table;
+
     private auditLogService = inject(AuditLogService);
     private messageService = inject(MessageService);
     private fb = inject(FormBuilder);
@@ -524,6 +527,7 @@ export class SystemAuditLogComponent implements OnInit {
 
         this.filterForm.valueChanges.subscribe(() => {
             this.applyFilters();
+            if (this.dt) this.dt.first = 0;
         });
     }
 
