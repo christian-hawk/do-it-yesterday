@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type, Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
-import { Expose } from 'class-transformer';
+import { Expose, Transform, Type } from 'class-transformer';
+import { IsArray, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class DocumentComparisonQueryDto {
     @ApiProperty({ required: false, description: 'Page number', example: 1 })
@@ -55,8 +54,6 @@ export class DocumentComparisonQueryDto {
 
     @ApiProperty({ required: false, description: 'Filter documents with/without file paths', example: true })
     @IsOptional()
-    @Type(() => Boolean)
-    @IsBoolean()
     hasFilePath?: boolean;
 }
 
