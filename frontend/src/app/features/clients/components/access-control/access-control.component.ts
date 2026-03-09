@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -269,6 +269,7 @@ export class AccessControlComponent implements OnInit {
     loadingClients = signal<boolean>(false);
     grantingAccess = signal<boolean>(false);
     showGrantDialog = signal<boolean>(false);
+    filterValues = signal<{ searchTerm: string; roleFilter: string; clientFilter: string }>({ searchTerm: '', roleFilter: '', clientFilter: '' });
 
     // Forms
     searchForm: FormGroup;
@@ -308,8 +309,12 @@ export class AccessControlComponent implements OnInit {
     }
 
     private setupSearchForm(): void {
-        this.searchForm.valueChanges.subscribe(() => {
-            // Filtering is handled by the filteredAccessList getter
+        this.searchForm.valueChanges.subscribe((values) => {
+            this.filterValues.set({
+                searchTerm: values.searchTerm || '',
+                roleFilter: values.roleFilter || '',
+                clientFilter: values.clientFilter || '',
+            });
         });
     }
 
@@ -414,10 +419,9 @@ export class AccessControlComponent implements OnInit {
         }
     }
 
-    filteredAccessList(): UserClientAccess[] {
-        const searchTerm = this.searchForm.get('searchTerm')?.value?.toLowerCase() || '';
-        const roleFilter = this.searchForm.get('roleFilter')?.value || '';
-        const clientFilter = this.searchForm.get('clientFilter')?.value || '';
+    filteredAccessList = computed<UserClientAccess[]>(() => {
+        const { searchTerm: rawSearch, roleFilter, clientFilter } = this.filterValues();
+        const searchTerm = rawSearch?.toLowerCase() || '';
         const isAdmin = this.currentUserRole === UserRole.SYSTEM_ADMIN;
 
         // Build the set of accessible client IDs from the loaded clients list
@@ -436,16 +440,16 @@ export class AccessControlComponent implements OnInit {
             }
 
             const matchesSearch = !searchTerm ||
-                access.userName.toLowerCase().includes(searchTerm) ||
-                access.userEmail.toLowerCase().includes(searchTerm) ||
-                access.clientName.toLowerCase().includes(searchTerm);
+                (access.userName?.toLowerCase() || '').includes(searchTerm) ||
+                (access.userEmail?.toLowerCase() || '').includes(searchTerm) ||
+                (access.clientName?.toLowerCase() || '').includes(searchTerm);
 
             const matchesRole = !roleFilter || access.userRole === roleFilter;
             const matchesClient = !clientFilter || access.clientId === clientFilter;
 
             return matchesSearch && matchesRole && matchesClient;
         });
-    }
+    });
 
     showGrantAccessDialog(): void {
         this.grantAccessForm.reset();
