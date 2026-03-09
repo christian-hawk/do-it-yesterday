@@ -159,7 +159,7 @@ export class ShipmentsService {
 
         // Non-admins can only create dispositions for clients they are assigned to
         const requestingUser = (req as any)?.user;
-        if (requestingUser && requestingUser.role !== UserRole.SYSTEM_ADMIN) {
+        if (!requestingUser || requestingUser.role !== UserRole.SYSTEM_ADMIN) {
             const [accessRows] = await this.shipmentsRepository.manager.query(
                 `SELECT 1 FROM user_client_access
                  WHERE user_id = $1 AND client_information_record_id = $2
