@@ -144,7 +144,7 @@ export class ShipmentsService {
         private readonly qualityReviewRepository: Repository<QualityReviewEntity>,
         @InjectRepository(FinalDispositionEntity)
         private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
-    ) { }
+    ) {}
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: Customer is required
@@ -159,7 +159,10 @@ export class ShipmentsService {
 
         // Non-admins can only create dispositions for clients they are assigned to
         const requestingUser = (req as any)?.user;
-        if (!requestingUser || requestingUser.role !== UserRole.SYSTEM_ADMIN) {
+        if (!requestingUser) {
+            throw new ForbiddenException('You do not have access to create a disposition for this client');
+        }
+        if (requestingUser.role !== UserRole.SYSTEM_ADMIN) {
             const [accessRows] = await this.shipmentsRepository.manager.query(
                 `SELECT 1 FROM user_client_access
                  WHERE user_id = $1 AND client_information_record_id = $2
