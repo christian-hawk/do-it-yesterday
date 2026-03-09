@@ -6,6 +6,7 @@ import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/de
 import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { PackagingComponentsService } from '../services';
 import { PackagingComponentsEntity } from '../entities';
+import { CreatePackagingComponentDto, UpdatePackagingComponentDto } from '../dto/packaging-component.dto';
 
 @ApiTags('Packaging Components')
 @Controller('packaging-components')
@@ -16,12 +17,12 @@ export class PackagingComponentsController {
 
     @Post()
     @ApiOperation({ summary: 'Create a new packaging component' })
-    @ApiBody({ type: PackagingComponentsEntity })
+    @ApiBody({ type: CreatePackagingComponentDto })
     @ApiResourceResponse(PackagingComponentsEntity, {
         status: 201,
         description: 'Packaging component created successfully',
     })
-    async create(@Body() createDto: Partial<PackagingComponentsEntity>): Promise<PackagingComponentsEntity> {
+    async create(@Body() createDto: CreatePackagingComponentDto): Promise<PackagingComponentsEntity> {
         return await this.packagingComponentsService.create(createDto);
     }
 
@@ -59,11 +60,11 @@ export class PackagingComponentsController {
     @Patch(':id')
     @ApiOperation({ summary: 'Update a packaging component' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
-    @ApiBody({ type: PackagingComponentsEntity })
+    @ApiBody({ type: UpdatePackagingComponentDto })
     @ApiResourceResponse(PackagingComponentsEntity, { description: 'Packaging component updated successfully' })
     async update(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body() updateDto: Partial<PackagingComponentsEntity>,
+        @Body() updateDto: UpdatePackagingComponentDto,
     ): Promise<PackagingComponentsEntity> {
         return await this.packagingComponentsService.update(id, updateDto);
     }

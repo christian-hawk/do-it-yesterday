@@ -40,6 +40,7 @@ import { DeviationsService } from '@qc/modules/products/services/deviations.serv
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
+    productId?: string; // Product UUID
     lotNumbers?: string[];
     shipmentRef?: string;
     projectStatus?: string;
@@ -177,8 +178,28 @@ export class ShipmentsService {
         );
         const customerName: string | null = client[0]?.client_name || null;
 
+        if (payload.productId) {
+            // Validate product exists and belongs to the customer
+            const productCheck = await this.shipmentsRepository.manager.query(
+                `SELECT p.id, p.product_name, p.size
+                 FROM products p
+                 INNER JOIN client_information_record_products cirp
+                    ON cirp.product_id = p.id
+                 WHERE p.id = $1
+                    AND cirp.client_information_record_id = $2
+                    AND p.deleted_at IS NULL
+                 LIMIT 1`,
+                [payload.productId, payload.customer],
+            );
+
+            if (!productCheck || productCheck.length === 0) {
+                throw new BadRequestException('Product not found or does not belong to the selected customer');
+            }
+        }
+
         const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
+            productId: payload.productId || null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
@@ -3107,11 +3128,20 @@ export class ShipmentsService {
         }
 
         // Run validations for each field
+        // Track which validation types have already passed to avoid duplicate warnings
+        // from multiple fields that map to the same validation (e.g. lot_number + metadata.batch_lot_number)
+        const passedValidationTypes = new Set<ValidationType>();
         this.logger.log(`\n🔍 Checking which fields have validations...`);
         for (const field of fields) {
             const validationType = validationMap[field.field_key];
 
             if (validationType) {
+                // If this validation type already passed for another field, skip to avoid stale warnings
+                if (passedValidationTypes.has(validationType)) {
+                    this.logger.log(`   ⏭️  "${field.field_key}" → skipped (${validationType} already passed for another field)`);
+                    continue;
+                }
+
                 this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
                 const value = field.value_text || field.value_number || field.value_date;
                 const isSpecField =
@@ -3120,13 +3150,16 @@ export class ShipmentsService {
 
                 if (value || isSpecField) {
                     try {
-                        await this.fieldValidationService.validateField(
+                        const result = await this.fieldValidationService.validateField(
                             documentId,
                             field.field_key,
                             value ?? '',
                             validationType,
                         );
                         validationCount++;
+                        if (result.isValid) {
+                            passedValidationTypes.add(validationType);
+                        }
                     } catch (error) {
                         // TODO: Revisit this - should we abort validation for the whole document if one field fails?
                         // For now, we log the error and continue with other fields.
@@ -3378,6 +3411,7 @@ export class ShipmentsService {
                 product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
 
                 // Lot number validations
+                'metadata.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 'metadata.manufacturer_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
@@ -3772,6 +3806,27 @@ export class ShipmentsService {
             console.log(`✅ Marked document ${oldDocId} as replaced by ${newDocId}`);
         }
 
+        // Preserve ML-synced fields (number, isExtracted) on deviation/rework entries.
+        // The frontend may have stale state if an ML callback synced a deviation number
+        // between the last load and this save. We merge by documentId.
+        const deviationArrayKeys = ['fabricator_deviations', 'fabricator_reworks', 'lab_deviations'];
+        const existingProvisions = currentProvision?.data || {};
+        for (const arrKey of deviationArrayKeys) {
+            const incomingArr = data[arrKey];
+            const existingArr = existingProvisions[arrKey];
+            if (!Array.isArray(incomingArr) || !Array.isArray(existingArr)) continue;
+
+            for (const entry of incomingArr) {
+                if (!entry.documentId) continue;
+                const existing = existingArr.find((e: any) => e.documentId === entry.documentId);
+                if (existing?.number && !entry.number) {
+                    entry.number = existing.number;
+                    entry.isExtracted = existing.isExtracted ?? false;
+                    this.logger.log(`[ProvisionSave] Preserved ML-synced number "${existing.number}" for ${arrKey} documentId=${entry.documentId}`);
+                }
+            }
+        }
+
         // Update the JSONB column
         await this.shipmentsRepository.manager.query(
             `UPDATE shipments
@@ -4076,14 +4131,24 @@ export class ShipmentsService {
             );
         }
 
+        // Get lot numbers from lots table
+        const shipmentLots = await this.lotsRepository.find({
+            where: { shipmentId: shipment.id },
+        });
+        const shipmentLotNumbers = shipmentLots.map((lot) => lot.lotNumber).filter(Boolean);
+
+        // Also check parsed fields from documents
         const allParsedFields = (shipment.documents || []).flatMap((d: any) => d.fields || []);
         const lotNumberFields = allParsedFields.filter(
             (f: any) =>
                 (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
-        const lotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
-        const batchLotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+        const documentLotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
+
+        // Combine lot numbers from both sources
+        const allLotNumbers = [...new Set([...shipmentLotNumbers, ...documentLotNumbers])];
+        const batchLotNumber = allLotNumbers.length > 0 ? allLotNumbers.join(', ') : 'N/A';
 
         const products = await Promise.all(
             productIds.map(async (productId) => {
@@ -5435,13 +5500,14 @@ export class ShipmentsService {
 
         let deviationNumber: string | undefined;
         let isExtracted = false;
-        let arrayKey: string | undefined;
+        // For FabricatorDeviation, the document could be in fabricator_deviations OR fabricator_reworks
+        let arrayKeys: string[] = [];
 
         if (documentType === 'FabricatorDeviation') {
             const rawNumber = fm['reportIdentification.deviationNumber'];
             deviationNumber = rawNumber || `FD-${shipmentId.slice(0, 8)}`;
             isExtracted = !!rawNumber;
-            arrayKey = 'fabricator_deviations';
+            arrayKeys = ['fabricator_deviations', 'fabricator_reworks'];
 
             await this.deviationsService.upsertFromDocument({
                 deviationNumber,
@@ -5463,7 +5529,7 @@ export class ShipmentsService {
             const rawNumber = fm['reportIdentification.investigationNumber'];
             deviationNumber = rawNumber || `LD-${shipmentId.slice(0, 8)}`;
             isExtracted = !!rawNumber;
-            arrayKey = 'lab_deviations';
+            arrayKeys = ['lab_deviations'];
 
             const testName = fm['oosDetails.testName'] || '';
             const result = fm['oosDetails.result'] || '';
@@ -5486,31 +5552,115 @@ export class ShipmentsService {
             this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
         }
 
-        // Sync deviation number and isExtracted flag back to document_provisions JSONB
-        if (arrayKey && deviationNumber) {
+        // Sync deviation number back to document_provisions JSONB
+        // Uses atomic jsonb_set to avoid race conditions when multiple ML callbacks
+        // or frontend saves run concurrently (read-modify-write on the full object would
+        // cause one write to overwrite the other's changes).
+        if (arrayKeys.length > 0 && deviationNumber) {
             try {
                 const provisionResult = await this.shipmentsRepository.manager.query(
                     `SELECT document_provisions FROM shipments WHERE id = $1 AND deleted_at IS NULL`,
                     [shipmentId],
                 );
                 const provisions = provisionResult[0]?.document_provisions;
-                if (provisions) {
-                    const arr = provisions[arrayKey];
-                    if (Array.isArray(arr)) {
-                        const entry = arr.find((e: any) => e.documentId === documentId);
-                        if (entry) {
-                            entry.number = deviationNumber;
-                            entry.isExtracted = isExtracted;
+                this.logger.log(`[DeviationSync] provisions exists: ${!!provisions}, arrayKeys: ${arrayKeys.join(',')}, documentId: ${documentId}, deviationNumber: ${deviationNumber}`);
+
+                if (!provisions) {
+                    this.logger.warn(`[DeviationSync] No document_provisions found for shipment ${shipmentId}`);
+                    return;
+                }
+
+                // Search across all candidate arrays for the matching documentId
+                let matched = false;
+                for (const key of arrayKeys) {
+                    const arr = provisions[key];
+                    if (!Array.isArray(arr)) continue;
+
+                    this.logger.log(`[DeviationSync] Checking ${key}: ${arr.length} entries`);
+                    arr.forEach((e: any, i: number) => {
+                        this.logger.log(`[DeviationSync]   ${key}[${i}]: documentId=${e.documentId}, number=${e.number}`);
+                    });
+
+                    const idx = arr.findIndex((e: any) => e.documentId === documentId);
+                    if (idx >= 0) {
+                        // Atomic update: only touch the specific array entry's fields
+                        await this.shipmentsRepository.manager.query(
+                            `UPDATE shipments
+                             SET document_provisions = jsonb_set(
+                                   jsonb_set(
+                                     document_provisions,
+                                     $1::text[],
+                                     $2::jsonb
+                                   ),
+                                   $3::text[],
+                                   $4::jsonb
+                                 ),
+                                 updated_at = now()
+                             WHERE id = $5`,
+                            [
+                                `{${key},${idx},number}`,
+                                JSON.stringify(deviationNumber),
+                                `{${key},${idx},isExtracted}`,
+                                JSON.stringify(isExtracted),
+                                shipmentId,
+                            ],
+                        );
+                        this.logger.log(`[DeviationSync] SUCCESS — atomically synced "${deviationNumber}" to ${key}[${idx}] for document ${documentId}`);
+                        matched = true;
+                        break;
+                    }
+                }
+
+                if (!matched) {
+                    this.logger.warn(`[DeviationSync] No entry matches documentId=${documentId} in any array. Trying fallback...`);
+
+                    // Fallback: find entry with null/missing documentId in any candidate array
+                    for (const key of arrayKeys) {
+                        const arr = provisions[key];
+                        if (!Array.isArray(arr)) continue;
+
+                        const idx = arr.findIndex((e: any) => e.documentId === null || !e.documentId);
+                        if (idx >= 0) {
+                            // Atomic update: set number, isExtracted, and documentId on the matched entry
                             await this.shipmentsRepository.manager.query(
-                                `UPDATE shipments SET document_provisions = $1, updated_at = now() WHERE id = $2`,
-                                [JSON.stringify(provisions), shipmentId],
+                                `UPDATE shipments
+                                 SET document_provisions = jsonb_set(
+                                       jsonb_set(
+                                         jsonb_set(
+                                           document_provisions,
+                                           $1::text[],
+                                           $2::jsonb
+                                         ),
+                                         $3::text[],
+                                         $4::jsonb
+                                       ),
+                                       $5::text[],
+                                       $6::jsonb
+                                     ),
+                                     updated_at = now()
+                                 WHERE id = $7`,
+                                [
+                                    `{${key},${idx},number}`,
+                                    JSON.stringify(deviationNumber),
+                                    `{${key},${idx},isExtracted}`,
+                                    JSON.stringify(isExtracted),
+                                    `{${key},${idx},documentId}`,
+                                    JSON.stringify(documentId),
+                                    shipmentId,
+                                ],
                             );
-                            this.logger.log(`Synced deviation number to document_provisions for document ${documentId}`);
+                            this.logger.log(`[DeviationSync] FALLBACK — atomically matched null-documentId entry in ${key}[${idx}], synced "${deviationNumber}"`);
+                            matched = true;
+                            break;
                         }
+                    }
+
+                    if (!matched) {
+                        this.logger.warn(`[DeviationSync] No fallback entry found. All entries already have documentIds.`);
                     }
                 }
             } catch (err) {
-                this.logger.warn(`Failed to sync deviation number to document_provisions: ${err.message}`);
+                this.logger.warn(`[DeviationSync] Failed: ${err.message}`);
             }
         }
     }

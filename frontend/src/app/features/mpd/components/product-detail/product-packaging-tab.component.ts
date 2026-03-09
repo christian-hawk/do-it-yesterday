@@ -31,7 +31,7 @@ import {
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Component Code</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Code</label>
                                 <div class="text-gray-900">{{ component.componentNumberCode }}</div>
                             </div>
                             <div *ngIf="component.revision">
@@ -64,7 +64,7 @@ import {
                     </div>
                 </div>
                 <ng-template #noComponents>
-                    <div class="text-center py-8 text-gray-500">No packaging components found for this product</div>
+                    <div class="text-center py-8 text-gray-500">No master labels or inserts found for this product</div>
                 </ng-template>
             </div>
         </div>

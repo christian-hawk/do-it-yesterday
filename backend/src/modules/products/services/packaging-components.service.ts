@@ -41,7 +41,7 @@ export class PackagingComponentsService {
         });
 
         if (!packagingComponent) {
-            throw new NotFoundException(`Packaging component with ID "${id}" not found`);
+            throw new NotFoundException(`Label/insert with ID "${id}" not found`);
         }
 
         return packagingComponent;

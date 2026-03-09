@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, inject } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ValidationService } from '../../services/validation.service';
 import { ValidationSummary, ValidationIssue } from '../../interfaces/validation.interface';
@@ -111,7 +111,7 @@ import { ValidationSummary, ValidationIssue } from '../../interfaces/validation.
         }
     `]
 })
-export class ValidationDisplayComponent implements OnInit {
+export class ValidationDisplayComponent implements OnInit, OnChanges {
     @Input() shipmentId!: string;
     @Input() documentId?: string; // If not provided, shows shipment-level summary
     @Input() showRefreshButton = true;
@@ -119,6 +119,7 @@ export class ValidationDisplayComponent implements OnInit {
     @Input() showHeader = true;
     @Input() showIssues = true;
     @Input() showSuggestions = true;
+    @Input() refreshTrigger?: number; // Force refresh when this value changes
 
     private validationService = inject(ValidationService);
     private hasLoaded = false; // Track if we've already loaded to prevent re-loading on re-render
@@ -132,6 +133,16 @@ export class ValidationDisplayComponent implements OnInit {
         if (this.autoLoad && !this.hasLoaded) {
             this.hasLoaded = true;
             this.loadValidations();
+        }
+    }
+
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['refreshTrigger'] && !changes['refreshTrigger'].firstChange && this.hasLoaded) {
+            this.validationService.clearShipmentCache(this.shipmentId);
+            if (this.documentId) {
+                this.validationService.clearDocumentCache(this.shipmentId, this.documentId);
+            }
+            this.reloadValidations();
         }
     }
 

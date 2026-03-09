@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
-import { DosageForm, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
+import { Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import {
     ProductTestingRequirementsService,
@@ -41,10 +41,6 @@ export class ProductFormService {
     private changeControlFormsService = inject(ChangeControlFormsService);
 
     // Dropdown options
-    readonly dosageFormOptions = [
-        { label: 'Select dosage form', value: null },
-        ...Object.values(DosageForm).map((value) => ({ label: value, value })),
-    ];
     readonly scheduleOptions = [
         { label: 'Select schedule', value: null },
         ...Object.values(Schedule).map((value) => ({ label: value, value })),
@@ -80,7 +76,7 @@ export class ProductFormService {
             qcGvpResponsibleForPv: [false],
             qcRegulatoryResponsibleForProductLifecycle: [false],
             size: ['', [Validators.maxLength(255)]],
-            dosageForm: [null],
+            dosageForm: ['', [Validators.maxLength(30), Validators.pattern(/^[a-zA-Z0-9]*$/)]],
             din: ['', [Validators.maxLength(50)]],
             npn: ['', [Validators.maxLength(50)]],
             upcGtin: ['', [Validators.maxLength(50)]],
