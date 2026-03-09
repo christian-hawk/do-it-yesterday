@@ -199,6 +199,15 @@ export class ShipmentsService {
             await this.addAssignees(shipment.id, payload.assignees, req);
         }
 
+        // Notify users with customer access about new disposition (excluding assignees)
+        await this.notifyCustomerUsersOfNewDisposition(
+            shipment.id,
+            payload.customer,
+            shipment.shipmentRef,
+            payload.assignees?.map(a => a.userId) || [],
+            (req as any)?.user?.id,
+        );
+
         await this.seedChecklist(shipment.id);
 
         await this.appendShipmentActivity({
@@ -817,6 +826,71 @@ export class ShipmentsService {
         );
 
         return this.getShipment(id);
+    }
+
+    /**
+     * Notify users with customer access about new disposition creation.
+     * Excludes assignees to avoid duplicate notifications.
+     */
+    private async notifyCustomerUsersOfNewDisposition(
+        shipmentId: string,
+        customerId: string,
+        shipmentRef: string | null,
+        assigneeUserIds: string[],
+        creatorUserId?: string,
+    ): Promise<void> {
+        try {
+            // Get all users with access to this customer
+            const customerUsers = await this.shipmentsRepository.manager.query(
+                `SELECT DISTINCT user_id FROM user_client_access
+                 WHERE client_information_record_id = $1`,
+                [customerId],
+            );
+
+            if (!customerUsers?.length) {
+                return;
+            }
+
+            const assigneeSet = new Set(assigneeUserIds);
+            let notificationsSent = 0;
+
+            for (const row of customerUsers) {
+                const userId = row.user_id;
+
+                // Skip if user is an assignee (they already get PROJECT_ASSIGNED notification)
+                if (assigneeSet.has(userId)) {
+                    continue;
+                }
+
+                try {
+                    await this.notificationService.create({
+                        userId,
+                        type: NotificationType.PROJECT_CREATED,
+                        category: NotificationCategory.PROJECT_LIFECYCLE,
+                        priority: NotificationPriority.HIGH,
+                        title: `New disposition created: ${shipmentRef}`,
+                        message: `A new disposition ${shipmentRef} has been created for a client you have access to.`,
+                        metadata: {
+                            shipmentId,
+                            shipmentRef,
+                            customerId,
+                        },
+                        actionUrl: `/release/${shipmentId}`,
+                        relatedEntityId: shipmentId,
+                        relatedEntityType: 'shipment',
+                    });
+                    notificationsSent++;
+                } catch (error) {
+                    this.logger.warn(`Failed to send disposition created notification to user ${userId}: ${error.message}`);
+                }
+            }
+
+            if (notificationsSent > 0) {
+                this.logger.log(`Sent ${notificationsSent} disposition created notifications for shipment ${shipmentRef}`);
+            }
+        } catch (error) {
+            this.logger.error(`Error notifying customer users of new disposition: ${error.message}`);
+        }
     }
 
     async addAssignees(id: string, assignees: Array<{ userId: string; role: string }>, req?: Request): Promise<void> {
