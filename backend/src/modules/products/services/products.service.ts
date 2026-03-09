@@ -270,7 +270,7 @@ export class ProductService {
 
         queryBuilder.andWhere('product.deletedAt IS NULL');
 
-        // Non-admin users only see products linked to their accessible clients
+        // Non-admin users only see products linked to clients they have explicit access to
         if (userId && userRole && userRole !== UserRole.SYSTEM_ADMIN) {
             queryBuilder.andWhere(
                 `product.id IN (

@@ -1,9 +1,9 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
-import { HeaderComponent } from '@/app/shared/components';
+import { HeaderComponent } from '@/app/shared/components/header.component';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,7 +14,6 @@ import { ToastModule } from 'primeng/toast';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { UsersService, User } from '../../../../core/services/users.service';
-import { CanAccessDirective } from '@/app/shared/directives';
 import { UserRole, UserStatus } from '@qc/shared/enums';
 import { selectUser } from '@/app/+state/auth/auth.selectors';
 
@@ -51,17 +50,16 @@ interface UserClientAccess {
         DialogModule,
         ConfirmDialogModule,
         ToastModule,
-        CanAccessDirective,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
         <qc-header title="Client Access Control">
             <div class="flex gap-4">
-                <div *canAccess="'update'" canAccessSubject="'clients'">
-                    <p-button 
-                        label="Grant Access" 
-                        icon="pi pi-plus" 
-                        (click)="showGrantAccessDialog()" 
+                <div *ngIf="isSysAdmin">
+                    <p-button
+                        label="Grant Access"
+                        icon="pi pi-plus"
+                        (click)="showGrantAccessDialog()"
                     />
                 </div>
             </div>
@@ -161,8 +159,7 @@ interface UserClientAccess {
                                 <td>
                                     <div class="min-h-[48px] flex items-center justify-end">
                                         <p-button
-                                            *canAccess="'update'" 
-                                            canAccessSubject="'clients'"
+                                            *ngIf="isSysAdmin"
                                             variant="text"
                                             severity="danger"
                                             size="small"
@@ -259,6 +256,10 @@ export class AccessControlComponent implements OnInit {
     private currentUserRole: string | null = null;
     private currentUserAccessibleClientIds: Set<string> = new Set();
 
+    get isSysAdmin(): boolean {
+        return this.currentUserRole === UserRole.SYSTEM_ADMIN;
+    }
+
     // Signals
     accessList = signal<UserClientAccess[]>([]);
     users = signal<User[]>([]);
@@ -268,6 +269,7 @@ export class AccessControlComponent implements OnInit {
     loadingClients = signal<boolean>(false);
     grantingAccess = signal<boolean>(false);
     showGrantDialog = signal<boolean>(false);
+    filterValues = signal<{ searchTerm: string; roleFilter: string; clientFilter: string }>({ searchTerm: '', roleFilter: '', clientFilter: '' });
 
     // Forms
     searchForm: FormGroup;
@@ -307,8 +309,12 @@ export class AccessControlComponent implements OnInit {
     }
 
     private setupSearchForm(): void {
-        this.searchForm.valueChanges.subscribe(() => {
-            // Filtering is handled by the filteredAccessList getter
+        this.searchForm.valueChanges.subscribe((values) => {
+            this.filterValues.set({
+                searchTerm: values.searchTerm || '',
+                roleFilter: values.roleFilter || '',
+                clientFilter: values.clientFilter || '',
+            });
         });
     }
 
@@ -413,11 +419,14 @@ export class AccessControlComponent implements OnInit {
         }
     }
 
-    filteredAccessList(): UserClientAccess[] {
-        const searchTerm = this.searchForm.get('searchTerm')?.value?.toLowerCase() || '';
-        const roleFilter = this.searchForm.get('roleFilter')?.value || '';
-        const clientFilter = this.searchForm.get('clientFilter')?.value || '';
+    filteredAccessList = computed<UserClientAccess[]>(() => {
+        const { searchTerm: rawSearch, roleFilter, clientFilter } = this.filterValues();
+        const searchTerm = rawSearch?.toLowerCase() || '';
         const isAdmin = this.currentUserRole === UserRole.SYSTEM_ADMIN;
+
+        // Build the set of accessible client IDs from the loaded clients list
+        // (covers both explicit grants and shipment-based access)
+        const accessibleClientIds = new Set(this.clients().map((c: any) => c.id));
 
         return this.accessList().filter(access => {
             // Filter out System Admins as they have inherent access
@@ -426,22 +435,21 @@ export class AccessControlComponent implements OnInit {
             }
 
             // Non-admin users can only see access records for their own accessible clients
-            if (!isAdmin && this.currentUserAccessibleClientIds.size > 0 &&
-                !this.currentUserAccessibleClientIds.has(access.clientId)) {
+            if (!isAdmin && !accessibleClientIds.has(access.clientId)) {
                 return false;
             }
 
             const matchesSearch = !searchTerm ||
-                access.userName.toLowerCase().includes(searchTerm) ||
-                access.userEmail.toLowerCase().includes(searchTerm) ||
-                access.clientName.toLowerCase().includes(searchTerm);
+                (access.userName?.toLowerCase() || '').includes(searchTerm) ||
+                (access.userEmail?.toLowerCase() || '').includes(searchTerm) ||
+                (access.clientName?.toLowerCase() || '').includes(searchTerm);
 
             const matchesRole = !roleFilter || access.userRole === roleFilter;
             const matchesClient = !clientFilter || access.clientId === clientFilter;
 
             return matchesSearch && matchesRole && matchesClient;
         });
-    }
+    });
 
     showGrantAccessDialog(): void {
         this.grantAccessForm.reset();

@@ -157,6 +157,7 @@ type ClientRecord = ClientInformationRecordResponseDto;
                                 <th>Client Name</th>
                                 <th>Address</th>
                                 <th>Services</th>
+                                <th>Status</th>
                                 <th>Version</th>
                                 <th>As of Date</th>
                                 <th>Last Updated</th>
@@ -186,6 +187,20 @@ type ClientRecord = ClientInformationRecordResponseDto;
                                 </td>
                                 <td>{{ record.clientAddress }}</td>
                                 <td>{{ getServicesProvidedLabel(record.servicesProvidedByQc) }}</td>
+                                <td>
+                                    <span
+                                        *ngIf="record.deletedAt == null"
+                                        class="inline-flex items-center px-2.5 py-0.5 rounded-sm text-xs font-medium bg-green-100 text-green-800"
+                                    >
+                                        Active
+                                    </span>
+                                    <span
+                                        *ngIf="record.deletedAt != null"
+                                        class="inline-flex items-center px-2.5 py-0.5 rounded-sm text-xs font-medium bg-red-100 text-red-800"
+                                    >
+                                        Archived
+                                    </span>
+                                </td>
                                 <td>
                                     <div class="flex items-center gap-2">
                                         <span class="font-mono text-sm font-semibold text-gray-700">
@@ -364,14 +379,23 @@ export class ClientInformationRecordsComponent implements OnInit, OnDestroy {
     }
 
     loadRecords(): void {
-        this.clientRecordsService.getClientRecords().subscribe((response) => {
+        this.clientRecordsService.getClientRecords(1, 100, true).subscribe((response) => {
             this.allRecords.set(response.data);
-            this.filteredRecords.set(response.data);
+            this.filterRecords();
         });
     }
 
     filterRecords(): void {
         let filtered = this.allRecords();
+
+        if (this.filterForm.value.statusFilter) {
+            const status = this.filterForm.value.statusFilter;
+            if (status === 'active') {
+                filtered = filtered.filter((record: any) => record.deletedAt == null);
+            } else if (status === 'archived') {
+                filtered = filtered.filter((record: any) => record.deletedAt != null);
+            }
+        }
 
         if (this.filterForm.value.searchTerm) {
             const term = this.filterForm.value.searchTerm.toLowerCase();

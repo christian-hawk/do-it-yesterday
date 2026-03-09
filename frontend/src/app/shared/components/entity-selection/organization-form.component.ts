@@ -17,7 +17,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { Button } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { DropdownModule } from 'primeng/dropdown';
+import { SelectModule } from 'primeng/select';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { Subject, takeUntil } from 'rxjs';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
@@ -37,7 +37,7 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
         TextareaModule,
         Button,
         CheckboxModule,
-        DropdownModule,
+        SelectModule,
         RadioButtonModule,
         OrganizationContactsManagerComponent,
     ],
@@ -74,7 +74,7 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
 
                     <div>
                         <label class="block text-sm mb-1">Organization Type *</label>
-                        <p-dropdown
+                        <p-select
                             formControlName="organizationType"
                             [options]="organizationTypes"
                             placeholder="Select type"
@@ -83,7 +83,7 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
                             styleClass="w-full"
                             [class.border-red-500]="hasFieldError('organizationType')"
                         >
-                        </p-dropdown>
+                        </p-select>
                         <div *ngIf="hasFieldError('organizationType')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('organizationType') }}
                         </div>

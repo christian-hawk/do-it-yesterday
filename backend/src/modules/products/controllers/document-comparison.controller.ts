@@ -4,6 +4,7 @@ import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
 import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiPaginatedResponse } from '@qc/modules/common/decorators';
+import { ParseOptionalBoolPipe } from '@qc/core/pipes';
 import { SpecificationsService } from '../services';
 import { DocumentComparisonQueryDto, DocumentComparisonResponseDto } from '../dto/document-comparison.dto';
 
@@ -12,7 +13,7 @@ import { DocumentComparisonQueryDto, DocumentComparisonResponseDto } from '../dt
 @UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class DocumentComparisonController {
-    constructor(private readonly specificationsService: SpecificationsService) {}
+    constructor(private readonly specificationsService: SpecificationsService) { }
 
     @Get('comparison')
     @RequireOperation('read', 'documents')
@@ -60,7 +61,11 @@ export class DocumentComparisonController {
     @ApiPaginatedResponse(DocumentComparisonResponseDto, {
         description: 'Documents retrieved successfully for comparison',
     })
-    async getDocumentsForComparison(@Query() query: DocumentComparisonQueryDto) {
+    async getDocumentsForComparison(
+        @Query() query: DocumentComparisonQueryDto,
+        @Query('hasFilePath', ParseOptionalBoolPipe) hasFilePath?: boolean,
+    ) {
+        query.hasFilePath = hasFilePath;
         const result = await this.specificationsService.findAllForComparison(query);
         return {
             ...result,

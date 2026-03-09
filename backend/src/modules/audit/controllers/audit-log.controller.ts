@@ -37,6 +37,16 @@ function sanitizeAuditLog(log: AuditLogEntity): any {
         id: log.id,
         createdAt: log.createdAt,
         actorUserId: log.actorUserId,
+        actorUser: log.actorUser
+            ? {
+                id: log.actorUser.id,
+                email: log.actorUser.email,
+                firstName: log.actorUser.firstName,
+                lastName: log.actorUser.lastName,
+                role: log.actorUser.role,
+                status: log.actorUser.status,
+            }
+            : null,
         actorType: log.actorType,
         subjectType: log.subjectType,
         subjectId: log.subjectId,
@@ -48,12 +58,12 @@ function sanitizeAuditLog(log: AuditLogEntity): any {
         details: sanitizeDetails(log.details),
         userAgent: log.userAgent
             ? {
-                  id: log.userAgent.id,
-                  parsedUserAgent: log.userAgent.parsedUserAgent,
-                  browser: log.userAgent.browser,
-                  os: log.userAgent.os,
-                  deviceType: log.userAgent.deviceType,
-              }
+                id: log.userAgent.id,
+                parsedUserAgent: log.userAgent.parsedUserAgent,
+                browser: log.userAgent.browser,
+                os: log.userAgent.os,
+                deviceType: log.userAgent.deviceType,
+            }
             : null,
     };
 }
@@ -63,7 +73,7 @@ function sanitizeAuditLog(log: AuditLogEntity): any {
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class AuditLogController {
-    constructor(private readonly auditLogRepository: AuditLogRepository) {}
+    constructor(private readonly auditLogRepository: AuditLogRepository) { }
 
     @Get()
     @ApiOperation({ summary: 'Get all audit logs with pagination' })

@@ -157,7 +157,20 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
-        // Validation: Product is required
+        // Non-admins can only create dispositions for clients they are assigned to
+        const requestingUser = (req as any)?.user;
+        if (requestingUser?.role !== UserRole.SYSTEM_ADMIN) {
+            const [accessRows] = await this.shipmentsRepository.manager.query(
+                `SELECT 1 FROM user_client_access
+                 WHERE user_id = $1 AND client_information_record_id = $2
+                 LIMIT 1`,
+                [requestingUser?.id, payload.customer],
+            );
+            if (!accessRows) {
+                throw new ForbiddenException('You do not have access to create a disposition for this client');
+            }
+        }
+
         const now = new Date();
         const client = await this.shipmentsRepository.manager.query(
             `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
@@ -206,6 +219,15 @@ export class ShipmentsService {
         if (payload.assignees?.length) {
             await this.addAssignees(shipment.id, payload.assignees, req);
         }
+
+        // Notify users with customer access about new disposition (excluding assignees)
+        await this.notifyCustomerUsersOfNewDisposition(
+            shipment.id,
+            payload.customer,
+            shipment.shipmentRef,
+            payload.assignees?.map(a => a.userId) || [],
+            (req as any)?.user?.id,
+        );
 
         await this.seedChecklist(shipment.id);
 
@@ -292,9 +314,56 @@ export class ShipmentsService {
             );
         }
 
+        // Batch fetch lot numbers from the lots table
+        const lotsMap = new Map<string, string[]>();
+        if (shipmentIds.length > 0) {
+            const lotRows = await this.shipmentsRepository.manager.query(
+                `SELECT shipment_id, lot_number FROM lots WHERE shipment_id = ANY($1) AND deleted_at IS NULL`,
+                [shipmentIds],
+            );
+            lotRows.forEach((row: any) => {
+                const existing = lotsMap.get(row.shipment_id) ?? [];
+                existing.push(row.lot_number);
+                lotsMap.set(row.shipment_id, existing);
+            });
+        }
+
+        // Batch fetch lot numbers from ML-parsed document fields as fallback
+        const parsedLotMap = new Map<string, string[]>();
+        if (shipmentIds.length > 0) {
+            const parsedLotRows = await this.shipmentsRepository.manager.query(
+                `SELECT DISTINCT sd.shipment_id,
+                    COALESCE(dpf.accepted_value_text, dpf.value_text) AS lot_number
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = ANY($1)
+                   AND dpf.field_key IN (
+                     'metadata.batch_lot_number',
+                     'product_identification.lot_batch_number',
+                     'metadata.manufacturer_lot_number',
+                     'product_information.batch_lot_number',
+                     'product_and_package_details.batch_lot_number',
+                     'lotNumber'
+                   )
+                   AND COALESCE(dpf.accepted_value_text, dpf.value_text) IS NOT NULL
+                   AND dpf.deleted_at IS NULL
+                   AND sd.deleted_at IS NULL`,
+                [shipmentIds],
+            );
+            parsedLotRows.forEach((row: any) => {
+                if (!row.lot_number) return;
+                const existing = parsedLotMap.get(row.shipment_id) ?? [];
+                existing.push(row.lot_number);
+                parsedLotMap.set(row.shipment_id, existing);
+            });
+        }
+
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
-            const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
+            // Use lots table data; fall back to ML-parsed document fields if empty
+            const manualLots = lotsMap.get(s.id) ?? [];
+            const parsedLots = parsedLotMap.get(s.id) ?? [];
+            const resolvedLotNumbers = manualLots.length > 0 ? manualLots : parsedLots;
 
             // Fetch documents with confidence and processing time
             const documents = await this.shipmentDocumentsRepository.find({
@@ -330,7 +399,7 @@ export class ShipmentsService {
                 customerName: s.customer ? clientMap.get(s.customer) || null : null,
                 assigneeName: s.assigneeName,
                 assigneeTitle: s.assigneeTitle,
-                lotNumbers: lots.map((l) => l.lotNumber),
+                lotNumbers: resolvedLotNumbers,
                 shipmentRef: s.shipmentRef,
                 createdAt: s.createdAt,
                 updatedAt: s.updatedAt,
@@ -778,6 +847,71 @@ export class ShipmentsService {
         );
 
         return this.getShipment(id);
+    }
+
+    /**
+     * Notify users with customer access about new disposition creation.
+     * Excludes assignees to avoid duplicate notifications.
+     */
+    private async notifyCustomerUsersOfNewDisposition(
+        shipmentId: string,
+        customerId: string,
+        shipmentRef: string | null,
+        assigneeUserIds: string[],
+        creatorUserId?: string,
+    ): Promise<void> {
+        try {
+            // Get all users with access to this customer
+            const customerUsers = await this.shipmentsRepository.manager.query(
+                `SELECT DISTINCT user_id FROM user_client_access
+                 WHERE client_information_record_id = $1`,
+                [customerId],
+            );
+
+            if (!customerUsers?.length) {
+                return;
+            }
+
+            const assigneeSet = new Set(assigneeUserIds);
+            let notificationsSent = 0;
+
+            for (const row of customerUsers) {
+                const userId = row.user_id;
+
+                // Skip if user is an assignee (they already get PROJECT_ASSIGNED notification)
+                if (assigneeSet.has(userId)) {
+                    continue;
+                }
+
+                try {
+                    await this.notificationService.create({
+                        userId,
+                        type: NotificationType.PROJECT_CREATED,
+                        category: NotificationCategory.PROJECT_LIFECYCLE,
+                        priority: NotificationPriority.HIGH,
+                        title: `New disposition created: ${shipmentRef}`,
+                        message: `A new disposition ${shipmentRef} has been created for a client you have access to.`,
+                        metadata: {
+                            shipmentId,
+                            shipmentRef,
+                            customerId,
+                        },
+                        actionUrl: `/release/${shipmentId}`,
+                        relatedEntityId: shipmentId,
+                        relatedEntityType: 'shipment',
+                    });
+                    notificationsSent++;
+                } catch (error) {
+                    this.logger.warn(`Failed to send disposition created notification to user ${userId}: ${error.message}`);
+                }
+            }
+
+            if (notificationsSent > 0) {
+                this.logger.log(`Sent ${notificationsSent} disposition created notifications for shipment ${shipmentRef}`);
+            }
+        } catch (error) {
+            this.logger.error(`Error notifying customer users of new disposition: ${error.message}`);
+        }
     }
 
     async addAssignees(id: string, assignees: Array<{ userId: string; role: string }>, req?: Request): Promise<void> {
