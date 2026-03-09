@@ -162,7 +162,7 @@ interface ProductWithOrganization extends ProductResponseDto {
                                 <input
                                     type="text"
                                     pInputText
-                                    placeholder="Search by product name, brand name, product number, or organization..."
+                                    placeholder="Search by product name, product number, or organization..."
                                     class="w-full"
                                     formControlName="searchTerm"
                                     pSize="large"
