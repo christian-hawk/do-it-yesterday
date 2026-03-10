@@ -14,3 +14,16 @@ export function getProductStatusLabel(status: ProductStatus | string | null | un
     if (!status) return ProductStatusLabels[ProductStatus.ACTIVE];
     return ProductStatusLabels[status as ProductStatus] ?? status;
 }
+
+export type ProductStatusSeverity = 'success' | 'info' | 'warning' | 'danger';
+
+const ProductStatusSeverityMap: Record<ProductStatus, ProductStatusSeverity> = {
+    [ProductStatus.ACTIVE]: 'success',
+    [ProductStatus.DISCONTINUED]: 'danger',
+    [ProductStatus.ON_HOLD]: 'warning',
+};
+
+export function getProductStatusSeverity(status: ProductStatus | string | null | undefined): ProductStatusSeverity {
+    if (!status) return 'success';
+    return ProductStatusSeverityMap[status as ProductStatus] ?? 'info';
+}

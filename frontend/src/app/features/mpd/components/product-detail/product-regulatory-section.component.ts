@@ -2,7 +2,7 @@ import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TagModule } from 'primeng/tag';
 import { ProductResponseDto } from '@qc/shared/dto';
-import { getProductStatusLabel } from '@qc/shared/enums';
+import { getProductStatusLabel, getProductStatusSeverity } from '@qc/shared/enums';
 
 @Component({
     selector: 'qc-product-regulatory-section',
@@ -47,14 +47,7 @@ import { getProductStatusLabel } from '@qc/shared/enums';
 export class ProductRegulatorySectionComponent {
     @Input() product!: ProductResponseDto;
 
-    getStatusLabel(status: string | undefined): string {
-        return getProductStatusLabel(status);
-    }
+    getStatusLabel = getProductStatusLabel;
 
-    getStatusSeverity(status: string | undefined): 'success' | 'info' | 'warning' | 'danger' {
-        if (status === 'ACTIVE') return 'success';
-        if (status === 'DISCONTINUED') return 'danger';
-        if (status === 'ON_HOLD') return 'warning';
-        return 'info';
-    }
+    getStatusSeverity = getProductStatusSeverity;
 }
