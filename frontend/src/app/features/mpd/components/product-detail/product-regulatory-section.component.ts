@@ -2,6 +2,7 @@ import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TagModule } from 'primeng/tag';
 import { ProductResponseDto } from '@qc/shared/dto';
+import { getProductStatusLabel } from '@qc/shared/enums';
 
 @Component({
     selector: 'qc-product-regulatory-section',
@@ -13,7 +14,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
             <div *ngIf="product; else noData">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block opacity-50 mb-1">Status</label>
+                        <label class="block opacity-50 mb-1">Product Status</label>
                         <div class="">
                             <p-tag
                                 [value]="getStatusLabel(product.discontinuationStatus)"
@@ -21,12 +22,8 @@ import { ProductResponseDto } from '@qc/shared/dto';
                             />
                         </div>
                     </div>
-                    <div>
-                        <label class="block opacity-50 mb-1">Current Status Notes</label>
-                        <div class="">{{ product.currentStatusNotes || 'Not specified' }}</div>
-                    </div>
                     <div *ngIf="product.discontinuationNotes" class="md:col-span-2">
-                        <label class="block opacity-50 mb-1">Discontinuation Notes</label>
+                        <label class="block opacity-50 mb-1">Product Status Notes</label>
                         <div class="bg-orange-50 p-3 rounded border">{{ product.discontinuationNotes }}</div>
                     </div>
                     <div *ngIf="product.approvalLaunchNotes" class="md:col-span-2">
@@ -51,12 +48,11 @@ export class ProductRegulatorySectionComponent {
     @Input() product!: ProductResponseDto;
 
     getStatusLabel(status: string | undefined): string {
-        if (!status) return 'ACTIVE';
-        return status.replace('_', ' ');
+        return getProductStatusLabel(status);
     }
 
     getStatusSeverity(status: string | undefined): 'success' | 'info' | 'warning' | 'danger' {
-        if (!status || status === 'ACTIVE') return 'success';
+        if (status === 'ACTIVE') return 'success';
         if (status === 'DISCONTINUED') return 'danger';
         if (status === 'ON_HOLD') return 'warning';
         return 'info';

@@ -113,7 +113,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                         <div>{{ selectedProduct()?.approvalLaunchNotes }}</div>
                     </div>
                     <div *ngIf="selectedProduct()?.discontinuationNotes" class="md:col-span-2">
-                        <label class="block text-sm mb-1">Discontinuation Notes</label>
+                        <label class="block text-sm mb-1">Product Status Notes</label>
                         <div>{{ selectedProduct()?.discontinuationNotes }}</div>
                     </div>
                     <div *ngIf="selectedProduct()?.generalComments" class="md:col-span-2">
