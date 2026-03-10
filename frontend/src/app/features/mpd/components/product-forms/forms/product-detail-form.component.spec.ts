@@ -109,6 +109,7 @@ describe('ProductDetailFormComponent - dosageForm field', () => {
 
     it('should show placeholder with examples', () => {
         const dosageInput = fixture.nativeElement.querySelector('input[formControlName="dosageForm"]');
+        expect(dosageInput?.placeholder).toContain('Film-Coated');
         expect(dosageInput?.placeholder).toContain('Tablet');
         expect(dosageInput?.placeholder).toContain('Capsule');
     });
