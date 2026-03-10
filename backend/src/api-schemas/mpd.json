@@ -61,28 +61,8 @@
                 },
                 "dosage_form": {
                     "type": "string",
-                    "enum": [
-                        "LIQUID",
-                        "TABLET",
-                        "CAPLETS",
-                        "GEL",
-                        "PILL",
-                        "CAPSULE",
-                        "CREAM",
-                        "OINTMENT",
-                        "LOTION",
-                        "SOLUTION",
-                        "SUSPENSION",
-                        "POWDER",
-                        "SPRAY",
-                        "DROPS",
-                        "PATCH",
-                        "INHALER",
-                        "INJECTION",
-                        "SUPPOSITORY",
-                        "OTHER"
-                    ],
-                    "description": "The physical form of the product[cite: 5]."
+                    "maxLength": 30,
+                    "description": "The physical form of the product (free text)[cite: 5]."
                 },
                 "active_ingredients": {
                     "type": "array",
