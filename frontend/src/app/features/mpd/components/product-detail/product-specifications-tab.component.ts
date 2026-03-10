@@ -42,19 +42,15 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
                                 <div class="text-gray-900">{{ spec.documentNumber }}</div>
                             </div>
                             <div *ngIf="spec.revision">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Revision</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Revision Number</label>
                                 <div class="text-gray-900">{{ spec.revision }}</div>
-                            </div>
-                            <div *ngIf="spec.revisionDate">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Revision Date</label>
-                                <div class="text-gray-900">{{ spec.revisionDate | date: 'mediumDate' }}</div>
                             </div>
                             <div *ngIf="spec.effectiveDate">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Effective Date</label>
                                 <div class="text-gray-900">{{ spec.effectiveDate | date: 'mediumDate' }}</div>
                             </div>
                             <div *ngIf="spec.relatedSpecQty">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Related Quantity</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Batch Size</label>
                                 <div class="text-gray-900">{{ spec.relatedSpecQty }}</div>
                             </div>
                             <div *ngIf="spec.sourceOrganizationId">
