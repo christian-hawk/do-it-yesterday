@@ -80,7 +80,7 @@ export class CreateProductRequestDto {
     @IsOptional()
     @IsString()
     @MaxLength(30)
-    @Matches(/^[a-zA-Z0-9]*$/)
+    @Matches(/^[a-zA-Z0-9 .%()\-]*$/)
     dosageForm?: string;
 
     /**
