@@ -4,7 +4,7 @@ import { catchError } from 'rxjs';
 import { of } from 'rxjs';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ProductResponseDto } from '@qc/shared';
-import { getProductStatusLabel } from '@qc/shared/enums';
+import { getProductStatusLabel, getProductStatusSeverity } from '@qc/shared/enums';
 
 interface ProductWithOrganizations extends ProductResponseDto {
     organizationRoles?: Array<{
@@ -165,10 +165,11 @@ export class ProductsTabComponent implements OnInit {
     }
 
     getStatusBadgeClass(status: string | null | undefined): string {
-        switch (status) {
-            case 'DISCONTINUED':
+        const severity = getProductStatusSeverity(status);
+        switch (severity) {
+            case 'danger':
                 return 'bg-red-100 text-red-800';
-            case 'ON_HOLD':
+            case 'warning':
                 return 'bg-yellow-100 text-yellow-800';
             default:
                 return 'bg-green-100 text-green-800';
