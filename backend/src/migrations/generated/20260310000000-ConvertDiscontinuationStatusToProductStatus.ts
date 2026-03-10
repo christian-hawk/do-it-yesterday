@@ -8,23 +8,16 @@ export class ConvertDiscontinuationStatusToProductStatus20260310000000 implement
 
         await queryRunner.query(`
             UPDATE products SET discontinuation_status_text =
-                CASE discontinuation_status::text
-                    WHEN 'ACTIVE' THEN 'ACTIVE'
+                CASE COALESCE(discontinuation_status::text, 'ACTIVE')
                     WHEN 'DISCONTINUED' THEN 'DISCONTINUED'
-                    WHEN 'ON_HOLD' THEN 'ON_HOLD'
                     WHEN 'DISCONTINUED_RECALL' THEN 'DISCONTINUED'
+                    WHEN 'ON_HOLD' THEN 'ON_HOLD'
                     WHEN 'UNDER_REVIEW' THEN 'ON_HOLD'
                     WHEN 'PENDING_DISCONTINUATION' THEN 'ON_HOLD'
                     WHEN 'TEMPORARILY_UNAVAILABLE' THEN 'ON_HOLD'
                     WHEN 'OTHER' THEN 'ON_HOLD'
                     ELSE 'ACTIVE'
                 END
-            WHERE discontinuation_status IS NOT NULL
-        `);
-
-        await queryRunner.query(`
-            UPDATE products SET discontinuation_status_text = 'ACTIVE'
-            WHERE discontinuation_status IS NULL
         `);
 
         await queryRunner.query(`ALTER TABLE products DROP COLUMN IF EXISTS discontinuation_status`);
