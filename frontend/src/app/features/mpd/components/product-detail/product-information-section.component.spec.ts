@@ -38,4 +38,13 @@ describe('ProductInformationSectionComponent - Size display', () => {
         const html = fixture.nativeElement.innerHTML;
         expect(html).not.toContain('sizeUnit');
     });
+
+    it('should display "Product Status Notes" label when notes exist', () => {
+        component.product = { discontinuationNotes: 'Product on hold' } as any;
+        fixture.detectChanges();
+
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Product Status Notes');
+        expect(text).not.toContain('Discontinuation Notes');
+    });
 });

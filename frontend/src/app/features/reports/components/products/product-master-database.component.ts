@@ -16,6 +16,7 @@ import { ChartModule } from 'primeng/chart';
 import { HeaderComponent } from '@/app/shared/components';
 import { ProductService } from '@/app/core/services';
 import { ProductResponseDto } from '@qc/shared';
+import { getProductStatusLabel } from '@qc/shared/enums';
 
 @Component({
     selector: 'qc-product-master-database',
@@ -212,7 +213,7 @@ import { ProductResponseDto } from '@qc/shared';
                         </ng-template>
 
                         <ng-template pTemplate="body" let-product>
-                            <tr [ngClass]="{ 'opacity-60': product.discontinuationStatus }">
+                            <tr [ngClass]="{ 'opacity-60': product.discontinuationStatus !== 'ACTIVE' }">
                                 <td>
                                     <a
                                         [routerLink]="['/mpd/products', product.id]"
@@ -263,23 +264,30 @@ import { ProductResponseDto } from '@qc/shared';
                                     }
                                 </td>
                                 <td>
-                                    @if (product.discontinuationStatus) {
-                                        <p-tag
-                                            value="Discontinued"
-                                            severity="danger"
-                                            icon="pi pi-ban"
-                                            styleClass="text-xs"
-                                        />
-                                    } @else if (product.isReworked) {
+                                    @if (product.isReworked) {
                                         <p-tag
                                             value="Reworked"
                                             severity="warning"
                                             icon="pi pi-refresh"
                                             styleClass="text-xs"
                                         />
+                                    } @else if (product.discontinuationStatus === 'DISCONTINUED') {
+                                        <p-tag
+                                            [value]="getProductStatusLabel(product.discontinuationStatus)"
+                                            severity="danger"
+                                            icon="pi pi-ban"
+                                            styleClass="text-xs"
+                                        />
+                                    } @else if (product.discontinuationStatus === 'ON_HOLD') {
+                                        <p-tag
+                                            [value]="getProductStatusLabel(product.discontinuationStatus)"
+                                            severity="warning"
+                                            icon="pi pi-pause"
+                                            styleClass="text-xs"
+                                        />
                                     } @else {
                                         <p-tag
-                                            value="Active"
+                                            [value]="getProductStatusLabel(product.discontinuationStatus)"
                                             severity="success"
                                             icon="pi pi-check"
                                             styleClass="text-xs"
@@ -328,6 +336,8 @@ export class ProductMasterDatabaseComponent implements OnInit {
     private messageService = inject(MessageService);
     private fb = inject(FormBuilder);
 
+    getProductStatusLabel = getProductStatusLabel;
+
     products = signal<ProductResponseDto[]>([]);
     filteredProducts = signal<ProductResponseDto[]>([]);
     loading = signal(false);
@@ -336,6 +346,7 @@ export class ProductMasterDatabaseComponent implements OnInit {
     statusOptions = [
         { label: 'Active', value: 'active' },
         { label: 'Discontinued', value: 'discontinued' },
+        { label: 'On Hold', value: 'on_hold' },
         { label: 'Reworked', value: 'reworked' },
     ];
 
@@ -351,7 +362,7 @@ export class ProductMasterDatabaseComponent implements OnInit {
     );
 
     discontinuedProducts = computed(() =>
-        this.filteredProducts().filter((p) => p.discontinuationStatus).length,
+        this.filteredProducts().filter((p) => p.discontinuationStatus === 'DISCONTINUED').length,
     );
 
     dosageFormOptions = computed(() => {
@@ -387,18 +398,19 @@ export class ProductMasterDatabaseComponent implements OnInit {
 
     statusChart = computed(() => {
         const products = this.filteredProducts();
-        const active = products.filter(p => !p.discontinuationStatus && !p.isReworked).length;
-        const discontinued = products.filter(p => p.discontinuationStatus).length;
+        const active = products.filter(p => p.discontinuationStatus === 'ACTIVE' && !p.isReworked).length;
+        const discontinued = products.filter(p => p.discontinuationStatus === 'DISCONTINUED').length;
+        const onHold = products.filter(p => p.discontinuationStatus === 'ON_HOLD').length;
         const reworked = products.filter(p => p.isReworked).length;
         const withDin = products.filter(p => p.din && p.din !== 'N/A').length;
         const withNpn = products.filter(p => p.npn && p.npn !== 'N/A').length;
 
         return {
-            labels: ['Active', 'Discontinued', 'Reworked', 'With DIN', 'With NPN'],
+            labels: ['Active', 'Discontinued', 'On Hold', 'Reworked', 'With DIN', 'With NPN'],
             datasets: [{
                 label: 'Products',
-                data: [active, discontinued, reworked, withDin, withNpn],
-                backgroundColor: ['#22c55e', '#ef4444', '#f59e0b', '#3b82f6', '#8b5cf6'],
+                data: [active, discontinued, onHold, reworked, withDin, withNpn],
+                backgroundColor: ['#22c55e', '#ef4444', '#eab308', '#f59e0b', '#3b82f6', '#8b5cf6'],
                 borderRadius: 6
             }]
         };
@@ -490,10 +502,13 @@ export class ProductMasterDatabaseComponent implements OnInit {
         if (status) {
             switch (status) {
                 case 'active':
-                    filtered = filtered.filter((p) => !p.discontinuationStatus && !p.isReworked);
+                    filtered = filtered.filter((p) => p.discontinuationStatus === 'ACTIVE' && !p.isReworked);
                     break;
                 case 'discontinued':
-                    filtered = filtered.filter((p) => p.discontinuationStatus);
+                    filtered = filtered.filter((p) => p.discontinuationStatus === 'DISCONTINUED');
+                    break;
+                case 'on_hold':
+                    filtered = filtered.filter((p) => p.discontinuationStatus === 'ON_HOLD');
                     break;
                 case 'reworked':
                     filtered = filtered.filter((p) => p.isReworked);
@@ -529,7 +544,7 @@ export class ProductMasterDatabaseComponent implements OnInit {
             'Schedule',
             'Shelf Life (months)',
             'Storage Conditions',
-            'Discontinuation Status',
+            'Product Status',
             'Is Reworked',
             'Created At',
             'Updated At',
@@ -549,7 +564,7 @@ export class ProductMasterDatabaseComponent implements OnInit {
             p.schedule || '',
             p.shelfLifeMonths?.toString() || '',
             p.labelledStorageConditions || '',
-            p.discontinuationStatus || '',
+            getProductStatusLabel(p.discontinuationStatus),
             p.isReworked ? 'Yes' : 'No',
             p.createdAt ? new Date(p.createdAt).toISOString() : '',
             p.updatedAt ? new Date(p.updatedAt).toISOString() : '',

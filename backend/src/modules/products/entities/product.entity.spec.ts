@@ -41,6 +41,33 @@ describe('ProductEntity', () => {
         });
     });
 
+    describe('product status field', () => {
+        it('should accept ProductStatus values', () => {
+            product.discontinuationStatus = 'ACTIVE' as any;
+
+            expect(product.discontinuationStatus).toBe('ACTIVE');
+        });
+
+        it('should accept DISCONTINUED status', () => {
+            product.discontinuationStatus = 'DISCONTINUED' as any;
+
+            expect(product.discontinuationStatus).toBe('DISCONTINUED');
+        });
+
+        it('should accept ON_HOLD status', () => {
+            product.discontinuationStatus = 'ON_HOLD' as any;
+
+            expect(product.discontinuationStatus).toBe('ON_HOLD');
+        });
+    });
+
+    describe('currentStatusNotes removal', () => {
+        it('should not have a currentStatusNotes property', () => {
+            expect('currentStatusNotes' in product).toBe(false);
+            expect((product as any).currentStatusNotes).toBeUndefined();
+        });
+    });
+
     describe('dosageForm field', () => {
         it('should accept a free-text string value', () => {
             product.dosageForm = 'Tablet';

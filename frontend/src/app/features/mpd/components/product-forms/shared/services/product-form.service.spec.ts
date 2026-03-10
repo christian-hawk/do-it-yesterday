@@ -143,3 +143,53 @@ describe('ProductFormService - dosageForm field', () => {
         expect((service as any).dosageFormOptions).toBeUndefined();
     });
 });
+
+describe('ProductFormService - productStatusOptions', () => {
+    let service: ProductFormService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, HttpClientTestingModule],
+            providers: [
+                ProductFormService,
+                { provide: ProductService, useValue: {} },
+                { provide: ProductTestingRequirementsService, useValue: {} },
+                { provide: ProductSampleRequirementsService, useValue: {} },
+                { provide: ProductPreservativesService, useValue: {} },
+                { provide: ProductProcessValidationsService, useValue: {} },
+                { provide: ClientRecordsService, useValue: {} },
+                { provide: ProductSpecificationsService, useValue: {} },
+                { provide: ProductPackagingComponentsService, useValue: {} },
+                { provide: BatchRecordsService, useValue: {} },
+                { provide: DeviationsService, useValue: {} },
+                { provide: ChangeControlFormsService, useValue: {} },
+            ],
+        });
+
+        service = TestBed.inject(ProductFormService);
+    });
+
+    it('should have 4 options including placeholder', () => {
+        expect(service.productStatusOptions.length).toBe(4);
+    });
+
+    it('should have "Select status" as first option with null value', () => {
+        expect(service.productStatusOptions[0]).toEqual({ label: 'Select status', value: null });
+    });
+
+    it('should display labels in Title Case', () => {
+        const labels = service.productStatusOptions.map(o => o.label);
+        expect(labels).toContain('Active');
+        expect(labels).toContain('Discontinued');
+        expect(labels).toContain('On Hold');
+    });
+
+    it('should store enum values as option values', () => {
+        const values = service.productStatusOptions.map(o => o.value).filter(Boolean) as string[];
+        expect(values).toEqual(['ACTIVE', 'DISCONTINUED', 'ON_HOLD'] as string[]);
+    });
+
+    it('should not have old discontinuationStatusOptions', () => {
+        expect((service as any).discontinuationStatusOptions).toBeUndefined();
+    });
+});

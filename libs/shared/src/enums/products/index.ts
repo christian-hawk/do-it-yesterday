@@ -1,2 +1,2 @@
 export * from './schedule.enum';
-export * from './discontinuation-status.enum'; 
+export * from './product-status.enum';
