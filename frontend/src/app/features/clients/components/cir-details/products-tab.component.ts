@@ -4,6 +4,7 @@ import { catchError } from 'rxjs';
 import { of } from 'rxjs';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ProductResponseDto } from '@qc/shared';
+import { getProductStatusLabel } from '@qc/shared/enums';
 
 interface ProductWithOrganizations extends ProductResponseDto {
     organizationRoles?: Array<{
@@ -126,17 +127,17 @@ interface ProductWithOrganizations extends ProductResponseDto {
                                             {{ product.mraStatus }}
                                         </span>
                                     </div>
-                                    <div *ngIf="product.discontinuationStatus" class="mb-1">
+                                    <div class="mb-1">
                                         <span
-                                            class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800"
+                                            class="inline-flex px-2 py-1 text-xs font-medium rounded-full"
+                                            [ngClass]="getStatusBadgeClass(product.discontinuationStatus)"
                                         >
-                                            {{ product.discontinuationStatus }}
+                                            {{ getProductStatusLabel(product.discontinuationStatus) }}
                                         </span>
                                     </div>
                                     <div *ngIf="product.schedule" class="text-xs text-gray-600">
                                         Schedule: {{ product.schedule }}
                                     </div>
-                                    <span *ngIf="!product.mraStatus && !product.discontinuationStatus && !product.schedule" class="text-gray-400">-</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -152,6 +153,8 @@ interface ProductWithOrganizations extends ProductResponseDto {
 export class ProductsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
 
+    getProductStatusLabel = getProductStatusLabel;
+
     @Input() clientRecordId!: string;
 
     isLoading = signal<boolean>(false);
@@ -159,6 +162,17 @@ export class ProductsTabComponent implements OnInit {
 
     ngOnInit(): void {
         this.loadProducts();
+    }
+
+    getStatusBadgeClass(status: string | null | undefined): string {
+        switch (status) {
+            case 'DISCONTINUED':
+                return 'bg-red-100 text-red-800';
+            case 'ON_HOLD':
+                return 'bg-yellow-100 text-yellow-800';
+            default:
+                return 'bg-green-100 text-green-800';
+        }
     }
 
     private loadProducts(): void {
