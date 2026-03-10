@@ -189,7 +189,7 @@ import { switchMap } from 'rxjs/operators';
                     <qc-product-sample-requirements-tab *ngIf="activeTab() === 'samples'" [productId]="productId()">
                     </qc-product-sample-requirements-tab>
 
-                    <qc-product-packaging-tab *ngIf="activeTab() === 'packaging'" [productId]="productId()">
+                    <qc-product-packaging-tab *ngIf="activeTab() === 'masterLabelsAndInserts'" [productId]="productId()">
                     </qc-product-packaging-tab>
 
                     <qc-product-batch-records-tab *ngIf="activeTab() === 'batches'" [productId]="productId()">
@@ -257,7 +257,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
         { id: 'organizations', label: 'Organizations' },
         { id: 'testing', label: 'Testing Requirements' },
         { id: 'samples', label: 'Sample Request Summary' },
-        { id: 'packaging', label: 'Packaging' },
+        { id: 'masterLabelsAndInserts', label: 'Master Labels and Inserts' },
         { id: 'batches', label: 'Batch Records' },
         { id: 'deviations', label: 'Deviations' },
         { id: 'masterDocumentAndSpecifications', label: 'Master Document and Specifications' },

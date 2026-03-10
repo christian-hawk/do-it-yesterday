@@ -46,14 +46,6 @@ interface CIRRecord {
     providers: [MessageService],
     template: `
         <qc-header title="CIR Generation">
-            <div class="flex gap-4">
-                <p-button
-                    label="New CIR"
-                    icon="pi pi-plus"
-                    severity="primary"
-                    (click)="showNewCirDialog = true"
-                />
-            </div>
         </qc-header>
 
         <div class="p-10">
@@ -200,7 +192,6 @@ interface CIRRecord {
                                 <th pSortableColumn="lastUpdated" style="width: 140px">
                                     Last Updated <p-sortIcon field="lastUpdated" />
                                 </th>
-                                <th style="width: 160px">Actions</th>
                             </tr>
                         </ng-template>
 
@@ -236,31 +227,12 @@ interface CIRRecord {
                                         {{ formatDate(record.lastUpdated) }}
                                     </span>
                                 </td>
-                                <td>
-                                    <div class="flex gap-2">
-                                        <p-button
-                                            icon="pi pi-eye"
-                                            severity="secondary"
-                                            variant="text"
-                                            size="small"
-                                            pTooltip="View CIR"
-                                        />
-                                        <p-button
-                                            icon="pi pi-file-pdf"
-                                            severity="danger"
-                                            variant="text"
-                                            size="small"
-                                            pTooltip="Generate PDF"
-                                            (click)="generatePdf(record)"
-                                        />
-                                    </div>
-                                </td>
                             </tr>
                         </ng-template>
 
                         <ng-template pTemplate="emptymessage">
                             <tr>
-                                <td colspan="6" class="text-center py-12">
+                                <td colspan="5" class="text-center py-12">
                                     <div class="text-gray-500">
                                         <i class="pi pi-file text-4xl mb-3 block"></i>
                                         <p class="text-lg font-medium">No CIRs found</p>

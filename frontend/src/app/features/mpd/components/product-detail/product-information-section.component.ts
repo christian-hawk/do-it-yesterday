@@ -100,7 +100,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
                         <div class="">{{ product.approvalLaunchNotes }}</div>
                     </div>
                     <div *ngIf="product.discontinuationNotes" class="md:col-span-2">
-                        <label class="block opacity-50 mb-1">Discontinuation Notes</label>
+                        <label class="block opacity-50 mb-1">Product Status Notes</label>
                         <div class="">{{ product.discontinuationNotes }}</div>
                     </div>
                     <div *ngIf="product.generalComments" class="md:col-span-2">

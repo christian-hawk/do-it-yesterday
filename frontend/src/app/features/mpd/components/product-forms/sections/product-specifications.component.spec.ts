@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ProductSpecificationsComponent } from './product-specifications.component';
 
 describe('ProductSpecificationsComponent', () => {
@@ -9,6 +10,7 @@ describe('ProductSpecificationsComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [ProductSpecificationsComponent, HttpClientTestingModule],
+            providers: [provideNoopAnimations()],
         }).compileComponents();
 
         fixture = TestBed.createComponent(ProductSpecificationsComponent);
@@ -43,5 +45,35 @@ describe('ProductSpecificationsComponent', () => {
         const headers = fixture.nativeElement.querySelectorAll('th');
         const headerTexts = Array.from(headers).map((h: any) => h.textContent.trim());
         expect(headerTexts).toContain('Document Number or Ref. Number');
+    });
+
+    it('should render "Revision Number" as table header', () => {
+        const headers = fixture.nativeElement.querySelectorAll('th');
+        const headerTexts = Array.from(headers).map((h: any) => h.textContent.trim());
+        expect(headerTexts).toContain('Revision Number');
+    });
+
+    it('should render "Revision Number" label in dialog form', () => {
+        component.openCreateDialog();
+        fixture.detectChanges();
+        const labels = fixture.nativeElement.querySelectorAll('label');
+        const labelTexts = Array.from(labels).map((l: any) => l.textContent.trim());
+        expect(labelTexts).toContain('Revision Number');
+    });
+
+    it('should render "Batch Size" label in dialog form', () => {
+        component.openCreateDialog();
+        fixture.detectChanges();
+        const labels = fixture.nativeElement.querySelectorAll('label');
+        const labelTexts = Array.from(labels).map((l: any) => l.textContent.trim());
+        expect(labelTexts).toContain('Batch Size');
+    });
+
+    it('should not render "Revision Date" in dialog form', () => {
+        component.openCreateDialog();
+        fixture.detectChanges();
+        const labels = fixture.nativeElement.querySelectorAll('label');
+        const labelTexts = Array.from(labels).map((l: any) => l.textContent.trim());
+        expect(labelTexts).not.toContain('Revision Date');
     });
 });

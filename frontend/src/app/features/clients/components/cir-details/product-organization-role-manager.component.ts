@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { DropdownModule } from 'primeng/dropdown';
+import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -37,7 +37,7 @@ enum OrganizationSelectionMode {
         ReactiveFormsModule,
         ButtonModule,
         DialogModule,
-        DropdownModule,
+        SelectModule,
         InputTextModule,
         TextareaModule,
         CheckboxModule,
@@ -154,17 +154,17 @@ enum OrganizationSelectionMode {
                 <div *ngIf="organizationMode() === 'search' || isEditMode()">
                     <div>
                         <label class="block text-sm  mb-2">Role Type *</label>
-                        <p-dropdown
+                        <p-select
                             formControlName="roleType"
                             [options]="roleTypeOptions"
                             optionLabel="label"
                             optionValue="value"
                             placeholder="Select role type"
-                            class="w-full"
+                            styleClass="w-full"
                             [showClear]="false"
                             (onChange)="onRoleTypeChange($event)"
                         >
-                        </p-dropdown>
+                        </p-select>
                     </div>
 
                     <div class="my-3">

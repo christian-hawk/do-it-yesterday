@@ -12,6 +12,9 @@
 npm-debug.log
 /dist
 
+# AI Agent context (local only)
+agents.md
+
 # Backup files
 *.old.ts
 *.old.js

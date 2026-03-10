@@ -287,6 +287,7 @@ interface ProcessingJob {
                                     [showIcon]="true"
                                     styleClass="w-full"
                                     dateFormat="yy-mm-dd"
+                                    appendTo="body"
                                 />
                             </div>
                             <div class="flex items-end">
@@ -807,13 +808,16 @@ export class DocumentProcessingComponent implements OnInit {
 
     documentTypeOptions = [
         { label: 'MPD Document', value: 'MPD' },
-        { label: 'Certificate of Analysis', value: 'FAB_COA' },
-        { label: 'Certificate of Compliance', value: 'FAB_COC' },
-        { label: 'Batch Certificate', value: 'BATCH_CERTIFICATE' },
-        { label: 'Batch Record', value: 'EXECUTED_BATCH_RECORD' },
-        { label: 'Health Group 2', value: 'HC_GROUP2' },
-        { label: 'Health Group 3', value: 'HC_GROUP3' },
-        { label: 'Health Group 4', value: 'HC_GROUP4' },
+        { label: 'Certificate of Analysis', value: 'CERTIFICATEOFANALYSIS' },
+        { label: 'Certificate of Compliance', value: 'CERTIFICATEOFCOMPLIANCE' },
+        { label: 'Certificate of Conformance', value: 'CERTIFICATEOFCONFORMANCE' },
+        { label: 'Certificate Of Manufacture', value: 'CERTIFICATEOFMANUFACTURE' },
+        { label: 'Batch Certificate', value: 'BATCHCERTIFICATE' },
+        { label: 'Receiving Inspection', value: 'RECEIVINGINSPECTIONFORM' },
+        { label: 'Physical Inspection', value: 'PHYSICALINSPECTIONPHOTO' },
+        { label: 'Physical Inspection Checklist', value: 'PHYSICALINSPECTIONCHECKLIST' },
+        { label: 'Batch Record', value: 'EXECUTEDBATCHRECORD' },
+        { label: 'Health Group', value: 'HEALTHGROUPRELEASELETTER' },
     ];
 
     statusOptions = [
@@ -1210,17 +1214,17 @@ export class DocumentProcessingComponent implements OnInit {
             'CERTIFICATEOFANALYSIS': 'Certificate of Analysis',
             'FAB_COC': 'Certificate of Compliance',
             'CERTIFICATEOFCOMPLIANCE': 'Certificate of Compliance',
+            'CERTIFICATEOFCONFORMANCE': 'Certificate of Conformance',
             'FAB_COM': 'Certificate of Manufacture',
             'CERTIFICATEOFMANUFACTURE': 'Certificate of Manufacture',
             'BATCH_CERTIFICATE': 'Batch Certificate',
             'BATCHCERTIFICATE': 'Batch Certificate',
             'EXECUTED_BATCH_RECORD': 'Batch Record',
             'EXECUTEDBATCHRECORD': 'Batch Record',
-            'HC_GROUP2': 'Health Group 2',
-            'HC_GROUP3': 'Health Group 3',
-            'HC_GROUP4': 'Health Group 4',
+            'HEALTHGROUPRELEASELETTER': 'Health Group',
             'RECEIVINGINSPECTIONFORM': 'Receiving Inspection',
             'PHYSICALINSPECTIONPHOTO': 'Physical Inspection',
+            'PHYSICALINSPECTIONCHECKLIST': 'Physical Inspection Checklist',
         };
         return typeMap[type] || type;
     }

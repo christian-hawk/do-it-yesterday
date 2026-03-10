@@ -101,7 +101,7 @@ export class DocumentValidator extends BaseValidator {
             // Get all lot numbers associated with this shipment from the lots table
             this.logger.log('\n📋 Querying shipment lots table...');
             const shipmentLots = await entityManager.query(
-                `SELECT DISTINCT lot_number FROM lots WHERE shipment_id = $1`,
+                `SELECT DISTINCT lot_number FROM lots WHERE shipment_id = $1 AND deleted_at IS NULL`,
                 [shipmentId],
             );
 
@@ -113,24 +113,29 @@ export class DocumentValidator extends BaseValidator {
             // Also check for lot numbers in other documents of the same shipment
             this.logger.log('\n📄 Querying lot numbers from other documents...');
             const otherDocumentLots = await entityManager.query(
-                `SELECT DISTINCT dpf.value_text as lot_number, sd.type, sd.id as doc_id
+                `SELECT DISTINCT COALESCE(dpf.accepted_value_text, dpf.value_text) as lot_number, sd.type, sd.id as doc_id
                  FROM document_parsed_fields dpf
                  JOIN shipment_documents sd ON dpf.document_id = sd.id
                  WHERE sd.shipment_id = $1
                    AND dpf.document_id != $2
                    AND (dpf.field_key LIKE '%lot%' OR dpf.field_key LIKE '%batch%')
-                   AND dpf.value_text IS NOT NULL`,
+                   AND COALESCE(dpf.accepted_value_text, dpf.value_text) IS NOT NULL
+                   AND dpf.deleted_at IS NULL
+                   AND sd.deleted_at IS NULL`,
                 [shipmentId, documentId],
             );
 
             this.logger.log(`✅ Found ${otherDocumentLots.length} lot number field(s) in other documents`);
 
-            // Combine all known lot numbers
+            // Separate shipment lots (from lots table) and document lots
+            const shipmentLotNumbers = new Set<string>();
             const allKnownLots = new Set<string>();
 
             shipmentLots.forEach((row: any) => {
                 if (row.lot_number) {
-                    allKnownLots.add(normalizeString(row.lot_number));
+                    const normalized = normalizeString(row.lot_number);
+                    shipmentLotNumbers.add(normalized);
+                    allKnownLots.add(normalized);
                 }
             });
 
@@ -143,10 +148,14 @@ export class DocumentValidator extends BaseValidator {
             this.logger.log(`\n🔍 COMPARISON:`);
             this.logger.log(`   Parsed Field: "${parsedLotNumber}"`);
             this.logger.log(`   Normalized:   "${normalizeString(parsedLotNumber)}"`);
+            this.logger.log(`   Shipment Lots (${shipmentLotNumbers.size}): ${Array.from(shipmentLotNumbers).join(', ') || 'NONE'}`);
             this.logger.log(`   All Known Lots (${allKnownLots.size}): ${Array.from(allKnownLots).join(', ') || 'NONE'}`);
 
-            // If no other lot numbers exist yet, this is the first document
-            if (allKnownLots.size === 0) {
+            // Check if parsed lot number matches any known lot numbers
+            const normalizedParsed = normalizeString(parsedLotNumber);
+
+            // If no shipment lot numbers exist yet, this is the first document
+            if (shipmentLotNumbers.size === 0 && allKnownLots.size === 0) {
                 this.logger.log('\n✅ FIRST LOT NUMBER - No existing lots to compare');
                 this.logFooter();
                 return {
@@ -157,47 +166,57 @@ export class DocumentValidator extends BaseValidator {
                 };
             }
 
-            // Check if parsed lot number matches any known lot numbers
-            const normalizedParsed = normalizeString(parsedLotNumber);
-
-            if (allKnownLots.has(normalizedParsed)) {
-                this.logger.log('\n✅ EXACT MATCH - Lot number matches existing records');
+            // Check if it matches shipment lot numbers (from lots table)
+            if (shipmentLotNumbers.has(normalizedParsed)) {
+                this.logger.log('\n✅ EXACT MATCH - Lot number matches shipment lot number');
                 this.logFooter();
                 return this.createSuccessResult();
             }
 
-            // Check for partial matches or fuzzy similarity
-            this.logger.log('\n🔎 No exact match, checking partial/fuzzy matches...');
-            const partialMatches = Array.from(allKnownLots).filter(
-                (knownLot) =>
-                    normalizedParsed.includes(knownLot) ||
-                    knownLot.includes(normalizedParsed) ||
-                    calculateSimilarity(normalizedParsed, knownLot) >= 0.8,
-            );
+            // If the lots table has authoritative entries, do NOT fall back to other documents —
+            // those may have stale ML-extracted values that happen to match the wrong lot number.
+            if (shipmentLotNumbers.size === 0) {
+                // Check if it matches any document lot numbers (only when lots table is empty)
+                if (allKnownLots.has(normalizedParsed)) {
+                    this.logger.log('\n✅ EXACT MATCH - Lot number matches existing records');
+                    this.logFooter();
+                    return this.createSuccessResult();
+                }
+            }
 
-            if (partialMatches.length > 0) {
-                this.logger.log('✅ PARTIAL MATCH - Similar to existing lot number');
-                this.logFooter();
+            // Different lot number - raise warning (lot numbers require exact match)
+            const existingLotsArray = Array.from(allKnownLots);
+            const shipmentLotsArray = Array.from(shipmentLotNumbers);
+
+            // Determine if it's a shipment lot mismatch or just different from other documents
+            const isShipmentLotMismatch = shipmentLotNumbers.size > 0 && !shipmentLotNumbers.has(normalizedParsed);
+
+            this.logger.log('⚠️  MISMATCH - Different lot number (possible multiple lots in shipment)');
+            this.logFooter();
+
+            if (isShipmentLotMismatch) {
                 return {
-                    isValid: true,
+                    isValid: false,
                     confidence: 'medium',
                     issues: [
                         {
-                            severity: 'info',
+                            severity: 'warning',
                             field: 'lot_number',
-                            message: `Lot number "${parsedLotNumber}" is similar to existing: ${partialMatches.join(', ')}`,
+                            message: `Lot number "${parsedLotNumber}" is different from shipment lot number`,
+                            expected: shipmentLotsArray.join(', '),
                             actual: parsedLotNumber,
                             autoFixable: false,
                         },
                     ],
-                    suggestions: ['Verify if this is the same lot with different formatting'],
+                    suggestions: [
+                        `Shipment lot number: ${shipmentLotsArray.join(', ')}`,
+                        'Verify if this shipment contains multiple lots',
+                        'Check for data entry errors',
+                        'Confirm lot number from original document',
+                    ],
                 };
             }
 
-            // Different lot number - possible multiple lots in shipment
-            const existingLotsArray = Array.from(allKnownLots);
-            this.logger.log('⚠️  MISMATCH - Different lot number (possible multiple lots in shipment)');
-            this.logFooter();
             return {
                 isValid: false,
                 confidence: 'medium',

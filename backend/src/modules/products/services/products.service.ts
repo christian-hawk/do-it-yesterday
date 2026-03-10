@@ -270,7 +270,7 @@ export class ProductService {
 
         queryBuilder.andWhere('product.deletedAt IS NULL');
 
-        // Non-admin users only see products linked to their accessible clients
+        // Non-admin users only see products linked to clients they have explicit access to
         if (userId && userRole && userRole !== UserRole.SYSTEM_ADMIN) {
             queryBuilder.andWhere(
                 `product.id IN (
@@ -4010,22 +4010,6 @@ export class ProductService {
         }
 
         if (
-            variant.master_packaging_documents &&
-            Array.isArray(variant.master_packaging_documents) &&
-            variant.master_packaging_documents.length > 0
-        ) {
-            for (const doc of variant.master_packaging_documents) {
-                if (!doc) continue;
-                packagingComponentsToProcess.unshift({
-                    component_type: 'Master Packaging Document',
-                    item_code: doc.number || 'NA',
-                    revision: doc.revision || null,
-                    review_date: doc.effective_date || null,
-                });
-            }
-        }
-
-        if (
             variant.primary_label_item_codes &&
             Array.isArray(variant.primary_label_item_codes) &&
             variant.primary_label_item_codes.length > 0
@@ -4033,7 +4017,7 @@ export class ProductService {
             for (const item of variant.primary_label_item_codes) {
                 if (!item) continue;
                 packagingComponentsToProcess.unshift({
-                    component_type: 'Primary Label',
+                    component_type: 'Primary Label – Front',
                     item_code: item.code || 'NA',
                     revision: item.revision || null,
                 });
@@ -4044,7 +4028,7 @@ export class ProductService {
             for (const item of variant.ifu_codes) {
                 if (!item) continue;
                 packagingComponentsToProcess.unshift({
-                    component_type: 'IFU',
+                    component_type: 'Other Component',
                     item_code: item.code || 'NA',
                     revision: item.revision || null,
                 });
@@ -4487,7 +4471,7 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    this.getDosageFormEnum(variant.dosage_form || ''),
+                    this.normalizeDosageForm(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
                     activeIngredientsCsv,
@@ -4570,7 +4554,7 @@ export class ProductService {
                     mraStatus,
                     picsStatus,
                     sizeValue,
-                    this.getDosageFormEnum(variant.dosage_form || ''),
+                    this.normalizeDosageForm(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
                     activeIngredientsCsv,
@@ -5029,43 +5013,13 @@ export class ProductService {
         return withoutLabel.trim();
     }
 
-    getDosageFormEnum(rawDosageString: string) {
+    normalizeDosageForm(rawDosageString: string): string {
         if (!rawDosageString || typeof rawDosageString !== 'string') {
-            return 'OTHER';
+            return '';
         }
 
-        const s = rawDosageString.toLowerCase();
-
-        const mapping = new Map([
-            ['CAPLETS', ['caplet']],
-            ['CAPSULE', ['capsule']],
-            ['TABLET', ['tablet']],
-            ['PILL', ['pill']],
-            ['SOLUTION', ['solution']],
-            ['SUSPENSION', ['suspension']],
-            ['INJECTION', ['injection', 'iv', 'infusion', 'syringe']],
-            ['INHALER', ['inhaler', 'inhalation']],
-            ['SUPPOSITORY', ['suppository']],
-            ['OINTMENT', ['ointment']],
-            ['CREAM', ['cream']],
-            ['LOTION', ['lotion']],
-            ['GEL', ['gel']],
-            ['SPRAY', ['spray']],
-            ['DROPS', ['drops', 'drop']],
-            ['PATCH', ['patch', 'transdermal']],
-            ['POWDER', ['powder', 'lyophilized']],
-            ['LIQUID', ['liquid']], // General fallback
-        ]);
-
-        for (const [enumValue, keywords] of mapping.entries()) {
-            for (const keyword of keywords) {
-                if (s.includes(keyword)) {
-                    return enumValue;
-                }
-            }
-        }
-
-        return 'OTHER';
+        const sanitized = rawDosageString.replace(/[^a-zA-Z0-9 .%()\-]/g, '').trim();
+        return sanitized.substring(0, 30);
     }
     getScheduleEnum(rawScheduleString) {
         if (!rawScheduleString || typeof rawScheduleString !== 'string') {

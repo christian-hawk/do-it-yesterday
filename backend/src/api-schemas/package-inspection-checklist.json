@@ -402,6 +402,20 @@
             }
           ]
         },
+        "other_component_codes": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/confidence_metadata"
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
         "inspected_by": {
           "allOf": [
             {

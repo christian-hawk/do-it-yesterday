@@ -28,6 +28,9 @@ export abstract class BaseRepository<T extends ObjectLiteral> extends Repository
     protected buildQuery(options: ExtendedFindOptions<T> = {}): SelectQueryBuilder<T> {
         const alias = this.entityAlias;
         const query = this.createQueryBuilder(alias);
+        if (options.withDeleted === true) {
+            query.withDeleted();
+        }
         if (options.where && Object.keys(options.where).length > 0) {
             Object.entries(options.where).forEach(([key, value]: [string, any], index) => {
                 if (index === 0) {

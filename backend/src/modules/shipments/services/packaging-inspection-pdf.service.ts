@@ -46,11 +46,14 @@ interface PackagingInspectionFormData {
     secondaryCartonCode?: string;
     insertCodeOnInsert?: string;
     insertCodeOnFrenchInsert?: string;
+    otherComponentCodes?: string;
     packagingInspectedBy?: string;
     packagingInspectionDate?: string;
 
     // Section 4: QCO Approvals
+    meetsPackagingInspection?: string;
     meetsUniqueIdentifierCertificate?: string;
+    physicalUicConfirmed?: string;
     deviationNumber?: string;
     approvedBy?: string;
     signatureReason?: string;
@@ -157,6 +160,9 @@ export class PackagingInspectionPdfService {
                         expiryDatePrimary: 'N/A',
                         primaryFrontLabelCode: 'N/A',
                         primaryBackLabelCode: 'N/A',
+                        otherComponentCodes: 'N/A',
+                        meetsPackagingInspection: 'Yes',
+                        physicalUicConfirmed: '',
                     },
                     {
                         quantityReceived,
@@ -249,12 +255,20 @@ export class PackagingInspectionPdfService {
                         secondaryCartonCode: getText('section_3_packaging_component_codes.secondary_carton_code') || 'N/A',
                         insertCodeOnInsert: getText('section_3_packaging_component_codes.insert_code') || 'N/A',
                         insertCodeOnFrenchInsert: getText('section_3_packaging_component_codes.french_insert_code') || 'N/A',
+                        otherComponentCodes: getText('section_3_packaging_component_codes.other_component_codes') || 'N/A',
                         packagingInspectedBy: getText('section_3_packaging_component_codes.inspected_by') || '',
                         packagingInspectionDate: getDateText('section_3_packaging_component_codes.inspection_date') || '',
 
                         // Section 4 approvals
+                        meetsPackagingInspection:
+                            getBoolean('section_4_approvals.meets_packaging_inspection') === false ? 'No' : 'Yes',
                         meetsUniqueIdentifierCertificate:
                             getBoolean('section_4_approvals.meets_unique_identifier_certificate') === false ? 'No' : 'Yes',
+                        physicalUicConfirmed: (() => {
+                            const b = getBoolean('section_4_approvals.physical_uic_confirmed');
+                            if (b === null || b === undefined) return '';
+                            return b ? 'Yes' : 'No';
+                        })(),
                         deviationNumber: getText('section_4_approvals.deviation_number') || '',
                         approvedBy: getText('section_4_approvals.approved_by') || '',
                         recordApprovalDate: getText('section_4_approvals.approval_date_time') || '',
@@ -313,6 +327,9 @@ export class PackagingInspectionPdfService {
                     expiryDatePrimary: 'N/A',
                     primaryFrontLabelCode: 'N/A',
                     primaryBackLabelCode: 'N/A',
+                    otherComponentCodes: 'N/A',
+                    meetsPackagingInspection: 'Yes',
+                    physicalUicConfirmed: '',
                 },
                 {
                     quantityReceived,
@@ -355,6 +372,9 @@ export class PackagingInspectionPdfService {
                 expiryDatePrimary: expiryDate,
                 primaryFrontLabelCode: labelCode,
                 primaryBackLabelCode: labelCode,
+                otherComponentCodes: 'N/A',
+                meetsPackagingInspection: 'Yes',
+                physicalUicConfirmed: '',
             },
             {
                 quantityReceived,
@@ -554,14 +574,22 @@ export class PackagingInspectionPdfService {
             secondaryCartonCode: formData.secondaryCartonCode || 'N/A',
             insertCodeOnInsert: formData.insertCodeOnInsert || 'N/A',
             insertCodeOnFrenchInsert: formData.insertCodeOnFrenchInsert || 'N/A',
+            otherComponentCodes: formData.otherComponentCodes || 'N/A',
             packagingInspectedBy: formData.packagingInspectedBy || 'N/A',
             packagingInspectionDate: formData.packagingInspectionDate || 'N/A',
 
             // Section 4: QCO Approvals (from form with defaults)
+            meetsPackagingInspection: formData.meetsPackagingInspection || 'Yes',
+            meetsPackagingInspectionYes: (formData.meetsPackagingInspection || 'Yes') === 'Yes' ? 'x' : '',
+            meetsPackagingInspectionNo: formData.meetsPackagingInspection === 'No' ? 'x' : '',
+            deviationNumber: formData.deviationNumber || '',
             meetsUniqueIdentifierCertificate: formData.meetsUniqueIdentifierCertificate || 'Yes',
             meetsUniqueIdentifierCertificateYes:
                 (formData.meetsUniqueIdentifierCertificate || 'Yes') === 'Yes' ? 'x' : '',
             meetsUniqueIdentifierCertificateNo: formData.meetsUniqueIdentifierCertificate === 'No' ? 'x' : '',
+            physicalUicConfirmed: formData.physicalUicConfirmed || '',
+            physicalUicConfirmedYes: formData.physicalUicConfirmed === 'Yes' ? 'x' : '',
+            physicalUicConfirmedNo: formData.physicalUicConfirmed === 'No' ? 'x' : '',
             approvedBy: formData.approvedBy || 'N/A',
             signatureReason: formData.signatureReason || 'N/A',
             recordApprovalDate:
@@ -749,14 +777,25 @@ export class PackagingInspectionPdfService {
         .approval-row {
             border: 1px solid #000;
             border-top: none;
-            padding: 6px 8px;
+            margin: 0;
+            padding: 4px 8px;
+            line-height: 1.15;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
         .approval-label {
             display: inline-block;
-            width: 60%;
+            width: auto;
+            flex: 1 1 auto;
         }
         .approval-checkboxes {
             display: inline-block;
+            white-space: nowrap;
+        }
+        .approval-deviation {
+            margin-left: auto;
+            white-space: nowrap;
         }
     </style>
 </head>
@@ -772,7 +811,7 @@ export class PackagingInspectionPdfService {
                 <div class="doc-title">Packaging Inspection Checklist</div>
             </div>
             <div class="header-cell code-cell">
-                <div class="doc-code">QR-014-4</div>
+                <div class="doc-code">QR-014-5</div>
             </div>
         </div>
     </div>
@@ -900,6 +939,10 @@ export class PackagingInspectionPdfService {
         <span class="field-label">Insert Code on French Insert:</span>
         <span class="field-value">${data.insertCodeOnFrenchInsert || 'N/A'}</span>
     </div>
+    <div class="field-row">
+        <span class="field-label">Other component codes:</span>
+        <span class="field-value">${data.otherComponentCodes || 'N/A'}</span>
+    </div>
     <div class="signature-section">
         <div class="sig-left">
             <span class="field-label">Inspected by:</span>
@@ -915,13 +958,28 @@ export class PackagingInspectionPdfService {
     <!-- Section 4 - QCO Packaging Component Approvals -->
     <div class="section-header" style="margin-top: 20px;">Section 4 - QCO Packaging Component Approvals</div>
     <div class="approval-row">
+        <span class="approval-label">Meets Packaging Inspection:</span>
+        <span class="approval-checkboxes">
+            <span class="checkbox ${data.meetsPackagingInspectionYes ? 'checked' : ''}"></span> Yes
+            <span class="checkbox ${data.meetsPackagingInspectionNo ? 'checked' : ''}"></span> No
+        </span>
+        <span class="approval-deviation"><span class="field-label">Deviation #:</span> <span class="field-value">${data.deviationNumber || ''}</span></span>
+    </div>
+    <div class="approval-row">
         <span class="approval-label">Meets Unique Identifier Certificate (as per QR-018):</span>
         <span class="approval-checkboxes">
             <span class="checkbox ${data.meetsUniqueIdentifierCertificateYes ? 'checked' : ''}"></span> Yes
             <span class="checkbox ${data.meetsUniqueIdentifierCertificateNo ? 'checked' : ''}"></span> No
         </span>
     </div>
-    <div class="signature-section" style="margin-top: 20px;">
+    <div class="approval-row">
+        <span class="approval-label">Physical UIC confirmed(e.g. through pictures), if applicable:</span>
+        <span class="approval-checkboxes">
+            <span class="checkbox ${data.physicalUicConfirmedYes ? 'checked' : ''}"></span> Yes
+            <span class="checkbox ${data.physicalUicConfirmedNo ? 'checked' : ''}"></span> No
+        </span>
+    </div>
+    <div class="signature-section">
         <div class="sig-left">
             <span class="field-label">Approved by:</span>
             <span class="field-value">${data.approvedBy || ''}</span>

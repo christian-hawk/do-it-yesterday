@@ -35,7 +35,7 @@ interface Statistics {
                 </div>
 
                 <div class="flex justify-between items-center py-2 border-b border-gray-100">
-                    <span class="text-gray-600">Packaging Components</span>
+                    <span class="text-gray-600">Master Labels and Inserts</span>
                     <span class="font-semibold text-gray-900">{{ statistics.packagingComponents }}</span>
                 </div>
 

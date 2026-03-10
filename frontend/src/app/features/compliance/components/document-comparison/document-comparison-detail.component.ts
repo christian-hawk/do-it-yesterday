@@ -91,18 +91,10 @@ import { HeaderComponent } from '@/app/shared/components';
                                         <div class="text-base text-gray-900 mt-1">{{ doc.sourceOrganizationName }}</div>
                                     </div>
 
-                                    <div class="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label class="text-xs font-medium text-gray-500 uppercase">Revision</label>
-                                            <div class="text-base text-gray-900 mt-1" [class.text-gray-400]="!doc.revision">
-                                                {{ doc.revision || 'N/A' }}
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <label class="text-xs font-medium text-gray-500 uppercase">Revision Date</label>
-                                            <div class="text-base text-gray-900 mt-1" [class.text-gray-400]="!doc.revisionDate">
-                                                {{ doc.revisionDate ? formatDate(doc.revisionDate) : 'N/A' }}
-                                            </div>
+                                    <div>
+                                        <label class="text-xs font-medium text-gray-500 uppercase">Revision Number</label>
+                                        <div class="text-base text-gray-900 mt-1" [class.text-gray-400]="!doc.revision">
+                                            {{ doc.revision || 'N/A' }}
                                         </div>
                                     </div>
 

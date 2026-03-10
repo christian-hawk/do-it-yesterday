@@ -127,6 +127,7 @@ export class ClientInformationRecordService {
         page = 1,
         limit = 10,
         documentNumber?: string,
+        withDeleted?: boolean,
         userId?: string,
         userRole?: UserRole,
     ): Promise<PaginatedResult<ClientInformationRecordEntity>> {
@@ -137,7 +138,7 @@ export class ClientInformationRecordService {
             limit,
             offset,
             relations: ['licensableActivities', 'generalOverview', 'documentApprovals', 'productStorageConfigs'],
-            withDeleted: false,
+            withDeleted: withDeleted === true,
         };
 
         // Apply document number filter if provided
@@ -148,7 +149,13 @@ export class ClientInformationRecordService {
         // If userId is provided and user doesn't have full access, filter by user access
         if (userId && userRole && !this.hasFullAccess(userRole)) {
             // For users without full access, we need to use a custom query
-            const [items, totalCount] = await this.findClientsWithUserAccess(offset, limit, documentNumber, userId);
+            const [items, totalCount] = await this.findClientsWithUserAccess(
+                offset,
+                limit,
+                documentNumber,
+                withDeleted === true,
+                userId,
+            );
             return {
                 items,
                 meta: {
@@ -666,20 +673,7 @@ export class ClientInformationRecordService {
                 .andWhere('record.deleted_at IS NULL')
                 .getCount();
 
-            if (count > 0) return true;
-
-            // Also check if user has access through shipment assignments
-            const assignedCount = await this.clientInformationRecordRepository.manager.query(
-                `SELECT 1 FROM shipment_assignees sa
-                 JOIN shipments s ON s.id = sa.shipment_id
-                 WHERE sa.user_id = $1
-                 AND s.customer = $2
-                 AND s.deleted_at IS NULL
-                 LIMIT 1`,
-                [userId, clientId],
-            );
-
-            return assignedCount.length > 0;
+            return count > 0;
         } catch {
             // If there's an error (e.g., record doesn't exist), return false
             return false;
@@ -824,6 +818,7 @@ export class ClientInformationRecordService {
         offset: number,
         limit: number,
         documentNumber?: string,
+        withDeleted?: boolean,
         userId?: string,
     ): Promise<[ClientInformationRecordEntity[], number]> {
         // Get client IDs from explicit user_client_access grants
@@ -834,25 +829,7 @@ export class ClientInformationRecordService {
             .where('uca.user_id = :userId', { userId });
 
         const clientIds = await accessQuery.getRawMany();
-        const clientIdSet = new Set(
-            clientIds.map((item: any) => item.uca_client_information_record_id as string),
-        );
-
-        // Also get client IDs from shipment assignments
-        const assignedClients = await this.clientInformationRecordRepository.manager.query(
-            `SELECT DISTINCT s.customer
-             FROM shipment_assignees sa
-             JOIN shipments s ON s.id = sa.shipment_id
-             WHERE sa.user_id = $1
-             AND s.customer IS NOT NULL
-             AND s.deleted_at IS NULL`,
-            [userId],
-        );
-        for (const row of assignedClients) {
-            clientIdSet.add(row.customer as string);
-        }
-
-        const clientIdList = Array.from(clientIdSet);
+        const clientIdList = clientIds.map((item: any) => item.uca_client_information_record_id as string);
 
         if (clientIdList.length === 0) {
             return [[], 0];
@@ -865,11 +842,18 @@ export class ClientInformationRecordService {
             .leftJoinAndSelect('record.generalOverview', 'generalOverview')
             .leftJoinAndSelect('record.documentApprovals', 'documentApprovals')
             .leftJoinAndSelect('record.productStorageConfigs', 'productStorageConfigs')
-            .where('record.deletedAt IS NULL')
             .andWhere('record.id IN (:...clientIds)', { clientIds: clientIdList })
             .orderBy('record.createdAt', 'DESC')
             .skip(offset)
             .take(limit);
+
+        if (withDeleted === true) {
+            queryBuilder.withDeleted();
+        }
+
+        if (withDeleted !== true) {
+            queryBuilder.andWhere('record.deletedAt IS NULL');
+        }
 
         if (documentNumber) {
             queryBuilder.andWhere('record.documentNumber = :documentNumber', { documentNumber });
@@ -909,7 +893,7 @@ export class ClientInformationRecordService {
         return count > 0;
     }
 
-    async getAccessControlList(): Promise<any[]> {
+    async getAccessControlList(requestingUserId: string, requestingUserRole: UserRole): Promise<any[]> {
         try {
             const query = this.clientInformationRecordRepository.manager
                 .createQueryBuilder()
@@ -930,8 +914,19 @@ export class ClientInformationRecordService {
                 .andWhere('cir.deleted_at IS NULL')
                 .andWhere('u.role != :adminRole', {
                     adminRole: UserRole.SYSTEM_ADMIN,
-                })
-                .orderBy('uca.created_at', 'DESC');
+                });
+
+            // Non-admins can only see access records for clients they themselves have access to
+            if (!this.hasFullAccess(requestingUserRole)) {
+                query.andWhere(
+                    `uca.client_information_record_id IN (
+                        SELECT client_information_record_id FROM user_client_access WHERE user_id = :requestingUserId
+                    )`,
+                    { requestingUserId },
+                );
+            }
+
+            query.orderBy('uca.created_at', 'DESC');
 
             const results = await query.getRawMany();
 
@@ -2329,7 +2324,7 @@ export class ClientInformationRecordService {
                 for (const roleItem of productData.testers) {
                     // Determine tester type based on role_type string
                     let roleType = OrganizationType.TESTER_RELEASE;
-                    const roleTypeArr= roleItem.testing_services || [];
+                    const roleTypeArr = roleItem.testing_services || [];
 
                     if (roleTypeArr.includes('MICRO') || roleTypeArr.includes('SPECIAL LABORATORY')) {
                         roleType = OrganizationType.TESTER_RELEASE_MICRO;
@@ -2337,11 +2332,11 @@ export class ClientInformationRecordService {
                         roleType = OrganizationType.TESTER_FULL_TEST;
                     } else if (roleTypeArr.includes('CONFIRMATORY')) {
                         roleType = OrganizationType.TESTER_CONFIRMATORY;
-                    } else if (roleTypeArr.includes('ID')|| roleTypeArr.includes('IDENTITY')) {
+                    } else if (roleTypeArr.includes('ID') || roleTypeArr.includes('IDENTITY')) {
                         roleType = OrganizationType.TESTER_ID;
                     } else if (roleTypeArr.includes('STABILITY')) {
                         roleType = OrganizationType.TESTER_STABILITY;
-                    }               
+                    }
 
                     const orgId = this.getOrganizationIdFromMap(
                         organizationMap,

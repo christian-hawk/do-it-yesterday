@@ -40,6 +40,7 @@ import { DeviationsService } from '@qc/modules/products/services/deviations.serv
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
+    productId?: string; // Product UUID
     lotNumbers?: string[];
     shipmentRef?: string;
     projectStatus?: string;
@@ -143,7 +144,7 @@ export class ShipmentsService {
         private readonly qualityReviewRepository: Repository<QualityReviewEntity>,
         @InjectRepository(FinalDispositionEntity)
         private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
-    ) { }
+    ) {}
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: Customer is required
@@ -156,6 +157,23 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
+        // Non-admins can only create dispositions for clients they are assigned to
+        const requestingUser = (req as any)?.user;
+        if (!requestingUser) {
+            throw new ForbiddenException('You do not have access to create a disposition for this client');
+        }
+        if (requestingUser.role !== UserRole.SYSTEM_ADMIN) {
+            const [accessRows] = await this.shipmentsRepository.manager.query(
+                `SELECT 1 FROM user_client_access
+                 WHERE user_id = $1 AND client_information_record_id = $2
+                 LIMIT 1`,
+                [requestingUser.id, payload.customer],
+            );
+            if (!accessRows) {
+                throw new ForbiddenException('You do not have access to create a disposition for this client');
+            }
+        }
+
         const now = new Date();
         const client = await this.shipmentsRepository.manager.query(
             `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
@@ -163,8 +181,28 @@ export class ShipmentsService {
         );
         const customerName: string | null = client[0]?.client_name || null;
 
+        if (payload.productId) {
+            // Validate product exists and belongs to the customer
+            const productCheck = await this.shipmentsRepository.manager.query(
+                `SELECT p.id, p.product_name, p.size
+                 FROM products p
+                 INNER JOIN client_information_record_products cirp
+                    ON cirp.product_id = p.id
+                 WHERE p.id = $1
+                    AND cirp.client_information_record_id = $2
+                    AND p.deleted_at IS NULL
+                 LIMIT 1`,
+                [payload.productId, payload.customer],
+            );
+
+            if (!productCheck || productCheck.length === 0) {
+                throw new BadRequestException('Product not found or does not belong to the selected customer');
+            }
+        }
+
         const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
+            productId: payload.productId || null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
@@ -184,6 +222,15 @@ export class ShipmentsService {
         if (payload.assignees?.length) {
             await this.addAssignees(shipment.id, payload.assignees, req);
         }
+
+        // Notify users with customer access about new disposition (excluding assignees)
+        await this.notifyCustomerUsersOfNewDisposition(
+            shipment.id,
+            payload.customer,
+            shipment.shipmentRef,
+            payload.assignees?.map(a => a.userId) || [],
+            (req as any)?.user?.id,
+        );
 
         await this.seedChecklist(shipment.id);
 
@@ -270,9 +317,56 @@ export class ShipmentsService {
             );
         }
 
+        // Batch fetch lot numbers from the lots table
+        const lotsMap = new Map<string, string[]>();
+        if (shipmentIds.length > 0) {
+            const lotRows = await this.shipmentsRepository.manager.query(
+                `SELECT shipment_id, lot_number FROM lots WHERE shipment_id = ANY($1) AND deleted_at IS NULL`,
+                [shipmentIds],
+            );
+            lotRows.forEach((row: any) => {
+                const existing = lotsMap.get(row.shipment_id) ?? [];
+                existing.push(row.lot_number);
+                lotsMap.set(row.shipment_id, existing);
+            });
+        }
+
+        // Batch fetch lot numbers from ML-parsed document fields as fallback
+        const parsedLotMap = new Map<string, string[]>();
+        if (shipmentIds.length > 0) {
+            const parsedLotRows = await this.shipmentsRepository.manager.query(
+                `SELECT DISTINCT sd.shipment_id,
+                    COALESCE(dpf.accepted_value_text, dpf.value_text) AS lot_number
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = ANY($1)
+                   AND dpf.field_key IN (
+                     'metadata.batch_lot_number',
+                     'product_identification.lot_batch_number',
+                     'metadata.manufacturer_lot_number',
+                     'product_information.batch_lot_number',
+                     'product_and_package_details.batch_lot_number',
+                     'lotNumber'
+                   )
+                   AND COALESCE(dpf.accepted_value_text, dpf.value_text) IS NOT NULL
+                   AND dpf.deleted_at IS NULL
+                   AND sd.deleted_at IS NULL`,
+                [shipmentIds],
+            );
+            parsedLotRows.forEach((row: any) => {
+                if (!row.lot_number) return;
+                const existing = parsedLotMap.get(row.shipment_id) ?? [];
+                existing.push(row.lot_number);
+                parsedLotMap.set(row.shipment_id, existing);
+            });
+        }
+
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
-            const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
+            // Use lots table data; fall back to ML-parsed document fields if empty
+            const manualLots = lotsMap.get(s.id) ?? [];
+            const parsedLots = parsedLotMap.get(s.id) ?? [];
+            const resolvedLotNumbers = manualLots.length > 0 ? manualLots : parsedLots;
 
             // Fetch documents with confidence and processing time
             const documents = await this.shipmentDocumentsRepository.find({
@@ -308,7 +402,7 @@ export class ShipmentsService {
                 customerName: s.customer ? clientMap.get(s.customer) || null : null,
                 assigneeName: s.assigneeName,
                 assigneeTitle: s.assigneeTitle,
-                lotNumbers: lots.map((l) => l.lotNumber),
+                lotNumbers: resolvedLotNumbers,
                 shipmentRef: s.shipmentRef,
                 createdAt: s.createdAt,
                 updatedAt: s.updatedAt,
@@ -756,6 +850,71 @@ export class ShipmentsService {
         );
 
         return this.getShipment(id);
+    }
+
+    /**
+     * Notify users with customer access about new disposition creation.
+     * Excludes assignees to avoid duplicate notifications.
+     */
+    private async notifyCustomerUsersOfNewDisposition(
+        shipmentId: string,
+        customerId: string,
+        shipmentRef: string | null,
+        assigneeUserIds: string[],
+        creatorUserId?: string,
+    ): Promise<void> {
+        try {
+            // Get all users with access to this customer
+            const customerUsers = await this.shipmentsRepository.manager.query(
+                `SELECT DISTINCT user_id FROM user_client_access
+                 WHERE client_information_record_id = $1`,
+                [customerId],
+            );
+
+            if (!customerUsers?.length) {
+                return;
+            }
+
+            const assigneeSet = new Set(assigneeUserIds);
+            let notificationsSent = 0;
+
+            for (const row of customerUsers) {
+                const userId = row.user_id;
+
+                // Skip if user is an assignee (they already get PROJECT_ASSIGNED notification)
+                if (assigneeSet.has(userId)) {
+                    continue;
+                }
+
+                try {
+                    await this.notificationService.create({
+                        userId,
+                        type: NotificationType.PROJECT_CREATED,
+                        category: NotificationCategory.PROJECT_LIFECYCLE,
+                        priority: NotificationPriority.HIGH,
+                        title: `New disposition created: ${shipmentRef}`,
+                        message: `A new disposition ${shipmentRef} has been created for a client you have access to.`,
+                        metadata: {
+                            shipmentId,
+                            shipmentRef,
+                            customerId,
+                        },
+                        actionUrl: `/release/${shipmentId}`,
+                        relatedEntityId: shipmentId,
+                        relatedEntityType: 'shipment',
+                    });
+                    notificationsSent++;
+                } catch (error) {
+                    this.logger.warn(`Failed to send disposition created notification to user ${userId}: ${error.message}`);
+                }
+            }
+
+            if (notificationsSent > 0) {
+                this.logger.log(`Sent ${notificationsSent} disposition created notifications for shipment ${shipmentRef}`);
+            }
+        } catch (error) {
+            this.logger.error(`Error notifying customer users of new disposition: ${error.message}`);
+        }
     }
 
     async addAssignees(id: string, assignees: Array<{ userId: string; role: string }>, req?: Request): Promise<void> {
@@ -2972,11 +3131,20 @@ export class ShipmentsService {
         }
 
         // Run validations for each field
+        // Track which validation types have already passed to avoid duplicate warnings
+        // from multiple fields that map to the same validation (e.g. lot_number + metadata.batch_lot_number)
+        const passedValidationTypes = new Set<ValidationType>();
         this.logger.log(`\n🔍 Checking which fields have validations...`);
         for (const field of fields) {
             const validationType = validationMap[field.field_key];
 
             if (validationType) {
+                // If this validation type already passed for another field, skip to avoid stale warnings
+                if (passedValidationTypes.has(validationType)) {
+                    this.logger.log(`   ⏭️  "${field.field_key}" → skipped (${validationType} already passed for another field)`);
+                    continue;
+                }
+
                 this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
                 const value = field.value_text || field.value_number || field.value_date;
                 const isSpecField =
@@ -2985,13 +3153,16 @@ export class ShipmentsService {
 
                 if (value || isSpecField) {
                     try {
-                        await this.fieldValidationService.validateField(
+                        const result = await this.fieldValidationService.validateField(
                             documentId,
                             field.field_key,
                             value ?? '',
                             validationType,
                         );
                         validationCount++;
+                        if (result.isValid) {
+                            passedValidationTypes.add(validationType);
+                        }
                     } catch (error) {
                         // TODO: Revisit this - should we abort validation for the whole document if one field fails?
                         // For now, we log the error and continue with other fields.
@@ -3243,6 +3414,7 @@ export class ShipmentsService {
                 product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
 
                 // Lot number validations
+                'metadata.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
                 'metadata.manufacturer_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
@@ -3637,6 +3809,27 @@ export class ShipmentsService {
             console.log(`✅ Marked document ${oldDocId} as replaced by ${newDocId}`);
         }
 
+        // Preserve ML-synced fields (number, isExtracted) on deviation/rework entries.
+        // The frontend may have stale state if an ML callback synced a deviation number
+        // between the last load and this save. We merge by documentId.
+        const deviationArrayKeys = ['fabricator_deviations', 'fabricator_reworks', 'lab_deviations'];
+        const existingProvisions = currentProvision?.data || {};
+        for (const arrKey of deviationArrayKeys) {
+            const incomingArr = data[arrKey];
+            const existingArr = existingProvisions[arrKey];
+            if (!Array.isArray(incomingArr) || !Array.isArray(existingArr)) continue;
+
+            for (const entry of incomingArr) {
+                if (!entry.documentId) continue;
+                const existing = existingArr.find((e: any) => e.documentId === entry.documentId);
+                if (existing?.number && !entry.number) {
+                    entry.number = existing.number;
+                    entry.isExtracted = existing.isExtracted ?? false;
+                    this.logger.log(`[ProvisionSave] Preserved ML-synced number "${existing.number}" for ${arrKey} documentId=${entry.documentId}`);
+                }
+            }
+        }
+
         // Update the JSONB column
         await this.shipmentsRepository.manager.query(
             `UPDATE shipments
@@ -3941,14 +4134,24 @@ export class ShipmentsService {
             );
         }
 
+        // Get lot numbers from lots table
+        const shipmentLots = await this.lotsRepository.find({
+            where: { shipmentId: shipment.id },
+        });
+        const shipmentLotNumbers = shipmentLots.map((lot) => lot.lotNumber).filter(Boolean);
+
+        // Also check parsed fields from documents
         const allParsedFields = (shipment.documents || []).flatMap((d: any) => d.fields || []);
         const lotNumberFields = allParsedFields.filter(
             (f: any) =>
                 (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
-        const lotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
-        const batchLotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+        const documentLotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
+
+        // Combine lot numbers from both sources
+        const allLotNumbers = [...new Set([...shipmentLotNumbers, ...documentLotNumbers])];
+        const batchLotNumber = allLotNumbers.length > 0 ? allLotNumbers.join(', ') : 'N/A';
 
         const products = await Promise.all(
             productIds.map(async (productId) => {
@@ -5300,13 +5503,14 @@ export class ShipmentsService {
 
         let deviationNumber: string | undefined;
         let isExtracted = false;
-        let arrayKey: string | undefined;
+        // For FabricatorDeviation, the document could be in fabricator_deviations OR fabricator_reworks
+        let arrayKeys: string[] = [];
 
         if (documentType === 'FabricatorDeviation') {
             const rawNumber = fm['reportIdentification.deviationNumber'];
             deviationNumber = rawNumber || `FD-${shipmentId.slice(0, 8)}`;
             isExtracted = !!rawNumber;
-            arrayKey = 'fabricator_deviations';
+            arrayKeys = ['fabricator_deviations', 'fabricator_reworks'];
 
             await this.deviationsService.upsertFromDocument({
                 deviationNumber,
@@ -5328,7 +5532,7 @@ export class ShipmentsService {
             const rawNumber = fm['reportIdentification.investigationNumber'];
             deviationNumber = rawNumber || `LD-${shipmentId.slice(0, 8)}`;
             isExtracted = !!rawNumber;
-            arrayKey = 'lab_deviations';
+            arrayKeys = ['lab_deviations'];
 
             const testName = fm['oosDetails.testName'] || '';
             const result = fm['oosDetails.result'] || '';
@@ -5351,31 +5555,115 @@ export class ShipmentsService {
             this.logger.log(`Auto-created Lab deviation from document ${documentId}`);
         }
 
-        // Sync deviation number and isExtracted flag back to document_provisions JSONB
-        if (arrayKey && deviationNumber) {
+        // Sync deviation number back to document_provisions JSONB
+        // Uses atomic jsonb_set to avoid race conditions when multiple ML callbacks
+        // or frontend saves run concurrently (read-modify-write on the full object would
+        // cause one write to overwrite the other's changes).
+        if (arrayKeys.length > 0 && deviationNumber) {
             try {
                 const provisionResult = await this.shipmentsRepository.manager.query(
                     `SELECT document_provisions FROM shipments WHERE id = $1 AND deleted_at IS NULL`,
                     [shipmentId],
                 );
                 const provisions = provisionResult[0]?.document_provisions;
-                if (provisions) {
-                    const arr = provisions[arrayKey];
-                    if (Array.isArray(arr)) {
-                        const entry = arr.find((e: any) => e.documentId === documentId);
-                        if (entry) {
-                            entry.number = deviationNumber;
-                            entry.isExtracted = isExtracted;
+                this.logger.log(`[DeviationSync] provisions exists: ${!!provisions}, arrayKeys: ${arrayKeys.join(',')}, documentId: ${documentId}, deviationNumber: ${deviationNumber}`);
+
+                if (!provisions) {
+                    this.logger.warn(`[DeviationSync] No document_provisions found for shipment ${shipmentId}`);
+                    return;
+                }
+
+                // Search across all candidate arrays for the matching documentId
+                let matched = false;
+                for (const key of arrayKeys) {
+                    const arr = provisions[key];
+                    if (!Array.isArray(arr)) continue;
+
+                    this.logger.log(`[DeviationSync] Checking ${key}: ${arr.length} entries`);
+                    arr.forEach((e: any, i: number) => {
+                        this.logger.log(`[DeviationSync]   ${key}[${i}]: documentId=${e.documentId}, number=${e.number}`);
+                    });
+
+                    const idx = arr.findIndex((e: any) => e.documentId === documentId);
+                    if (idx >= 0) {
+                        // Atomic update: only touch the specific array entry's fields
+                        await this.shipmentsRepository.manager.query(
+                            `UPDATE shipments
+                             SET document_provisions = jsonb_set(
+                                   jsonb_set(
+                                     document_provisions,
+                                     $1::text[],
+                                     $2::jsonb
+                                   ),
+                                   $3::text[],
+                                   $4::jsonb
+                                 ),
+                                 updated_at = now()
+                             WHERE id = $5`,
+                            [
+                                `{${key},${idx},number}`,
+                                JSON.stringify(deviationNumber),
+                                `{${key},${idx},isExtracted}`,
+                                JSON.stringify(isExtracted),
+                                shipmentId,
+                            ],
+                        );
+                        this.logger.log(`[DeviationSync] SUCCESS — atomically synced "${deviationNumber}" to ${key}[${idx}] for document ${documentId}`);
+                        matched = true;
+                        break;
+                    }
+                }
+
+                if (!matched) {
+                    this.logger.warn(`[DeviationSync] No entry matches documentId=${documentId} in any array. Trying fallback...`);
+
+                    // Fallback: find entry with null/missing documentId in any candidate array
+                    for (const key of arrayKeys) {
+                        const arr = provisions[key];
+                        if (!Array.isArray(arr)) continue;
+
+                        const idx = arr.findIndex((e: any) => e.documentId === null || !e.documentId);
+                        if (idx >= 0) {
+                            // Atomic update: set number, isExtracted, and documentId on the matched entry
                             await this.shipmentsRepository.manager.query(
-                                `UPDATE shipments SET document_provisions = $1, updated_at = now() WHERE id = $2`,
-                                [JSON.stringify(provisions), shipmentId],
+                                `UPDATE shipments
+                                 SET document_provisions = jsonb_set(
+                                       jsonb_set(
+                                         jsonb_set(
+                                           document_provisions,
+                                           $1::text[],
+                                           $2::jsonb
+                                         ),
+                                         $3::text[],
+                                         $4::jsonb
+                                       ),
+                                       $5::text[],
+                                       $6::jsonb
+                                     ),
+                                     updated_at = now()
+                                 WHERE id = $7`,
+                                [
+                                    `{${key},${idx},number}`,
+                                    JSON.stringify(deviationNumber),
+                                    `{${key},${idx},isExtracted}`,
+                                    JSON.stringify(isExtracted),
+                                    `{${key},${idx},documentId}`,
+                                    JSON.stringify(documentId),
+                                    shipmentId,
+                                ],
                             );
-                            this.logger.log(`Synced deviation number to document_provisions for document ${documentId}`);
+                            this.logger.log(`[DeviationSync] FALLBACK — atomically matched null-documentId entry in ${key}[${idx}], synced "${deviationNumber}"`);
+                            matched = true;
+                            break;
                         }
+                    }
+
+                    if (!matched) {
+                        this.logger.warn(`[DeviationSync] No fallback entry found. All entries already have documentIds.`);
                     }
                 }
             } catch (err) {
-                this.logger.warn(`Failed to sync deviation number to document_provisions: ${err.message}`);
+                this.logger.warn(`[DeviationSync] Failed: ${err.message}`);
             }
         }
     }

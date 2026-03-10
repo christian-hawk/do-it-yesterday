@@ -23,4 +23,10 @@ describe('ProductDetailComponent', () => {
         expect(tab).toBeTruthy();
         expect(tab!.label).toBe('Master Document and Specifications');
     });
+
+    it('should have masterLabelsAndInserts tab with correct label', () => {
+        const tab = component.tabs.find((t) => t.id === 'masterLabelsAndInserts');
+        expect(tab).toBeTruthy();
+        expect(tab!.label).toBe('Master Labels and Inserts');
+    });
 });

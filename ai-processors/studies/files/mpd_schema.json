@@ -180,28 +180,8 @@
             },
             "dosage_form": {
               "type": "string",
-              "description": "The standardized base dosage form category.",
-              "enum": [
-                "LIQUID",
-                "TABLET",
-                "CAPLETS",
-                "GEL",
-                "PILL",
-                "CAPSULE",
-                "CREAM",
-                "OINTMENT",
-                "LOTION",
-                "SOLUTION",
-                "SUSPENSION",
-                "POWDER",
-                "SPRAY",
-                "DROPS",
-                "PATCH",
-                "INHALER",
-                "INJECTION",
-                "SUPPOSITORY",
-                "OTHER"
-              ]
+              "description": "The dosage form of the product.",
+              "maxLength": 30
             },
             "shelf_life_months": {
               "type": [

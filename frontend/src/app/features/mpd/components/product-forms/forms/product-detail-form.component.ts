@@ -250,13 +250,12 @@ import { ChangeControlFormsResponseDto } from '@/app/core/services/change-contro
 
                             <div>
                                 <label class="block mb-2">Dosage Form</label>
-                                <p-dropdown
+                                <input
+                                    pInputText
                                     formControlName="dosageForm"
-                                    [options]="formService.dosageFormOptions"
-                                    optionLabel="label"
-                                    optionValue="value"
-                                    [showClear]="true"
+                                    placeholder="e.g., Film-Coated Tablet, Capsule, Solution"
                                     class="w-full"
+                                    maxlength="30"
                                 />
                             </div>
 
@@ -284,10 +283,10 @@ import { ChangeControlFormsResponseDto } from '@/app/core/services/change-contro
                             </div>
 
                             <div>
-                                <label class="block mb-2">Discontinuation Status</label>
+                                <label class="block mb-2">Product Status</label>
                                 <p-dropdown
                                     formControlName="discontinuationStatus"
-                                    [options]="formService.discontinuationStatusOptions"
+                                    [options]="formService.productStatusOptions"
                                     optionLabel="label"
                                     optionValue="value"
                                     [showClear]="true"
@@ -330,11 +329,11 @@ import { ChangeControlFormsResponseDto } from '@/app/core/services/change-contro
                         </div>
 
                         <div class="md:col-span-2">
-                            <label class="block mb-2">Discontinuation Notes</label>
+                            <label class="block mb-2">Product Status Notes</label>
                             <textarea
                                 pInputTextarea
                                 formControlName="discontinuationNotes"
-                                placeholder="Discontinuation details (if applicable)"
+                                placeholder="Product status details (if applicable)"
                                 rows="2"
                                 class="w-full"
                             ></textarea>

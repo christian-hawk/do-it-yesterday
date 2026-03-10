@@ -105,6 +105,10 @@ export class ClientInformationRecordResponseDto {
     @Type(() => Date)
     asOfDate: Date;
 
+    @Expose()
+    @Type(() => Date)
+    deletedAt?: Date | null;
+
     /**
      * Type of service provided by Q&C Services to this client
      * @example 'QCO_SERVICES'

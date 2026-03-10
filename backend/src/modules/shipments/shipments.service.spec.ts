@@ -212,8 +212,10 @@ describe('ShipmentsService', () => {
             assignees: [{ userId: 'user-1', role: 'consultant' }],
         };
 
+        const mockReq = { user: { id: 'admin-1', role: 'System Administrator' } } as any;
+
         it('should succeed when no lotNumbers provided', async () => {
-            const result = await service.createShipment({ customer: 'c', assignees: [{ userId: 'u', role: 'r' }] });
+            const result = await service.createShipment({ customer: 'c', assignees: [{ userId: 'u', role: 'r' }] }, mockReq);
             expect(result).toBeDefined();
             expect(lotsRepo.save).not.toHaveBeenCalled();
         });
@@ -224,7 +226,7 @@ describe('ShipmentsService', () => {
                 await service.createShipment({
                     lotNumbers: ['LOT-1'],
                     assignees: [{ userId: 'u', role: 'r' }],
-                });
+                }, mockReq);
             } catch (e) {
                 threw = true;
                 expect(e).toBeInstanceOf(BadRequestException);
@@ -240,7 +242,7 @@ describe('ShipmentsService', () => {
                     customer: 'cust-1',
                     lotNumbers: ['LOT-1'],
                     assignees: [],
-                });
+                }, mockReq);
             } catch (e) {
                 threw = true;
                 expect(e).toBeInstanceOf(BadRequestException);
@@ -250,7 +252,7 @@ describe('ShipmentsService', () => {
         });
 
         it('should save shipment with Draft status', async () => {
-            await service.createShipment(validPayload);
+            await service.createShipment(validPayload, mockReq);
 
             const saveArgs = shipmentsRepo.save.mock.calls[0][0];
             expect(saveArgs.projectStatus).toBe('Draft');
@@ -262,7 +264,7 @@ describe('ShipmentsService', () => {
             await service.createShipment({
                 ...validPayload,
                 lotNumbers: ['LOT-A', 'LOT-B'],
-            });
+            }, mockReq);
 
             expect(lotsRepo.save).toHaveBeenCalledTimes(2);
             expect(lotsRepo.save.mock.calls[0][0].lotNumber).toBe('LOT-A');
@@ -270,7 +272,7 @@ describe('ShipmentsService', () => {
         });
 
         it('should add assignees to shipment', async () => {
-            await service.createShipment(validPayload);
+            await service.createShipment(validPayload, mockReq);
 
             expect(shipmentsRepo.addAssignees).toHaveBeenCalledWith(
                 'ship-1',
@@ -279,21 +281,21 @@ describe('ShipmentsService', () => {
         });
 
         it('should create audit log', async () => {
-            await service.createShipment(validPayload);
+            await service.createShipment(validPayload, mockReq);
 
             // Expect 2 calls: one from createShipment, one from addAssignees
             expect(auditLogService.createAuditLog).toHaveBeenCalledTimes(2);
         });
 
         it('should return shipment response with id and customer', async () => {
-            const result = await service.createShipment(validPayload);
+            const result = await service.createShipment(validPayload, mockReq);
 
             expect(result.id).toBe('ship-1');
             expect(result.customer).toBe('cust-uuid-1');
         });
 
         it('should set predicted release dates', async () => {
-            await service.createShipment(validPayload);
+            await service.createShipment(validPayload, mockReq);
 
             const saveArgs = shipmentsRepo.save.mock.calls[0][0];
             expect(saveArgs.predictedReleaseNoLab).toBeInstanceOf(Date);
@@ -305,7 +307,7 @@ describe('ShipmentsService', () => {
                 customer: 'cust-1',
                 shipmentRef: 'REF-001',
                 assignees: [{ userId: 'u', role: 'r' }],
-            });
+            }, mockReq);
 
             expect(result).toBeDefined();
             expect(lotsRepo.save).not.toHaveBeenCalled();
@@ -314,7 +316,7 @@ describe('ShipmentsService', () => {
         it('should resolve customer name from database', async () => {
             mockManagerQuery.mockResolvedValueOnce([{ client_name: 'Acme Corp' }]); // customer name lookup
 
-            const result = await service.createShipment(validPayload);
+            const result = await service.createShipment(validPayload, mockReq);
 
             expect(result.id).toBe('ship-1');
         });
@@ -439,12 +441,14 @@ describe('ShipmentsService', () => {
     });
 
     describe('addWorkingDays (tested through createShipment)', () => {
+        const mockReq = { user: { id: 'admin-1', role: 'System Administrator' } } as any;
+
         it('should set predicted release dates that do not fall on weekends', async () => {
             await service.createShipment({
                 customer: 'cust-1',
                 lotNumbers: ['LOT-1'],
                 assignees: [{ userId: 'u', role: 'r' }],
-            });
+            }, mockReq);
 
             const saveArgs = shipmentsRepo.save.mock.calls[0][0];
             const noLabDate = saveArgs.predictedReleaseNoLab;

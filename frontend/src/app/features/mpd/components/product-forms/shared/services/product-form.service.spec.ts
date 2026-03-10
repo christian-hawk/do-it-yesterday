@@ -74,3 +74,136 @@ describe('ProductFormService - Size field', () => {
         expect(form.get('size')!.valid).toBeTrue();
     });
 });
+
+describe('ProductFormService - dosageForm field', () => {
+    let service: ProductFormService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, HttpClientTestingModule],
+            providers: [
+                ProductFormService,
+                { provide: ProductService, useValue: {} },
+                { provide: ProductTestingRequirementsService, useValue: {} },
+                { provide: ProductSampleRequirementsService, useValue: {} },
+                { provide: ProductPreservativesService, useValue: {} },
+                { provide: ProductProcessValidationsService, useValue: {} },
+                { provide: ClientRecordsService, useValue: {} },
+                { provide: ProductSpecificationsService, useValue: {} },
+                { provide: ProductPackagingComponentsService, useValue: {} },
+                { provide: BatchRecordsService, useValue: {} },
+                { provide: DeviationsService, useValue: {} },
+                { provide: ChangeControlFormsService, useValue: {} },
+            ],
+        });
+
+        service = TestBed.inject(ProductFormService);
+    });
+
+    it('should create form with dosageForm as text control', () => {
+        const form = service.createFullProductForm();
+
+        expect(form.get('dosageForm')).toBeTruthy();
+        form.get('dosageForm')!.setValue('Tablet');
+        expect(form.get('dosageForm')!.value).toBe('Tablet');
+    });
+
+    it('should validate dosageForm maxLength of 30', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('a'.repeat(31));
+        expect(form.get('dosageForm')!.valid).toBeFalse();
+
+        form.get('dosageForm')!.setValue('a'.repeat(30));
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should validate dosageForm allows alphanumeric and special characters', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Tablet500');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should accept dosageForm with allowed special characters', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Film-Coated');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should accept dosageForm with spaces periods percent parentheses', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Gel (2.5%)');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should reject dosageForm with disallowed special characters', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Tablet@!');
+        expect(form.get('dosageForm')!.valid).toBeFalse();
+    });
+
+    it('should accept empty dosageForm', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should not have dosageFormOptions property', () => {
+        expect((service as any).dosageFormOptions).toBeUndefined();
+    });
+});
+
+describe('ProductFormService - productStatusOptions', () => {
+    let service: ProductFormService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, HttpClientTestingModule],
+            providers: [
+                ProductFormService,
+                { provide: ProductService, useValue: {} },
+                { provide: ProductTestingRequirementsService, useValue: {} },
+                { provide: ProductSampleRequirementsService, useValue: {} },
+                { provide: ProductPreservativesService, useValue: {} },
+                { provide: ProductProcessValidationsService, useValue: {} },
+                { provide: ClientRecordsService, useValue: {} },
+                { provide: ProductSpecificationsService, useValue: {} },
+                { provide: ProductPackagingComponentsService, useValue: {} },
+                { provide: BatchRecordsService, useValue: {} },
+                { provide: DeviationsService, useValue: {} },
+                { provide: ChangeControlFormsService, useValue: {} },
+            ],
+        });
+
+        service = TestBed.inject(ProductFormService);
+    });
+
+    it('should have 4 options including placeholder', () => {
+        expect(service.productStatusOptions.length).toBe(4);
+    });
+
+    it('should have "Select status" as first option with null value', () => {
+        expect(service.productStatusOptions[0]).toEqual({ label: 'Select status', value: null });
+    });
+
+    it('should display labels in Title Case', () => {
+        const labels = service.productStatusOptions.map(o => o.label);
+        expect(labels).toContain('Active');
+        expect(labels).toContain('Discontinued');
+        expect(labels).toContain('On Hold');
+    });
+
+    it('should store enum values as option values', () => {
+        const values = service.productStatusOptions.map(o => o.value).filter(Boolean) as string[];
+        expect(values).toEqual(['ACTIVE', 'DISCONTINUED', 'ON_HOLD'] as string[]);
+    });
+
+    it('should not have old discontinuationStatusOptions', () => {
+        expect((service as any).discontinuationStatusOptions).toBeUndefined();
+    });
+});

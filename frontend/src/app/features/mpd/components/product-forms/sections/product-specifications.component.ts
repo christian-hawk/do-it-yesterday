@@ -56,8 +56,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     <tr>
                         <th>Type</th>
                         <th>Document Number or Ref. Number</th>
-                        <th>Revision</th>
-                        <th>Date</th>
+                        <th>Revision Number</th>
                         <th>Description</th>
                         <th *ngIf="!readonly" class="w-30">Actions</th>
                     </tr>
@@ -67,7 +66,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                         <td>{{ spec.specificationType }}</td>
                         <td>{{ spec.documentNumber }}</td>
                         <td>{{ spec.revision || '-' }}</td>
-                        <td>{{ spec.revisionDate ? (spec.revisionDate | date: 'short') : '-' }}</td>
                         <td>{{ spec.description || '-' }}</td>
                         <td *ngIf="!readonly">
                             <div class="flex">
@@ -89,7 +87,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td [attr.colspan]="readonly ? 5 : 6" class="text-center text-gray-500 py-4">
+                        <td [attr.colspan]="readonly ? 4 : 5" class="text-center text-gray-500 py-4">
                             No specifications found
                         </td>
                     </tr>
@@ -128,23 +126,13 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                     </div>
 
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Revision</label>
+                        <label class="block text-sm mb-1">Revision Number</label>
                         <input pInputText formControlName="revision" placeholder="e.g., Rev. 01" class="w-full" />
                     </div>
 
                     <div class="form-field">
-                        <label class="block text-sm mb-1">Related Quantity</label>
+                        <label class="block text-sm mb-1">Batch Size</label>
                         <input pInputText formControlName="relatedSpecQty" placeholder="e.g., 800 kg" class="w-full" />
-                    </div>
-
-                    <div class="form-field">
-                        <label class="block text-sm mb-1">Revision Date</label>
-                        <p-calendar
-                            formControlName="revisionDate"
-                            dateFormat="yy-mm-dd"
-                            [showIcon]="true"
-                            styleClass="w-full"
-                        />
                     </div>
 
                     <div class="form-field">
@@ -257,7 +245,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
             specificationType: ['', [Validators.required]],
             documentNumber: ['', [Validators.required]],
             revision: [''],
-            revisionDate: [''],
             effectiveDate: [''],
             description: [''],
             relatedSpecQty: [''],
@@ -284,7 +271,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
         this.editingId = spec.id;
         this.specForm.patchValue({
             ...spec,
-            revisionDate: spec.revisionDate ? new Date(spec.revisionDate) : null,
             effectiveDate: spec.effectiveDate ? new Date(spec.effectiveDate) : null,
         });
         this.showDialog = true;
@@ -298,7 +284,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
             const specData: CreateSpecificationRequest = {
                 ...formValue,
                 productId: this.productId,
-                revisionDate: formValue.revisionDate ? formValue.revisionDate.toISOString().split('T')[0] : undefined,
                 effectiveDate: formValue.effectiveDate
                     ? formValue.effectiveDate.toISOString().split('T')[0]
                     : undefined,
@@ -308,23 +293,19 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
                 if (this.isEditing && this.editingId) {
                     const updated: ProductSpecification = {
                         ...(this.displayedSpecifications.find((s) => s.id === this.editingId) as ProductSpecification),
-                        ...specData,
+                        ...formValue,
                         id: this.editingId,
                         productId: this.productId || '',
-                        revisionDate: specData.revisionDate ? (specData.revisionDate as any) : undefined,
-                        effectiveDate: specData.effectiveDate ? (specData.effectiveDate as any) : undefined,
                         updatedAt: new Date(),
                     };
                     this.localSpecificationUpdated.emit(updated);
                 } else {
                     const created: ProductSpecification = {
-                        ...(specData as any),
+                        ...formValue,
                         id: 'temp-' + Date.now(),
                         productId: this.productId || '',
-                        revisionDate: specData.revisionDate ? (specData.revisionDate as any) : undefined,
-                        effectiveDate: specData.effectiveDate ? (specData.effectiveDate as any) : undefined,
-                        isCurrentVersion: specData.isCurrentVersion ?? true,
-                        regulatoryReviewRequired: specData.regulatoryReviewRequired ?? false,
+                        isCurrentVersion: formValue.isCurrentVersion ?? true,
+                        regulatoryReviewRequired: formValue.regulatoryReviewRequired ?? false,
                         createdAt: new Date(),
                         updatedAt: new Date(),
                     };
