@@ -13,6 +13,7 @@ import { ToolbarModule } from 'primeng/toolbar';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { ProductService } from '@/app/core/services/product.service';
+import { getProductStatusLabel } from '@qc/shared/enums';
 import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
 import { ProductResponseDto } from '@qc/shared/dto';
 import { HeaderComponent } from '@/app/shared/components';
@@ -673,12 +674,11 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     }
 
     getStatusLabel(status: string | undefined): string {
-        if (!status) return 'ACTIVE';
-        return status.replace('_', ' ');
+        return getProductStatusLabel(status);
     }
 
     getStatusSeverity(status: string | undefined): 'success' | 'info' | 'warning' | 'danger' {
-        if (!status || status === 'ACTIVE') return 'success';
+        if (status === 'ACTIVE') return 'success';
         if (status === 'DISCONTINUED') return 'danger';
         if (status === 'ON_HOLD') return 'warning';
         return 'info';
