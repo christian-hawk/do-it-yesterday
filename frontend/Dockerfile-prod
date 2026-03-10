@@ -31,7 +31,7 @@ RUN cd frontend && npm run postinstall
 RUN npm run build --workspace=@qc/shared
 
 # Build frontend for production
-RUN npm run build:frontend:production
+RUN npm run build:frontend:prod
 
 # Nginx stage
 FROM nginx:1.25.4
