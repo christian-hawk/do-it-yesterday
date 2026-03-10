@@ -76,7 +76,7 @@ export class ProductFormService {
             qcGvpResponsibleForPv: [false],
             qcRegulatoryResponsibleForProductLifecycle: [false],
             size: ['', [Validators.maxLength(255)]],
-            dosageForm: ['', [Validators.maxLength(30), Validators.pattern(/^[a-zA-Z0-9]*$/)]],
+            dosageForm: ['', [Validators.maxLength(30), Validators.pattern(/^[a-zA-Z0-9 .%()\-]*$/)]],
             din: ['', [Validators.maxLength(50)]],
             npn: ['', [Validators.maxLength(50)]],
             upcGtin: ['', [Validators.maxLength(50)]],

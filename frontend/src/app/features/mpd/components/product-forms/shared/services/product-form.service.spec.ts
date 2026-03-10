@@ -118,17 +118,31 @@ describe('ProductFormService - dosageForm field', () => {
         expect(form.get('dosageForm')!.valid).toBeTrue();
     });
 
-    it('should validate dosageForm allows only alphanumeric characters', () => {
+    it('should validate dosageForm allows alphanumeric and special characters', () => {
         const form = service.createFullProductForm();
 
         form.get('dosageForm')!.setValue('Tablet500');
         expect(form.get('dosageForm')!.valid).toBeTrue();
     });
 
-    it('should reject dosageForm with special characters', () => {
+    it('should accept dosageForm with allowed special characters', () => {
         const form = service.createFullProductForm();
 
         form.get('dosageForm')!.setValue('Film-Coated');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should accept dosageForm with spaces periods percent parentheses', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Gel (2.5%)');
+        expect(form.get('dosageForm')!.valid).toBeTrue();
+    });
+
+    it('should reject dosageForm with disallowed special characters', () => {
+        const form = service.createFullProductForm();
+
+        form.get('dosageForm')!.setValue('Tablet@!');
         expect(form.get('dosageForm')!.valid).toBeFalse();
     });
 
