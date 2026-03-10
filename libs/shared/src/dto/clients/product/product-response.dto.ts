@@ -1,5 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import { Schedule, DiscontinuationStatus } from '../../../enums';
+import { Schedule, ProductStatus } from '../../../enums';
 import { OrganizationResponseDto } from '../organization/organization-response.dto';
 
 export class ProductResponseDto {
@@ -116,13 +116,6 @@ export class ProductResponseDto {
     @Type(() => OrganizationResponseDto)
     mahOrganization?: OrganizationResponseDto;
 
-    /**
-     * Notes on current status
-     * @example 'DO NOT RELEASE CCF-73'
-     */
-    @Expose()
-    currentStatusNotes: string;
-
     @Expose()
     uicDescription: string;
 
@@ -137,14 +130,14 @@ export class ProductResponseDto {
     qcRegulatoryResponsibleForProductLifecycle: boolean;
 
     /**
-     * Discontinuation status
+     * Product status
      * @example 'DISCONTINUED'
      */
     @Expose()
-    discontinuationStatus: DiscontinuationStatus;
+    discontinuationStatus: ProductStatus;
 
     /**
-     * Notes on product discontinuation or status
+     * Product status notes
      * @example 'Product discontinued as of Q2 2024 due to regulatory changes'
      */
     @Expose()

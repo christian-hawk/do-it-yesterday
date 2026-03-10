@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min, IsDateString, Matches } from 'class-validator';
-import { Schedule, DiscontinuationStatus } from '../../../enums';
+import { Schedule, ProductStatus } from '../../../enums';
 
 export class CreateProductRequestDto {
     /**
@@ -144,23 +144,15 @@ export class CreateProductRequestDto {
     mahOrganizationId?: string;
 
     /**
-     * Notes on current status
-     * @example 'DO NOT RELEASE CCF-73'
-     */
-    @IsOptional()
-    @IsString()
-    currentStatusNotes?: string;
-
-    /**
-     * Discontinuation status
+     * Product status
      * @example 'DISCONTINUED'
      */
     @IsOptional()
-    @IsEnum(DiscontinuationStatus)
-    discontinuationStatus?: DiscontinuationStatus;
+    @IsEnum(ProductStatus)
+    discontinuationStatus?: ProductStatus;
 
     /**
-     * Notes on product discontinuation or status
+     * Product status notes
      * @example 'Product discontinued as of Q2 2024 due to regulatory changes'
      */
     @IsOptional()
