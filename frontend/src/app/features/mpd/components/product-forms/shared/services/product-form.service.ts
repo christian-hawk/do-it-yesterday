@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
-import { Schedule, DiscontinuationStatus } from '@qc/shared/enums';
+import { Schedule, ProductStatus, getProductStatusLabel } from '@qc/shared/enums';
 import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import {
     ProductTestingRequirementsService,
@@ -45,9 +45,9 @@ export class ProductFormService {
         { label: 'Select schedule', value: null },
         ...Object.values(Schedule).map((value) => ({ label: value, value })),
     ];
-    readonly discontinuationStatusOptions = [
+    readonly productStatusOptions = [
         { label: 'Select status', value: null },
-        ...Object.values(DiscontinuationStatus).map((value) => ({ label: value, value })),
+        ...Object.values(ProductStatus).map((value) => ({ label: getProductStatusLabel(value), value })),
     ];
 
     createBasicProductForm(): FormGroup {
