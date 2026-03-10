@@ -22,7 +22,7 @@ import { PackagingComponentsEntity } from './packaging-components.entity';
 import { ChangeControlFormsEntity } from './change-control-forms.entity';
 import { DeviationsEntity } from './deviations.entity';
 import { BatchRecordsEntity } from './batch-records.entity';
-import { Schedule, DiscontinuationStatus } from '@qc/shared/enums';
+import { Schedule, ProductStatus } from '@qc/shared/enums';
 
 @Entity('products')
 export class ProductEntity {
@@ -98,10 +98,6 @@ export class ProductEntity {
     @JoinColumn({ name: 'mah_organization_id' })
     mahOrganization: OrganizationEntity;
 
-    @ApiProperty({ example: 'DO NOT RELEASE CCF-73', description: 'Notes on current status' })
-    @Column({ type: 'text', nullable: true, name: 'current_status_notes' })
-    currentStatusNotes: string;
-
     @ApiProperty({ example: 'Full text description of the Unique Identifier Certificate.', nullable: true })
     @Column({ type: 'text', nullable: true, name: 'uic_description' })
     uicDescription: string;
@@ -122,11 +118,11 @@ export class ProductEntity {
     @Column({ type: 'boolean', nullable: true, name: 'qc_regulatory_responsible_for_product_lifecycle' })
     qcRegulatoryResponsibleForProductLifecycle: boolean;
 
-    @ApiProperty({ example: 'DISCONTINUED', description: 'Discontinuation status' })
-    @Column({ type: 'enum', enum: DiscontinuationStatus, nullable: true, name: 'discontinuation_status' })
-    discontinuationStatus: DiscontinuationStatus;
+    @ApiProperty({ example: 'DISCONTINUED', description: 'Product status' })
+    @Column({ type: 'varchar', length: 50, nullable: false, default: 'ACTIVE', name: 'discontinuation_status' })
+    discontinuationStatus: ProductStatus;
 
-    @ApiProperty({ description: 'Notes on product discontinuation/status' })
+    @ApiProperty({ description: 'Product status notes' })
     @Column({ type: 'text', nullable: true, name: 'discontinuation_notes' })
     discontinuationNotes: string;
 
