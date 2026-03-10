@@ -5018,8 +5018,8 @@ export class ProductService {
             return '';
         }
 
-        const alphanumericOnly = rawDosageString.replace(/[^a-zA-Z0-9]/g, '');
-        return alphanumericOnly.substring(0, 30);
+        const sanitized = rawDosageString.replace(/[^a-zA-Z0-9 .%()\-]/g, '').trim();
+        return sanitized.substring(0, 30);
     }
     getScheduleEnum(rawScheduleString) {
         if (!rawScheduleString || typeof rawScheduleString !== 'string') {
