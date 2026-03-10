@@ -253,7 +253,7 @@ import { ChangeControlFormsResponseDto } from '@/app/core/services/change-contro
                                 <input
                                     pInputText
                                     formControlName="dosageForm"
-                                    placeholder="e.g., Tablet, Capsule, Solution"
+                                    placeholder="e.g., Film-Coated Tablet, Capsule, Solution"
                                     class="w-full"
                                     maxlength="30"
                                 />

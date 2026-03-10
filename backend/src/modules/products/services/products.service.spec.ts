@@ -712,9 +712,24 @@ describe('ProductService - FPS Review Feature', () => {
             expect(result).toBe('Tablet');
         });
 
-        it('should strip non-alphanumeric characters', () => {
+        it('should preserve allowed special characters', () => {
             const result = (service as any).normalizeDosageForm('Film-Coated Tablet');
-            expect(result).toBe('FilmCoatedTablet');
+            expect(result).toBe('Film-Coated Tablet');
+        });
+
+        it('should strip disallowed special characters', () => {
+            const result = (service as any).normalizeDosageForm('Tablet @#$!');
+            expect(result).toBe('Tablet');
+        });
+
+        it('should preserve periods percent and parentheses', () => {
+            const result = (service as any).normalizeDosageForm('Gel (2.5%)');
+            expect(result).toBe('Gel (2.5%)');
+        });
+
+        it('should trim leading and trailing whitespace', () => {
+            const result = (service as any).normalizeDosageForm('  Tablet  ');
+            expect(result).toBe('Tablet');
         });
 
         it('should truncate to 30 characters', () => {

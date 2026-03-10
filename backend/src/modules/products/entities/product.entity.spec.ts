@@ -81,6 +81,18 @@ describe('ProductEntity', () => {
             expect(product.dosageForm).toBe('Capsule500');
         });
 
+        it('should accept values with spaces and hyphens', () => {
+            product.dosageForm = 'Film-Coated Tablet';
+
+            expect(product.dosageForm).toBe('Film-Coated Tablet');
+        });
+
+        it('should accept values with special characters', () => {
+            product.dosageForm = 'Gel (2.5%)';
+
+            expect(product.dosageForm).toBe('Gel (2.5%)');
+        });
+
         it('should accept null', () => {
             product.dosageForm = null as any;
 
