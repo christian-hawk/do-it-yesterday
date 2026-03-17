@@ -37,7 +37,7 @@
         "google-libphonenumber": "^3.2.41",
         "html2canvas": "^1.4.1",
         "intl-tel-input": "^19.5.7",
-        "jspdf": "^3.0.3",
+        "jspdf": "^4.2.1",
         "material-symbols": "^0.31.4",
         "ng-qrcode": "^19.0.1",
         "ng2-pdf-viewer": "^10.4.0",
