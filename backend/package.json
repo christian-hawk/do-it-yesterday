@@ -65,7 +65,7 @@
         "class-transformer": "^0.5.1",
         "class-validator": "^0.14.1",
         "date-fns": "^4.1.0",
-        "multer": "^2.0.1",
+        "multer": "^2.1.1",
         "nestjs-cls": "^5.4.3",
         "otplib": "^12.0.1",
         "passport": "^0.7.0",
