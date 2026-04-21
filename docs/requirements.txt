@@ -2,7 +2,7 @@ flask==2.3.3
 jinja2==3.1.2
 markdown==3.4.4
 beautifulsoup4==4.12.2
-python-dotenv==1.0.0
+python-dotenv==1.2.2
 werkzeug==2.3.7
 uvicorn>=0.30.0
 fastapi[standard]
